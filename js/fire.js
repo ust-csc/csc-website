@@ -177,12 +177,15 @@
     return url;
   };
   const toStorage = async (blob, opts) => {
+    const onP = (opts && typeof opts.onProgress === "function") ? opts.onProgress : () => {};
     if (storageOff) return null;
     try {
       if (!storageP) storageP = loadScript(VENDOR + "firebase-storage-compat.js").then(() => firebase.app().storage());
       const st = await storageP;
       const r = st.ref("uploads/" + newId() + ".jpg");
-      await r.put(blob, { contentType: (opts && opts.type) || "image/jpeg", cacheControl: "public, max-age=31536000" });
+      const task = r.put(blob, { contentType: (opts && opts.type) || "image/jpeg", cacheControl: "public, max-age=31536000" });
+      task.on("state_changed", s => { if (s.totalBytes) onP(s.bytesTransferred / s.totalBytes); });
+      await task;
       return await r.getDownloadURL();
     } catch (err) {
       console.warn("[CSC] Photo storage isn't on; keeping photos in the database instead.", err && err.code);

@@ -120,11 +120,12 @@
     /* ---- Posts ---- */
     { key: "posts", group: "Posts", path: "posts", label: "Updates & events", noun: "post", kind: "list", addTop: true,
       intro: "Projects, announcements and events on the Updates page. Events also appear on the Events page. Each post opens on its own page with its photos.",
-      title: it => it.title, meta: it => [it.type, it.date].filter(Boolean).join(" · "),
+      title: it => it.title, meta: it => [it.type, it.date && it.endDate && it.endDate !== it.date ? `${it.date} to ${it.endDate}` : it.date].filter(Boolean).join(" · "),
       fields: [
         { k: "type", label: "Type", type: "select", options: ["Project", "Announcement", "Event"], req: 1 },
         { k: "title", label: "Title", req: 1 },
-        { k: "date", label: "Date", type: "date", hint: "For events, the event day. The next event from today shows as Coming up on the Updates page." },
+        { k: "date", label: "Date (first day)", type: "date", hint: "For events, the event day. The next event from today shows as Coming up on the Updates page." },
+        { k: "endDate", label: "Last day (optional)", type: "date", hint: "For posts that run over several days, like Nov 27 to 29 or a week-long project. Leave empty for a single day." },
         { k: "time", label: "Time (events)", hint: "Optional, like 1:00 PM to 5:00 PM." },
         { k: "venue", label: "Venue (events)", hint: "Optional, like Tan Yan Kee Student Center or Online via Zoom." },
         { k: "summary", label: "Summary", type: "textarea", req: 1, hint: "Shown on the card." },
@@ -1118,12 +1119,20 @@
     im.src = url;
   });
   const toDataUrl = blob => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(blob); });
-  const storePhoto = async (file, shape) => {
+  // onP(0…1): shrinking the photo is the first 30%, uploading the rest
+  const storePhoto = async (file, shape, onP = () => {}) => {
     if (!/^image\//.test(file.type || "")) throw Object.assign(new Error("type"), { code: "type" });
     if (file.size > PHOTO_MAX_MB * 1048576) throw Object.assign(new Error("big"), { code: "too_large", size: file.size });
+    onP(.08);
     const blob = await resize(file, shape);
+    onP(.3);
     if (assets) {
-      const r = await assets.upload(blob, { type: "image/jpeg" });
+      let real = false;
+      const slow = setInterval(() => { if (!real) onP(null); }, 250);   // creep forward while waiting
+      let r;
+      try { r = await assets.upload(blob, { type: "image/jpeg", onProgress: f => { real = true; onP(.3 + .7 * Math.max(0, Math.min(1, f))); } }); }
+      finally { clearInterval(slow); }
+      onP(1);
       if (r && r.url) return r.url;            // Firebase Storage
       if (r && r.id) return "/_blob/" + r.id;  // the Claude version
       // no photo storage here: keep a smaller copy inside the content
@@ -1148,22 +1157,59 @@
       const big = files.filter(f => f.size > PHOTO_MAX_MB * 1048576);
       if (big.length && big.length < files.length) { files = files.filter(f => !big.includes(f)); capNote = `${big.length} photo${big.length === 1 ? " was" : "s were"} over ${PHOTO_MAX_MB} MB and left out.`; }
     }
-    busy++; refreshBar(); setStatus(files.length > 1 ? `Adding ${files.length} photos…` : "Adding photo…", "ok");
+    busy++; refreshBar();
+    const host = inp.closest(".admin-field") || inp.parentElement;
+    const prog = uploadProgress(host);
     try {
       if (inp.dataset.upload === "image") {
-        const u = await storePhoto(files[0], inp.dataset.shape);
+        const u = await storePhoto(files[0], inp.dataset.shape, f => prog.set(0, 1, f));
         if (key === active) setK(objAt(at), k, u);
       } else {
         const obj = objAt(at), list = getK(obj, k) || [];
         if (files.length > GALLERY_MAX - list.length) capNote = (capNote ? capNote + " " : "") + `Only ${GALLERY_MAX} extra photos fit (5 with the main photo), so ${Math.max(0, GALLERY_MAX - list.length)} of the ${files.length} were added.`;
-        for (const f of files.slice(0, Math.max(0, GALLERY_MAX - list.length))) list.push(await storePhoto(f, "cover"));
-        setK(obj, k, list);
+        const todo = files.slice(0, Math.max(0, GALLERY_MAX - list.length));
+        for (let i = 0; i < todo.length; i++) {
+          list.push(await storePhoto(todo[i], "cover", f => prog.set(i, todo.length, f)));
+          setK(obj, k, list);   // keep each finished photo even if a later one fails
+        }
       }
+      prog.done();
       if (capNote) setStatus(capNote + " Save to keep them.", "warn");
       else setStatus(assets ? "Photo added. Save to publish it." : "Photo added. Save to keep it.", "ok");
-    } catch (err) { setStatus(photoError(err), "warn"); }
-    finally { busy--; if (key === active) rerender(); else refreshBar(); }
+    } catch (err) { prog.fail(); setStatus(photoError(err), "warn"); }
+    finally { busy--; setTimeout(() => { if (key === active) rerender(); else refreshBar(); }, 450); }
   });
+  // the bar under a photo field while photos are added
+  const uploadProgress = host => {
+    host.querySelectorAll(".admin-upload").forEach(n => n.remove());
+    host.querySelectorAll("button").forEach(b => { b.disabled = true; });
+    const el = document.createElement("div");
+    el.className = "admin-upload";
+    el.setAttribute("role", "progressbar"); el.setAttribute("aria-valuemin", "0"); el.setAttribute("aria-valuemax", "100");
+    el.innerHTML = '<div class="au-top"><span class="au-label">Preparing photo…</span><span class="au-pct">0%</span></div><div class="au-track"><i></i></div>';
+    host.appendChild(el);
+    let shown = 0, lastI = 0, lastN = 1, lastF = 0;
+    const paint = (pct, label) => {
+      shown = Math.max(shown, Math.min(100, pct));
+      const r = Math.round(shown);
+      el.querySelector("i").style.width = r + "%";
+      el.querySelector(".au-pct").textContent = r + "%";
+      el.querySelector(".au-label").textContent = label;
+      el.setAttribute("aria-valuenow", String(r)); el.setAttribute("aria-valuetext", `${label} ${r}%`);
+      const flash = statusEl.querySelector(".admin-flash"); if (flash) flash.textContent = `${label} ${r}%`;
+    };
+    const label = (i, n, f) => (f < .3 ? "Preparing" : "Uploading") + (n > 1 ? ` photo ${i + 1} of ${n}…` : " photo…");
+    setStatus("Adding photo…", "ok");
+    return {
+      set(i, n, f) {
+        if (f === null) f = Math.min(lastF + (.95 - lastF) * .08, .95);   // no real progress: ease toward the end
+        lastI = i; lastN = n; lastF = f;
+        paint(((i + f) / n) * 100, label(i, n, f));
+      },
+      done() { paint(100, lastN > 1 ? `Added ${lastN} photos.` : "Photo added."); el.classList.add("is-done"); },
+      fail() { el.classList.add("is-failed"); el.querySelector(".au-label").textContent = "Couldn't add the photo."; }
+    };
+  };
 
   /* ================= new term ================= */
   const prepareNewTerm = () => {
@@ -1214,6 +1260,10 @@
     else val.forEach((g, gi) => {
       if (!String(g.group || "").trim()) out.push({ at: `g${gi}`, f: "group", msg: "Give the group a name." });
       g.items.forEach((it, i) => check(it, `${gi}.${i}`));
+    });
+    if (L.key === "posts") val.forEach((it, i) => {
+      if (it.endDate && !it.date) out.push({ at: `${i}`, f: "date", msg: "Pick the first day too." });
+      else if (it.endDate && it.date && it.endDate < it.date) out.push({ at: `${i}`, f: "endDate", msg: "The last day can't be before the first day." });
     });
     if (L.key === "tigerTrace") {
       const seen = {};

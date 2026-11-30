@@ -2021,3 +2021,49 @@ textarea.is-rich { border-top-left-radius: 0; border-top-right-radius: 0; }
 
 /* social icons: same circle, same icon size for every network */
 .site-footer .social a svg { width: 20px; height: 20px; display: block; }
+
+/* Coming up: a date range like 27–29 */
+.upc-date.is-range strong { font-size: 1.45rem; letter-spacing: -.02em; white-space: nowrap; }
+@media (max-width: 720px) { .upc-date.is-range strong { font-size: 1.15rem; } .upc-date.is-range { width: 84px; } }
+
+/* Admin: photo upload progress */
+.admin-upload { margin-top: .6rem; padding: .55rem .7rem .65rem; border-radius: 12px; background: var(--navy-tint); border: 1px solid rgba(5,3,66,.1); grid-column: 1 / -1; }
+.au-top { display: flex; justify-content: space-between; gap: .75rem; font-size: .85rem; font-weight: 700; color: var(--navy); margin-bottom: .4rem; }
+.au-pct { font-variant-numeric: tabular-nums; }
+.au-track { height: 8px; border-radius: 999px; background: rgba(5,3,66,.12); overflow: hidden; }
+.au-track i { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--gold); transition: width .25s ease; }
+.admin-upload.is-done .au-track i { background: #2f9b57; }
+.admin-upload.is-failed { background: #fff1ec; border-color: #f1c4b3; }
+.admin-upload.is-failed .au-track i { background: #c2410c; }
+@media (prefers-reduced-motion: reduce) { .au-track i { transition: none; } }
+
+/* Updates: room between Coming up / spotlight, the filters, and the cards */
+#news-feature + #news-index { padding-top: clamp(2rem, 4vw, 2.75rem); }
+#news-feature { padding-bottom: 0; }
+#news-index .filters { margin-bottom: clamp(1.25rem, 3vw, 1.75rem); }
+
+/* phones: the footer's last lines stack without a tall gap */
+@media (max-width: 760px) {
+  .footer-bottom .footer-note { flex: none; }
+  .footer-bottom { gap: .5rem; }
+}
+
+/* profile header: banner, photo overlapping it with Edit on the right, then name and details */
+.profile-card .pf-banner { height: 88px; }
+.pf-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; margin-top: -44px; }
+.pf-head .pf-avatar { width: 88px; height: 88px; }
+.pf-head .pf-edit { margin: 0 0 .25rem; align-self: flex-end; }
+.profile-card .pf-id { padding-top: 0; margin-top: .85rem; }
+.profile-card .pf-name { margin: 0; }
+.profile-card .pf-email { margin: .25rem 0 .7rem; }
+.profile-card .pf-bio.is-empty { font-style: normal; font-size: .92rem; }
+@media (max-width: 520px) {
+  .profile-card .pf-banner { height: 72px; }
+  .pf-head { margin-top: -38px; }
+  .pf-head .pf-avatar { width: 76px; height: 76px; }
+  .profile-card .pf-id { text-align: left; }
+  .profile-card .pf-roles { justify-content: flex-start; }
+}
+.pf-head .pf-edit { margin: 0; min-height: 36px; padding: .4rem 1rem; font-size: .88rem; line-height: 1.2; }
+.pf-head { margin-top: -40px; }
+@media (max-width: 520px) { .pf-head { margin-top: -30px; } }

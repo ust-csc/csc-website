@@ -12,6 +12,19 @@
     const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
     return `${months[m - 1]} ${d}, ${y}`;
   };
+  // a post's dates: one day, or a range like "Nov 27–29, 2026"
+  const ISO = /^\d{4}-\d{2}-\d{2}$/;
+  const endOf = p => (p && ISO.test(p.endDate || "") && ISO.test(p.date || "") && p.endDate > p.date ? p.endDate : "");
+  const fmtRange = p => {
+    if (!p || !p.date) return "";
+    const e = endOf(p); if (!e) return fmtDate(p.date);
+    const [y1, m1, d1] = p.date.split("-").map(Number), [y2, m2, d2] = e.split("-").map(Number);
+    const mo = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    if (y1 === y2 && m1 === m2) return `${mo[m1 - 1]} ${d1}–${d2}, ${y1}`;
+    if (y1 === y2) return `${mo[m1 - 1]} ${d1} – ${mo[m2 - 1]} ${d2}, ${y1}`;
+    return `${fmtDate(p.date)} – ${fmtDate(e)}`;
+  };
+  const timeHtml = p => p.date ? `<time datetime="${esc(p.date)}">${esc(fmtRange(p))}</time>` : "";
   // initials skip titles like Asst. Prof. and anything after a comma (MA, CSASS)
   const initials = name => { if (name.startsWith("[")) return "?"; const w = name.split(",")[0].split(/\s+/).filter(Boolean); const core = w.filter(x => !/^(asst|assoc|prof|dr|engr|atty|arch|mr|mrs|ms|fr|sr|rev)\.?$/i.test(x)); return (core.length ? core : w).map(x => x[0]).slice(0, 2).join("").toUpperCase() || "?"; };
   // only allow links that are safe to put in an href
@@ -297,9 +310,9 @@
   let postIds = idsFor(D.posts);
   const postCard = p => { const k = D.posts.indexOf(p), id = postIds[k]; const img = artImg(p.image, p.imageAlt || "", "card-photo"); return `
     <article class="card card-link-wrap">
-      ${img ? `<div class="card-art card-art-photo">${img}${gal(p).length ? `<span class="card-count">${gal(p).length + 1} photos</span>` : ""}${p.video ? '<span class="card-video" aria-label="Has a video">▶ Video</span>' : ""}</div>` : (p.video ? '<div class="art-frame card-art card-art-video"><span>▶</span><small>Video</small></div>' : '<div class="art-frame card-art"><span>${esc(p.type || "Update")}</span><small>UST Central Student Council</small></div>')}
+      ${img ? `<div class="card-art card-art-photo">${img}${gal(p).length ? `<span class="card-count">${gal(p).length + 1} photos</span>` : ""}${p.video ? '<span class="card-video" aria-label="Has a video">▶ Video</span>' : ""}</div>` : (p.video ? '<div class="art-frame card-art card-art-video"><span>▶</span><small>Video</small></div>' : `<div class="art-frame card-art"><span>${esc(p.type || "Update")}</span><small>UST Central Student Council</small></div>`)}
       <div class="card-body">
-        <p class="card-meta"><span class="tag">${esc(p.type)}</span> ${sampleTag(p)} ${p.date ? `<time datetime="${esc(p.date)}">${esc(fmtDate(p.date))}</time>` : ""}</p>
+        <p class="card-meta"><span class="tag">${esc(p.type)}</span> ${sampleTag(p)} ${timeHtml(p)}</p>
         <h3><a class="card-link" href="#updates/${esc(id)}"${dp(`posts.${k}.title`)}>${esc(p.title)}</a></h3>
         <p${dp(`posts.${k}.summary`)}>${esc(plainText(p.summary))}</p>
       </div>
@@ -323,19 +336,23 @@
   const renderUpcoming = () => {
     const el = $("#upcoming"); if (!el) return;
     const t = todayIso();
-    const next = D.posts.map((p, k) => [p, k]).filter(([p]) => p && p.type === "Event" && /^\d{4}-\d{2}-\d{2}$/.test(p.date || "") && p.date >= t)
+    const next = D.posts.map((p, k) => [p, k]).filter(([p]) => p && p.type === "Event" && /^\d{4}-\d{2}-\d{2}$/.test(p.date || "") && (endOf(p) || p.date) >= t)
       .sort((a, b) => a[0].date.localeCompare(b[0].date));
     if (!next.length) { el.hidden = true; el.innerHTML = ""; return; }
     const [p, k] = next[0], id = postIds[k], n = daysUntil(p.date);
     const [y, m, d] = p.date.split("-").map(Number);
     const mon = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"][m - 1];
-    const when = n === 0 ? "Today" : n === 1 ? "Tomorrow" : `In ${n} days`;
+    const e = endOf(p), on = e && p.date <= t;   // a multi-day event already under way
+    const when = on ? (e === t ? "Last day today" : "Happening now") : n === 0 ? "Today" : n === 1 ? "Tomorrow" : `In ${n} days`;
+    const [, m2, d2] = (e || p.date).split("-").map(Number);
+    const dayTxt = e ? `${d}–${d2}` : String(d);
+    const monTxt = e && m2 !== m ? `${mon}–${["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"][m2 - 1]}` : mon;
     const cover = src(p.image);
     el.hidden = false;
     el.innerHTML = `
       <p class="eyebrow">Coming up</p>
       <article class="upcoming-card">
-        <div class="upc-date" aria-hidden="true"><span>${mon}</span><strong>${d}</strong><small>${y}</small></div>
+        <div class="upc-date${e ? " is-range" : ""}" aria-hidden="true"><span>${monTxt}</span><strong>${esc(dayTxt)}</strong><small>${y}</small></div>
         <div class="upc-body">
           <p class="upc-when"><span class="upc-pill">${esc(when)}</span>${[p.time, p.venue].filter(Boolean).map(esc).join(" · ")}</p>
           <h2 class="upc-title"><a href="#updates/${esc(id)}"${dp(`posts.${k}.title`)}>${esc(p.title)}</a></h2>
@@ -344,11 +361,11 @@
             <a class="btn btn-primary btn-sm" href="#updates/${esc(id)}">See details</a>
             ${safeUrl(p.ctaUrl) && /^https:/i.test(p.ctaUrl) ? `<a class="btn btn-ghost btn-sm" href="${esc(p.ctaUrl)}" target="_blank" rel="noopener">${esc(p.ctaLabel || "Register")} ↗</a>` : ""}
           </p>
-          <p class="sr-only">${esc(fmtDate(p.date))}</p>
+          <p class="sr-only">${esc(fmtRange(p))}</p>
         </div>
         ${cover ? `<div class="upc-art"><img src="${esc(cover)}" alt="${esc(p.imageAlt || "")}" loading="lazy" decoding="async"></div>` : ""}
       </article>
-      ${next.length > 1 ? `<p class="upc-more">Also coming up: ${next.slice(1, 4).map(([q, j]) => `<a href="#updates/${esc(postIds[j])}">${esc(q.title)}</a> <span class="muted">(${esc(fmtDate(q.date))})</span>`).join(", ")}</p>` : ""}`;
+      ${next.length > 1 ? `<p class="upc-more">Also coming up: ${next.slice(1, 4).map(([q, j]) => `<a href="#updates/${esc(postIds[j])}">${esc(q.title)}</a> <span class="muted">(${esc(fmtRange(q))})</span>`).join(", ")}</p>` : ""}`;
   };
   // "In the spotlight": a moving promo slider for posts ticked "Promote in the spotlight"
   let spotTimer = null, spotAt = 0, spotPaused = false;
@@ -366,7 +383,7 @@
             ${c ? `<img class="spot-bg" src="${esc(c)}" alt="" decoding="async">` : '<div class="spot-bg spot-bg-plain"></div>'}
             <div class="spot-veil" aria-hidden="true"></div>
             <div class="spot-copy">
-              <p class="spot-tag"><span>${esc(p.type)}</span>${p.date ? ` · ${esc(fmtDate(p.date))}` : ""}${p.video ? " · ▶ Video" : ""}</p>
+              <p class="spot-tag"><span>${esc(p.type)}</span>${p.date ? ` · ${esc(fmtRange(p))}` : ""}${p.video ? " · ▶ Video" : ""}</p>
               <h2 class="spot-title">${esc(p.title)}</h2>
               <p class="spot-sum">${esc(plainText(p.promo || p.summary))}</p>
               <p class="spot-actions"><a class="btn btn-gold" href="#updates/${esc(id)}">${p.video ? "Watch and read more" : "Learn more"}</a>
@@ -593,9 +610,9 @@
         <a class="reader-back" href="${opts.back}">← ${esc(opts.backLabel)}</a>
         <p class="eyebrow">${esc(opts.kind)} ${sampleTag(it)}</p>
         <h2 class="reader-title">${esc(it.title)}</h2>
-        <p class="reader-meta">${[it.author ? esc(it.author) : "", it.date ? `<time datetime="${esc(it.date)}">${esc(fmtDate(it.date))}</time>` : ""].filter(Boolean).join(" · ")}</p>
+        <p class="reader-meta">${[it.author ? esc(it.author) : "", timeHtml(it)].filter(Boolean).join(" · ")}</p>
         ${cover ? `<figure class="reader-cover"><button type="button" class="reader-cover-btn" data-photo="${esc(cover)}" aria-label="Open the photo${gal(it).length ? "s" : ""} larger"><img src="${esc(cover)}" alt="${esc(it.imageAlt || "")}" decoding="async"></button></figure>` : ""}
-        ${it.type === "Event" && (it.time || it.venue) ? `<p class="reader-when">${[it.date ? esc(fmtDate(it.date)) : "", it.time ? esc(it.time) : "", it.venue ? esc(it.venue) : ""].filter(Boolean).join(" · ")}</p>` : ""}
+        ${it.type === "Event" && (it.time || it.venue) ? `<p class="reader-when">${[it.date ? esc(fmtRange(it)) : "", it.time ? esc(it.time) : "", it.venue ? esc(it.venue) : ""].filter(Boolean).join(" · ")}</p>` : ""}
         ${videoHtml(it.video, it.videoTitle || "", "reader-video", it.videoPlay !== "link")}
         <div class="reader-body">${richText(it.body, { play: it.videoPlay !== "link" }) || paras(plainText(it.summary))}</div>
         ${safeUrl(it.ctaUrl) && /^https:/i.test(it.ctaUrl) ? `<p class="reader-cta"><a class="btn btn-primary" href="${esc(it.ctaUrl)}" target="_blank" rel="noopener">${esc(it.ctaLabel || "Register")} ↗</a></p>` : ""}
@@ -1087,17 +1104,17 @@
     const where = [p.position, p.committee, p.office].filter(Boolean);
     el.innerHTML = `
       <div class="pf-banner" aria-hidden="true"></div>
-      <div class="pf-top">
+      <div class="pf-head">
         ${avatarHtml(s, "pf-avatar")}
-        <div class="pf-id">
-          <h2 class="pf-name">${esc(shownName(s))}${p.pronouns ? ` <span class="pf-pronouns">(${esc(p.pronouns)})</span>` : ""}</h2>
-          ${where.length ? `<p class="pf-where">${where.map(esc).join(" · ")}</p>` : ""}
-          <p class="pf-email">${esc(s.email)}</p>
-          <p class="pf-roles">${roles.map(x => `<span class="pf-role">${esc(x)}</span>`).join("")}</p>
-        </div>
-        <button type="button" class="btn btn-ghost pf-edit" id="profile-edit">Edit profile</button>
+        <button type="button" class="btn btn-ghost btn-sm pf-edit" id="profile-edit">Edit profile</button>
       </div>
-      ${p.bio ? `<p class="pf-bio">${esc(p.bio)}</p>` : `<p class="pf-bio is-empty">Add your position, committee and a short bio so your profile feels like yours. <button type="button" class="linkish" id="profile-edit-2">Edit profile</button></p>`}
+      <div class="pf-id">
+        <h2 class="pf-name">${esc(shownName(s))}${p.pronouns ? ` <span class="pf-pronouns">(${esc(p.pronouns)})</span>` : ""}</h2>
+        ${where.length ? `<p class="pf-where">${where.map(esc).join(" · ")}</p>` : ""}
+        <p class="pf-email">${esc(s.email)}</p>
+        <p class="pf-roles">${roles.map(x => `<span class="pf-role">${esc(x)}</span>`).join("")}</p>
+      </div>
+      ${p.bio ? `<p class="pf-bio">${esc(p.bio)}</p>` : `<p class="pf-bio is-empty">No bio yet. Use Edit profile to add your position, committee and a short bio.</p>`}
       <p class="pf-saved" id="pf-saved" role="status" aria-live="polite"></p>
       <dl class="pf-facts">
         <div><dt>Signed in with</dt><dd>${s.preview ? "No Google sign-in (set-up mode)" : "Google"}</dd></div>
@@ -1744,7 +1761,7 @@
     const out = [], add = (kind, title, text, href, extra) => { if (title) out.push({ kind, title: String(title), text: plainText(String(text || "")).slice(0, 180), href, hay: fold([title, text, extra].join(" ")) }); };
     PAGES.forEach(([h, t, d]) => add("Page", t, d, h));
     postIds = idsFor(D.posts);
-    D.posts.forEach((p, k) => add(p.type || "Update", p.title, p.summary, "#updates/" + postIds[k], [p.body, p.venue, p.date && fmtDate(p.date)].join(" ")));
+    D.posts.forEach((p, k) => add(p.type || "Update", p.title, p.summary, "#updates/" + postIds[k], [p.body, p.venue, p.date && fmtRange(p)].join(" ")));
     const wIds = idsFor(D.writings || []);
     (D.writings || []).forEach((w, k) => add(w.kind || "Writing", w.title, w.summary, "#latest/" + wIds[k], [w.author, w.body].join(" ")));
     D.faqs.forEach(g => g.items.forEach(it => add("FAQ", it.q, it.a, "#faqs", g.group)));
