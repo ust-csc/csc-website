@@ -214,10 +214,10 @@
       fields: [
         { k: "type", label: "Type", type: "select", options: ["Project", "Announcement", "Event"], req: 1 },
         { k: "title", label: "Title", req: 1 },
-        { k: "date", label: "Date (first day)", type: "date", hint: "For events, the event day. The next event from today shows as Coming up on the Updates page." },
+        { k: "date", label: "Date (first day)", type: "date", hint: "For events and projects, the day it happens or starts. The next event or project from today shows as Coming up on the Updates page." },
         { k: "endDate", label: "Last day (optional)", type: "date", hint: "For posts that run over several days, like Nov 27 to 29 or a week-long project. Leave empty for a single day." },
-        { k: "time", label: "Time (events)", hint: "Optional, like 1:00 PM to 5:00 PM." },
-        { k: "venue", label: "Venue (events)", hint: "Optional, like Tan Yan Kee Student Center or Online via Zoom." },
+        { k: "time", label: "Time (events and projects)", hint: "Optional, like 1:00 PM to 5:00 PM." },
+        { k: "venue", label: "Venue (events and projects)", hint: "Optional, like Tan Yan Kee Student Center or Online via Zoom." },
         { k: "summary", label: "Summary", type: "textarea", req: 1, hint: "Shown on the card." },
         { k: "body", label: "Full story", type: "textarea", rich: 1, rows: 8, hint: "Optional. Shown when the post is opened. Leave a blank line between paragraphs. Use the toolbar for bold, links, lists and videos." },
         { k: "image", label: "Cover photo or pubmat", type: "image", shape: "cover" },
@@ -230,6 +230,7 @@
         { k: "promo", label: "Spotlight line", hint: "Optional short line for the spotlight. Leave empty to use the summary." },
         { k: "imageAlt", label: "Describe the cover photo", hint: "For people using screen readers, like Officers at the Ningning launch in the Plaza Mayor." },
         { k: "gallery", label: "More photos", type: "gallery" },
+        { k: "docs", label: "Documentation links", type: "lines", hint: "Optional. Links to the full documentation on social media, like the Facebook album or the Instagram post. One link per line, up to 4. Each shows as a button on the post with the network's logo." },
       ] },
     { key: "writings", group: "Posts", path: "writings", label: "Latest writing", noun: "piece", kind: "list", addTop: true,
       intro: "Statements, articles, essays and open letters on the Latest page. The newest also appears on the home page.",
@@ -1476,6 +1477,8 @@
       else if (f.type === "month" && v && !/^\d{4}-\d{2}$/.test(v)) out.push({ at, f: f.k, msg: "Pick a month." });
       else if (f.type === "date" && v && !/^\d{4}-\d{2}-\d{2}$/.test(v)) out.push({ at, f: f.k, msg: "Pick a date." });
       else if ((f.type === "email" || f.k === "main") && v && !EMAIL_RE.test(String(v).trim())) out.push({ at, f: f.k, msg: "That doesn't look like an email address." });
+      else if (f.k === "docs" && Array.isArray(v) && v.some(x => !/^https:\/\/\S+$/i.test(String(x).trim()))) out.push({ at, f: f.k, msg: "Each line needs a full link starting with https://." });
+      else if (f.k === "docs" && Array.isArray(v) && v.length > 4) out.push({ at, f: f.k, msg: "Up to 4 documentation links." });
       else if (f.type === "emails" && Array.isArray(v) && v.some(x => !EMAIL_RE.test(x.email))) out.push({ at, f: f.k, msg: "One of these isn't an email. Write each line as Label: email." });
       else if (f.type === "contacts" && Array.isArray(v) && v.some(x => x.email && !EMAIL_RE.test(x.email))) out.push({ at, f: f.k, msg: "Check the emails: write each line as Name | Position | email." });
       else if ((f.k === "video" || f.k === "ctaUrl" || f.k === "grievanceForm" || f.k === "lostFoundForm") && v && !/^https:\/\/\S+$/i.test(String(v).trim())) out.push({ at, f: f.k, msg: "Paste a full link starting with https://." });

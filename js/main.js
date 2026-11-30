@@ -154,6 +154,22 @@
   };
   renderSocial();
 
+  // documentation: the full photo album or post on social media
+  const DOC_NETS = [[/facebook\.com|fb\.com|fb\.watch/i, "Facebook", "facebook"], [/instagram\.com/i, "Instagram", "instagram"], [/tiktok\.com/i, "TikTok", "tiktok"],
+    [/youtube\.com|youtu\.be/i, "YouTube", "youtube"], [/threads\.(net|com)/i, "Threads", "threads"], [/(^|\/\/)(www\.)?(x|twitter)\.com/i, "X", "x"], [/drive\.google\.com|photos\.google\.com|photos\.app\.goo\.gl/i, "Google Drive", ""]];
+  const docLinks = it => (Array.isArray(it.docs) ? it.docs : []).map(u => safeUrl(String(u || "").trim())).filter(u => /^https:/i.test(u)).slice(0, 4);
+  const docsHtml = it => {
+    const links = docLinks(it); if (!links.length) return "";
+    return `<section class="reader-docs" aria-label="Documentation">
+      <h3>Documentation</h3>
+      <p>See the full coverage on the council's pages.</p>
+      <div class="reader-docs-links">${links.map(u => {
+        const n = DOC_NETS.find(([re]) => re.test(u)) || [null, "the full album", ""];
+        const icon = n[2] && SOCIAL_ICONS[n[2]] ? SOCIAL_ICONS[n[2]] : '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M4 7h3l2-2.5h6L17 7h3v12H4zM12 16.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7"/></svg>';
+        return `<a class="doc-link" href="${esc(u)}" target="_blank" rel="noopener">${icon}<span>See it on ${esc(n[1])}</span><span aria-hidden="true">↗</span></a>`;
+      }).join("")}</div>
+    </section>`;
+  };
   /* ---------- mottos ---------- */
   const renderAbout = () => {
   const pillars = D.about.gpoa.pillars.map((p, i) => `<li${dp(`about.gpoa.pillars.${i}`)}>${esc(p)}</li>`).join("");
@@ -332,7 +348,7 @@
     <article class="card card-link-wrap">
       ${img ? `<div class="card-art card-art-photo">${img}${gal(p).length ? `<span class="card-count">${gal(p).length + 1} photos</span>` : ""}${p.video ? '<span class="card-video" aria-label="Has a video">▶ Video</span>' : ""}</div>` : (p.video ? '<div class="art-frame card-art card-art-video"><span>▶</span><small>Video</small></div>' : `<div class="art-frame card-art"><span>${esc(p.type || "Update")}</span><small>UST Central Student Council</small></div>`)}
       <div class="card-body">
-        <p class="card-meta"><span class="tag">${esc(p.type)}</span> ${sampleTag(p)} ${timeHtml(p)}</p>
+        <p class="card-meta"><span class="tag">${esc(p.type)}</span> ${sampleTag(p)} ${timeHtml(p)}${docLinks(p).length ? ' <span class="card-docs">Documentation</span>' : ""}</p>
         <h3><a class="card-link" href="#updates/${esc(id)}"${dp(`posts.${k}.title`)}>${esc(p.title)}</a></h3>
         <p${dp(`posts.${k}.summary`)}>${esc(plainText(p.summary))}</p>
       </div>
@@ -356,9 +372,22 @@
   const renderUpcoming = () => {
     const el = $("#upcoming"); if (!el) return;
     const t = todayIso();
-    const next = D.posts.map((p, k) => [p, k]).filter(([p]) => p && p.type === "Event" && /^\d{4}-\d{2}-\d{2}$/.test(p.date || "") && (endOf(p) || p.date) >= t)
+    const next = D.posts.map((p, k) => [p, k]).filter(([p]) => p && (p.type === "Event" || p.type === "Project") && /^\d{4}-\d{2}-\d{2}$/.test(p.date || "") && (endOf(p) || p.date) >= t)
       .sort((a, b) => a[0].date.localeCompare(b[0].date));
-    if (!next.length) { el.hidden = true; el.innerHTML = ""; return; }
+    if (!next.length) {   // always shown: an empty state until the next event is posted
+      el.hidden = false;
+      el.innerHTML = `
+      <p class="eyebrow">Coming up</p>
+      <article class="upcoming-card is-empty">
+        <div class="upc-date" aria-hidden="true"><span>NEXT</span><strong>—</strong><small>UP</small></div>
+        <div class="upc-body">
+          <h2 class="upc-title">No upcoming events or projects yet</h2>
+          <p class="upc-sum">The council's next event or project shows here once it's announced. Follow the council's pages for the latest.</p>
+          <p class="upc-actions"><a class="btn btn-ghost btn-sm" href="#events">See past events</a></p>
+        </div>
+      </article>`;
+      return;
+    }
     const [p, k] = next[0], id = postIds[k], n = daysUntil(p.date);
     const [y, m, d] = p.date.split("-").map(Number);
     const mon = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"][m - 1];
@@ -374,7 +403,7 @@
       <article class="upcoming-card">
         <div class="upc-date${e ? " is-range" : ""}" aria-hidden="true"><span>${monTxt}</span><strong>${esc(dayTxt)}</strong><small>${y}</small></div>
         <div class="upc-body">
-          <p class="upc-when"><span class="upc-pill">${esc(when)}</span>${[p.time, p.venue].filter(Boolean).map(esc).join(" · ")}</p>
+          <p class="upc-when"><span class="upc-pill">${esc(when)}</span><span class="tag">${esc(p.type)}</span>${[p.time, p.venue].filter(Boolean).map(esc).join(" · ")}</p>
           <h2 class="upc-title"><a href="#updates/${esc(id)}"${dp(`posts.${k}.title`)}>${esc(p.title)}</a></h2>
           <p class="upc-sum"${dp(`posts.${k}.summary`)}>${esc(plainText(p.summary))}</p>
           <p class="upc-actions">
@@ -637,11 +666,12 @@
         <h2 class="reader-title">${esc(it.title)}</h2>
         <p class="reader-meta">${[it.author ? esc(it.author) : "", timeHtml(it)].filter(Boolean).join(" · ")}</p>
         ${cover ? `<figure class="reader-cover"><button type="button" class="reader-cover-btn" data-photo="${esc(cover)}" aria-label="Open the photo${gal(it).length ? "s" : ""} larger"><img src="${esc(cover)}" alt="${esc(it.imageAlt || "")}" decoding="async"></button></figure>` : ""}
-        ${it.type === "Event" && (it.time || it.venue) ? `<p class="reader-when">${[it.date ? esc(fmtRange(it)) : "", it.time ? esc(it.time) : "", it.venue ? esc(it.venue) : ""].filter(Boolean).join(" · ")}</p>` : ""}
+        ${(it.type === "Event" || it.type === "Project") && (it.time || it.venue) ? `<p class="reader-when">${[it.date ? esc(fmtRange(it)) : "", it.time ? esc(it.time) : "", it.venue ? esc(it.venue) : ""].filter(Boolean).join(" · ")}</p>` : ""}
         ${videoHtml(it.video, it.videoTitle || "", "reader-video", it.videoPlay !== "link")}
         <div class="reader-body">${richText(it.body, { play: it.videoPlay !== "link" }) || paras(plainText(it.summary))}</div>
         ${safeUrl(it.ctaUrl) && /^https:/i.test(it.ctaUrl) ? `<p class="reader-cta"><a class="btn btn-primary" href="${esc(it.ctaUrl)}" target="_blank" rel="noopener">${esc(it.ctaLabel || "Register")} ↗</a></p>` : ""}
         ${galleryHtml(it.image, gal(it), it.title)}
+        ${docsHtml(it)}
         <div class="reader-actions">
           <button type="button" class="btn btn-ghost btn-sm reader-copy">Copy link</button>
           <a class="btn btn-primary btn-sm" href="${opts.back}">${esc(opts.backLabel)}</a>

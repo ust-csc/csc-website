@@ -2199,3 +2199,17 @@ input[type="date"]::-webkit-calendar-picker-indicator, input[type="month"]::-web
 [data-page="updates"] #advisories.adv-section { margin-top: clamp(1.5rem, 4vw, 2.5rem); padding-top: clamp(2.25rem, 5vw, 3.25rem); }
 [data-page="updates"] #advisories.is-alone { margin-top: 0; padding-top: .5rem; border-top: 0; }
 #adv-empty { margin-top: 1.25rem; padding: 2rem 1rem; border: 1px dashed var(--line); border-radius: var(--radius-lg, 18px); text-align: center; }
+
+/* posts: documentation links to social media */
+.reader-docs { margin: 2rem 0 0; padding: 1.2rem 1.3rem; border-radius: var(--radius-lg, 18px); background: var(--navy-tint); }
+.reader-docs h3 { margin: 0 0 .2rem; font-size: 1.05rem; }
+.reader-docs p { margin: 0 0 .9rem; color: var(--ink-soft); }
+.reader-docs-links { display: flex; flex-wrap: wrap; gap: .6rem; }
+.doc-link { display: inline-flex; align-items: center; gap: .55rem; min-height: 44px; padding: .55rem 1rem; border-radius: 999px; background: var(--navy); color: var(--white); font-weight: 700; text-decoration: none; }
+.doc-link svg { flex: none; color: var(--gold); }
+.doc-link:hover { background: var(--navy-mid); }
+.card-docs { display: inline-block; padding: .1rem .5rem; border-radius: 999px; background: var(--gold-soft); color: var(--navy); font-size: .72rem; font-weight: 800; letter-spacing: .02em; }
+/* Coming up with nothing scheduled */
+.upcoming-card.is-empty { border-left-color: var(--line); }
+.upcoming-card.is-empty .upc-date { background: var(--navy-tint); color: var(--navy); }
+.upcoming-card.is-empty .upc-date span, .upcoming-card.is-empty .upc-date small { color: var(--ink-soft); opacity: 1; }
