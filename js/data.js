@@ -100,6 +100,14 @@ window.CSC_DATA = {
   ],
 
   // Student services: grievance desk and lost and found (public)
+  // "Chat with us": opens a Messenger chat with the CSC Facebook Page (edited in Admin → Chat with us)
+  chat: {
+    enabled: true,
+    floating: true,
+    url: "https://m.me/USTCSC",
+    label: "Chat with us",
+    hours: "Messages are answered on school days, 8 AM to 5 PM."
+  },
   // the boxes on the Student Services page (edited in Admin → Services → Service boxes)
   serviceBoxes: [
     {
@@ -107,6 +115,11 @@ window.CSC_DATA = {
       "text": "Raise a concern about academics, facilities, services or your rights as a Thomasian.",
       "link": "#grievance",
       "featured": true
+    },
+    {
+      "title": "Report a red-tagging incident",
+      "text": "Report it safely and confidentially.",
+      "link": "#redtag"
     },
     {
       "title": "Lost and found",
@@ -137,6 +150,7 @@ window.CSC_DATA = {
   studentServices: {
     grievanceEmail: "ustcsc.gswc@gmail.com",
     // The Grievance and Student Welfare Committee's Google Form (the "File a grievance" button)
+    redtagForm: "",
     grievanceForm: "https://docs.google.com/forms/d/e/1FAIpQLSchMmvRaf7_XJZaaiMoB6-tNJjfl6P14P4T81VTLCrImOBUeQ/viewform",
     lostFoundEmail: "csc@ust.edu.ph",
     // The Lost and Found desk's Google Form (both report cards open it)
@@ -627,6 +641,8 @@ window.CSC_DATA = {
   // Latest — writing by the council: statements, articles, essays, open letters,
   // literary pieces. Newest first. body: full text, blank line = new paragraph.
   // id: short web address for the piece (letters, numbers and dashes).
+  // announcements on the Updates page (edited in Admin → Announcements)
+  announcements: [],
   // the advisory repository on the Updates page (edited in Admin → Advisories)
   advisories: [],
   writings: [

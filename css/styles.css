@@ -2213,3 +2213,21 @@ input[type="date"]::-webkit-calendar-picker-indicator, input[type="month"]::-web
 .upcoming-card.is-empty { border-left-color: var(--line); }
 .upcoming-card.is-empty .upc-date { background: var(--navy-tint); color: var(--navy); }
 .upcoming-card.is-empty .upc-date span, .upcoming-card.is-empty .upc-date small { color: var(--ink-soft); opacity: 1; }
+
+/* Chat with us (Messenger) */
+.chat-card { display: flex; align-items: center; justify-content: space-between; gap: 1rem 1.5rem; flex-wrap: wrap; margin-top: 1.25rem; padding: 1.1rem 1.3rem; border-radius: var(--radius-lg, 18px); background: var(--white); border: 1px solid var(--line); box-shadow: var(--shadow-1); }
+.chat-card[hidden] { display: none; }
+.chat-card-text { display: grid; gap: .2rem; min-width: 0; flex: 1 1 280px; }
+.chat-card-text strong { color: var(--navy); font-size: 1.05rem; }
+.chat-card-text span { color: var(--ink-soft); }
+.chat-card-text small { color: var(--ink-soft); font-size: .82rem; }
+.chat-btn { display: inline-flex; align-items: center; gap: .5rem; }
+.chat-fab { position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); z-index: 40; display: inline-flex; align-items: center; gap: .5rem; min-height: 52px; padding: .7rem 1.1rem .7rem .9rem; border-radius: 999px; background: var(--navy); color: var(--white); font-weight: 700; text-decoration: none; box-shadow: 0 10px 28px -10px rgba(5,3,66,.6); transition: transform .2s var(--ease-out, ease); }
+.chat-fab svg { color: var(--gold); }
+.chat-fab:hover { transform: translateY(-2px); }
+body:has([data-page="admin"]:not([hidden])) .chat-fab,
+body:has([data-page="request-form"]:not([hidden])) .chat-fab,
+body:has(.lightbox:not([hidden])) .chat-fab { display: none; }
+@media (max-width: 560px) { .chat-fab { padding: .7rem; min-width: 52px; justify-content: center; } .chat-fab span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); } }
+@media (prefers-reduced-motion: reduce) { .chat-fab { transition: none; } }
+.desk-side li a { color: var(--gold); text-underline-offset: 3px; }

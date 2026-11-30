@@ -155,6 +155,16 @@
       fields: [
         { k: "name", label: "Council", req: 1, hint: "Like AMV - College of Accountancy." },
         { k: "email", label: "Email", type: "email", req: 1 }] },
+    { key: "chat", group: "Contact & links", label: "Chat with us", kind: "object",
+      intro: "The button that opens a Messenger chat with the CSC Facebook Page. It shows on Student Services, and can also float at the corner of every page. Make sure someone answers the page's inbox.",
+      fromData: (X = D) => { const C = X.chat || {}; return { enabled: C.enabled === true ? true : undefined, floating: C.floating === true ? true : undefined, url: C.url || "", label: C.label || "", hours: C.hours || "" }; },
+      toContent: v => ({ chat: { enabled: v.enabled === true, floating: v.floating === true, url: String(v.url || "").trim(), label: v.label || "Chat with us", hours: v.hours || "" } }),
+      fields: [
+        { k: "enabled", label: "Show the chat button", type: "check", hint: "Untick to hide it everywhere, like during a break when no one answers." },
+        { k: "floating", label: "Also float it at the corner of every page", type: "check" },
+        { k: "url", label: "Messenger link", type: "url", req: 1, hint: "Like https://m.me/USTCSC (m.me/ plus the Facebook Page's username)." },
+        { k: "label", label: "Button text", hint: "Like Chat with us." },
+        { k: "hours", label: "When you reply", hint: "Shown next to the button, like Messages are answered on school days, 8 AM to 5 PM." }] },
     { key: "photos", group: "Contact & links", label: "Photo storage", kind: "photos",
       intro: "How much of the site's free photo space is used, and a clean-up for photos no post uses any more.",
       fromData: () => ({}), toContent: () => ({}), fields: [] },
@@ -208,11 +218,11 @@
         { k: "officers", label: "Executive Board", type: "people" },
         { k: "centralBoard", label: "Central Board", type: "people" }] },
     /* ---- Posts ---- */
-    { key: "posts", group: "Posts", path: "posts", label: "Updates & events", noun: "post", kind: "list", addTop: true,
-      intro: "Projects, announcements and events on the Updates page. Events also appear on the Events page. Each post opens on its own page with its photos.",
+    { key: "posts", group: "Posts", path: "posts", label: "Projects & events", noun: "post", kind: "list", addTop: true,
+      intro: "Projects and events on the Updates page. Events also appear on the Events page, and the next one from today shows as Coming up. Each post opens on its own page with its photos. Announcements have their own section.",
       title: it => it.title, meta: it => [it.type, it.date && it.endDate && it.endDate !== it.date ? `${it.date} to ${it.endDate}` : it.date].filter(Boolean).join(" · "),
       fields: [
-        { k: "type", label: "Type", type: "select", options: ["Project", "Announcement", "Event"], req: 1 },
+        { k: "type", label: "Type", type: "select", options: ["Project", "Event"], req: 1 },
         { k: "title", label: "Title", req: 1 },
         { k: "date", label: "Date (first day)", type: "date", hint: "For events and projects, the day it happens or starts. The next event or project from today shows as Coming up on the Updates page." },
         { k: "endDate", label: "Last day (optional)", type: "date", hint: "For posts that run over several days, like Nov 27 to 29 or a week-long project. Leave empty for a single day." },
@@ -232,19 +242,26 @@
         { k: "gallery", label: "More photos", type: "gallery" },
         { k: "docs", label: "Documentation links", type: "lines", hint: "Optional. Links to the full documentation on social media, like the Facebook album or the Instagram post. One link per line, up to 4. Each shows as a button on the post with the network's logo." },
       ] },
-    { key: "writings", group: "Posts", path: "writings", label: "Latest writing", noun: "piece", kind: "list", addTop: true,
-      intro: "Statements, articles, essays and open letters on the Latest page. The newest also appears on the home page.",
-      title: it => it.title, meta: it => [it.kind, it.date].filter(Boolean).join(" · "),
+    { key: "announcements", group: "Posts", path: "announcements", label: "Announcements", noun: "announcement", kind: "list", addTop: true,
+      intro: "Announcements on the Updates page, under All and Announcements. Each opens on its own page with its photos. For class suspensions and other official notices, use Advisories.",
+      toContent: v => ({ announcements: (v || []).map(x => Object.assign({}, x, { type: "Announcement" })) }),
+      title: it => it.title, meta: it => it.date || "",
       fields: [
-        { k: "kind", label: "Kind", type: "select", options: ["Statement", "Article", "Essay", "Open letter", "Opinion", "Literary piece", "Press release"], req: 1 },
         { k: "title", label: "Title", req: 1 },
-        { k: "author", label: "Written by", hint: "The office or byline, like UST Central Student Council." },
-        { k: "date", label: "Date", type: "date" },
-        { k: "summary", label: "Short introduction", type: "textarea", req: 1, hint: "Shown on the card." },
-        { k: "body", label: "Full text", type: "textarea", rich: 1, rows: 12, req: 1, hint: "Leave a blank line between paragraphs. Use the toolbar for bold, links, lists and videos." },
-        { k: "image", label: "Cover image", type: "image", shape: "cover" },
-        { k: "imageAlt", label: "Describe the cover image" },
-        { k: "id", label: "Web address", hint: "The end of the link, like ningning-statement. Filled in from the title if left empty." },
+        { k: "date", label: "Date", type: "date", hint: "The day it was announced." },
+        { k: "summary", label: "Summary", type: "textarea", req: 1, hint: "Shown on the card." },
+        { k: "body", label: "Full story", type: "textarea", rich: 1, rows: 8, hint: "Optional. Shown when the post is opened. Leave a blank line between paragraphs. Use the toolbar for bold, links, lists and videos." },
+        { k: "image", label: "Cover photo or pubmat", type: "image", shape: "cover" },
+        { k: "video", label: "Video link", hint: "Optional. Paste a YouTube, Facebook, Vimeo or Google Drive video link. It plays inside the post." },
+        { k: "videoTitle", label: "Video title", hint: "Optional, like Beyond the Arch aftermovie." },
+        { k: "videoPlay", label: "How videos open", type: "select", values: [["", "Play on the site"], ["link", "Open in a new tab"]], hint: "Play on the site shows a player inside the post. Open in a new tab shows a Watch button that opens YouTube, Facebook or Drive. Applies to this post's video and any video links in its story." },
+        { k: "ctaUrl", label: "Button link", hint: "Optional https:// link, like a registration form. Shows as a button on the post." },
+        { k: "ctaLabel", label: "Button text", hint: "Like Register, Sign up or Buy tickets. Default: Register." },
+        { k: "featured", label: "Promote in the spotlight", type: "check", hint: "Shows this post in the moving spotlight at the top of the Updates page. Use it for events and projects you're promoting." },
+        { k: "promo", label: "Spotlight line", hint: "Optional short line for the spotlight. Leave empty to use the summary." },
+        { k: "imageAlt", label: "Describe the cover photo", hint: "For people using screen readers, like Officers at the Ningning launch in the Plaza Mayor." },
+        { k: "gallery", label: "More photos", type: "gallery" },
+        { k: "docs", label: "Documentation links", type: "lines", hint: "Optional. Links to the full documentation on social media, like the Facebook album or the Instagram post. One link per line, up to 4. Each shows as a button on the post with the network's logo." },
       ] },
     { key: "advisories", group: "Posts", path: "advisories", label: "Advisories", noun: "advisory", kind: "list", addTop: true,
       intro: "The advisory repository on the Updates page: class suspensions, schedule changes and other official advisories. Newest first; pinned ones stay on top.",
@@ -259,6 +276,20 @@
         { k: "image", label: "Pubmat (optional)", type: "image", shape: "cover" },
         { k: "imageAlt", label: "Describe the pubmat", hint: "For screen readers, like Advisory card announcing online classes." },
         { k: "pinned", label: "Pin to the top", type: "check", hint: "Keeps this advisory first in the list, for ones still in effect." },
+      ] },
+    { key: "writings", group: "Posts", path: "writings", label: "Latest writing", noun: "piece", kind: "list", addTop: true,
+      intro: "Statements, articles, essays and open letters on the Latest page. The newest also appears on the home page.",
+      title: it => it.title, meta: it => [it.kind, it.date].filter(Boolean).join(" · "),
+      fields: [
+        { k: "kind", label: "Kind", type: "select", options: ["Statement", "Article", "Essay", "Open letter", "Opinion", "Literary piece", "Press release"], req: 1 },
+        { k: "title", label: "Title", req: 1 },
+        { k: "author", label: "Written by", hint: "The office or byline, like UST Central Student Council." },
+        { k: "date", label: "Date", type: "date" },
+        { k: "summary", label: "Short introduction", type: "textarea", req: 1, hint: "Shown on the card." },
+        { k: "body", label: "Full text", type: "textarea", rich: 1, rows: 12, req: 1, hint: "Leave a blank line between paragraphs. Use the toolbar for bold, links, lists and videos." },
+        { k: "image", label: "Cover image", type: "image", shape: "cover" },
+        { k: "imageAlt", label: "Describe the cover image" },
+        { k: "id", label: "Web address", hint: "The end of the link, like ningning-statement. Filled in from the title if left empty." },
       ] },
     { key: "latest", group: "Posts", path: "latest", label: "Home stories", noun: "story", kind: "list",
       intro: "The cards under “In the loop, on campus” on the home page. Each one leads to a page of this site or to another website.",
@@ -321,12 +352,13 @@
         { k: "url", label: "Link", type: "url", hint: "https://… (Google Drive works), or a page like #faqs." }] },
     { key: "grievance", group: "Services", label: "Desks & emails", kind: "object",
       intro: "The Grievance desk, the Lost and Found desk and HR reports: the forms they open and the emails that receive them.",
-      fromData: (X = D) => { const SS = X.studentServices || {}, H = X.hr || {}; return { grievanceForm: SS.grievanceForm || "", lostFoundForm: SS.lostFoundForm || "", grievanceEmail: SS.grievanceEmail || "", lostFoundEmail: SS.lostFoundEmail || "", lostFoundIntro: SS.lostFoundIntro || "", hrEmail: H.email || "", hrIntro: H.intro || "" }; },
+      fromData: (X = D) => { const SS = X.studentServices || {}, H = X.hr || {}; return { grievanceForm: SS.grievanceForm || "", redtagForm: SS.redtagForm || "", lostFoundForm: SS.lostFoundForm || "", grievanceEmail: SS.grievanceEmail || "", lostFoundEmail: SS.lostFoundEmail || "", lostFoundIntro: SS.lostFoundIntro || "", hrEmail: H.email || "", hrIntro: H.intro || "" }; },
       toContent: v => ({ "studentServices.grievanceForm": String(v.grievanceForm || "").trim(), "studentServices.lostFoundForm": String(v.lostFoundForm || "").trim(),
-        "studentServices.grievanceEmail": String(v.grievanceEmail || "").trim(), "studentServices.lostFoundEmail": String(v.lostFoundEmail || "").trim(), "studentServices.lostFoundIntro": v.lostFoundIntro || "",
+        "studentServices.grievanceEmail": String(v.grievanceEmail || "").trim(), "studentServices.redtagForm": String(v.redtagForm || "").trim(), "studentServices.lostFoundEmail": String(v.lostFoundEmail || "").trim(), "studentServices.lostFoundIntro": v.lostFoundIntro || "",
         "hr.email": String(v.hrEmail || "").trim(), "hr.intro": v.hrIntro || "" }),
       fields: [
-        { k: "grievanceEmail", label: "Grievance desk email", type: "email", hint: "Receives grievances sent through the site's own form." },
+        { k: "grievanceEmail", label: "Grievance desk email", type: "email", hint: "Receives grievances sent through the site's own form. Red-tagging reports go to the main email in Contact details." },
+        { k: "redtagForm", label: "Red-tagging report form link", hint: "Optional Google Form, starting with https://. Leave empty to use the site's own confidential form." },
         { k: "lostFoundEmail", label: "Lost and found email", type: "email", hint: "Receives lost and found reports sent through the site's own form." },
         { k: "lostFoundIntro", label: "Lost and found intro", type: "textarea", rows: 2 },
         { k: "hrEmail", label: "HR reports email", type: "email", hint: "Receives the reports members file under Requests & reports." },
@@ -699,7 +731,7 @@
   document.addEventListener("input", e => { if (e.target.id === "admin-menufind") { menuQ = e.target.value; filterMenu(); } });
   // where each section shows on the site (opens in a new tab so unsaved work stays here)
   const VIEW_ON_SITE = { home: "#home", contact: "#directory", social: "#home", offices: "#directory", lsc: "#directory", site: "#council", officers: "#council", centralBoard: "#council", adviser: "#council", pastCouncils: "#council",
-    posts: "#updates", writings: "#latest", advisories: "#updates", latest: "#home", tigerTrace: "#tiger-trace", processes: "#members", ujrf: "#members", faqs: "#faqs", downloads: "#downloads", grievance: "#services", services: "#services", calls: "#partners", found: "#lost-found" };
+    posts: "#updates", announcements: "#updates", writings: "#latest", advisories: "#updates", latest: "#home", tigerTrace: "#tiger-trace", processes: "#members", ujrf: "#members", faqs: "#faqs", downloads: "#downloads", grievance: "#services", services: "#services", calls: "#partners", found: "#lost-found" };
   const findQ = {};
   const applyFind = () => {
     const inp = $("#admin-find"); if (!inp) return;
@@ -1481,7 +1513,7 @@
       else if (f.k === "docs" && Array.isArray(v) && v.length > 4) out.push({ at, f: f.k, msg: "Up to 4 documentation links." });
       else if (f.type === "emails" && Array.isArray(v) && v.some(x => !EMAIL_RE.test(x.email))) out.push({ at, f: f.k, msg: "One of these isn't an email. Write each line as Label: email." });
       else if (f.type === "contacts" && Array.isArray(v) && v.some(x => x.email && !EMAIL_RE.test(x.email))) out.push({ at, f: f.k, msg: "Check the emails: write each line as Name | Position | email." });
-      else if ((f.k === "video" || f.k === "ctaUrl" || f.k === "grievanceForm" || f.k === "lostFoundForm") && v && !/^https:\/\/\S+$/i.test(String(v).trim())) out.push({ at, f: f.k, msg: "Paste a full link starting with https://." });
+      else if ((f.k === "video" || f.k === "ctaUrl" || f.k === "grievanceForm" || f.k === "lostFoundForm" || f.k === "redtagForm") && v && !/^https:\/\/\S+$/i.test(String(v).trim())) out.push({ at, f: f.k, msg: "Paste a full link starting with https://." });
     });
     if (L.kind === "object") check(val, "o");
     else if (L.kind === "list") val.forEach((it, i) => check(it, `${i}`));
