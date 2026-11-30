@@ -52,13 +52,16 @@ window.CSC_SETUP_OK = () => !!(window.claude && typeof window.claude.use === "fu
      runs as a Claude artifact, and cached here so it shows before the page draws. */
   const SHARED_CACHE = "csc-shared-content-v1";
   const COLLECTIONS = ["posts", "latest", "tigerTrace", "faqs", "downloads", "studentServices.foundItems", "members.processes", "studentServices.grievanceForm", "studentServices.lostFoundForm",
-    "writings", "officers", "centralBoard", "adviser", "pastCouncils",
+    "writings", "advisories", "officers", "centralBoard", "adviser", "pastCouncils",
     "term", "tagline", "about.mission", "about.vision", "about.gpoa", "about.ebAbout", "about.cbAbout", "councilPhoto", "councilPhotoAlt", "home",
+    "serviceBoxes", "contact.main", "contact.location", "contact.lead", "contact.offices", "hashtags", "social", "lscDirectory", "calls",
+    "studentServices.grievanceEmail", "studentServices.lostFoundEmail", "studentServices.lostFoundIntro", "hr.email", "hr.intro",
+    "ujrf.formUrl", "ujrf.orbitUrl", "ujrf.guidelinesUrl", "ujrf.hours", "ujrf.steps", "ujrf.checklist",
     "members.auth.allowlistSha256", "members.auth.oproSha256", "members.auth.officeSha256", "members.admin.ownerSha256", "members.admin.adminSha256", "members.admin.marketingSha256", "members.admin.commsSha256"];
   const clone = v => JSON.parse(JSON.stringify(v));
   const get = (obj, path) => path.split(".").reduce((o, k) => (o == null ? o : o[k]), obj);
   const BASE = {};
-  COLLECTIONS.forEach(c => { const v = get(D, c); BASE[c] = v === undefined ? (c === "writings" || c === "pastCouncils" ? [] : "") : clone(v); });
+  COLLECTIONS.forEach(c => { const v = get(D, c); BASE[c] = v === undefined ? (c === "writings" || c === "advisories" || c === "pastCouncils" ? [] : "") : clone(v); });
   // shared content must have the same shape as what data.js ships
   const valid = (c, v) => {
     const b = BASE[c];
@@ -72,13 +75,13 @@ window.CSC_SETUP_OK = () => !!(window.claude && typeof window.claude.use === "fu
       const v = content && valid(c, content[c]) ? content[c] : BASE[c];
       set(D, c, clone(v));
     });
-    Object.keys(store.paths).forEach(p => { if (COLLECTIONS.some(c => p === c || p.startsWith(c + "."))) set(D, p, store.paths[p]); });
   };
   let cached = null;
   try { cached = JSON.parse(localStorage.getItem(SHARED_CACHE) || "null"); } catch (err) {}
   if (cached && cached.content) COLLECTIONS.forEach(c => { if (valid(c, cached.content[c])) set(D, c, clone(cached.content[c])); });
 
-  Object.keys(store.paths).forEach(p => set(D, p, store.paths[p]));
+  // Edits made with the old "Edit page" button stayed in one browser only; they're no longer applied,
+  // so every browser shows what Admin saved.
   D.copy = Object.assign({}, D.copy || {});
 
   window.CSC_EDITS = { KEY, store, set };

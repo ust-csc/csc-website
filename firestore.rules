@@ -64,8 +64,8 @@ service cloud.firestore {
     // Owners and Admin: everything (only owners can add or remove owners).
     function canSave(key) {
       return isAdmin()
-        || (key in ['posts', 'writings', 'latest', 'tigerTrace'] && (isMarketing() || isComms()))
-        || (key in ['faqs', 'downloads', 'grievance', 'found'] && isComms());
+        || (key in ['posts', 'writings', 'advisories', 'latest', 'tigerTrace'] && (isMarketing() || isComms()))
+        || (key in ['faqs', 'downloads', 'grievance', 'found', 'calls', 'services'] && isComms());
     }
 
     // only an owner can add or remove owners
@@ -78,8 +78,9 @@ service cloud.firestore {
     match /data/site/content/{key} {
       allow read: if true;
       allow create, update: if key in ['access', 'home', 'site', 'officers', 'centralBoard', 'adviser',
-            'pastCouncils', 'posts', 'writings', 'latest', 'tigerTrace', 'processes',
-            'faqs', 'downloads', 'grievance', 'found']
+            'pastCouncils', 'posts', 'writings', 'advisories', 'latest', 'tigerTrace', 'processes',
+            'faqs', 'downloads', 'grievance', 'found', 'calls', 'services',
+            'contact', 'social', 'offices', 'lsc', 'ujrf']
         && request.resource.data.keys().hasOnly(['value', 'updatedAt', 'updatedBy'])
         && canSave(key)
         && (key != 'access' || isOwner() || ownersKept());
@@ -90,7 +91,7 @@ service cloud.firestore {
     match /data/site/photos/{id} {
       allow read: if true;
       allow create: if (isAdmin() || isMarketing() || isComms())
-        && request.resource.data.keys().hasOnly(['data', 'at'])
+        && request.resource.data.keys().hasOnly(['data', 'at', 'bytes'])
         && request.resource.data.data is string
         && request.resource.data.data.size() < 1000000
         && request.resource.data.data.matches('data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+');

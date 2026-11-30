@@ -12,16 +12,18 @@
   <!-- link previews in Messenger, Facebook, X, Viber, Discord and others (addresses must be full https links) -->
   <meta property="og:site_name" content="UST Central Student Council">
   <meta property="og:locale" content="en_PH">
-  <meta property="og:url" content="https://ust-csc.github.io/csc-webssite/">
-  <meta property="og:image" content="https://ust-csc.github.io/csc-webssite/assets/share.jpg">
+  <meta property="og:url" content="https://ust-csc.github.io/csc-website/">
+  <meta property="og:image" content="https://ust-csc.github.io/csc-website/assets/share.jpg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="UST Central Student Council logo">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="UST Central Student Council">
   <meta name="twitter:description" content="A council for every Thomasian. Updates, services and every office's contacts in one place.">
-  <meta name="twitter:image" content="https://ust-csc.github.io/csc-webssite/assets/share.jpg">
-  <link rel="canonical" href="https://ust-csc.github.io/csc-webssite/">
+  <meta name="twitter:image" content="https://ust-csc.github.io/csc-website/assets/share.jpg">
+  <meta name="robots" content="index, follow">
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "Organization", "name": "UST Central Student Council", "alternateName": ["UST CSC", "University of Santo Tomas Central Student Council"], "url": "https://ust-csc.github.io/csc-website/", "logo": "https://ust-csc.github.io/csc-website/assets/csc-logo-transparent.png", "email": "csc@ust.edu.ph", "address": {"@type": "PostalAddress", "streetAddress": "Rm. 201, Tan Yan Kee Student Center, UST, España Boulevard, Sampaloc", "addressLocality": "Manila", "addressCountry": "PH"}, "parentOrganization": {"@type": "CollegeOrUniversity", "name": "University of Santo Tomas"}, "sameAs": ["https://www.facebook.com/USTCSC", "https://www.instagram.com/ust.csc/", "https://www.threads.com/@ust.csc", "https://x.com/ust_csc"]}</script>
+  <link rel="canonical" href="https://ust-csc.github.io/csc-website/">
   <link rel="apple-touch-icon" href="assets/csc-logo.png">
   <link rel="icon" type="image/png" href="assets/favicon.png">
   <link rel="stylesheet" href="css/styles.css">
@@ -241,6 +243,7 @@
           <p class="eyebrow">Updates</p>
           <h1>Council updates</h1>
           <p class="lead">Projects, announcements and reports. For verified announcements, see our <a href="https://www.facebook.com/USTCSC" target="_blank" rel="noopener">Facebook page</a>. Printed releases are logged in <a href="#tiger-trace">Tiger Trace</a>.</p>
+          <p class="adv-jump"><a href="#updates" id="adv-jump">Go to the advisory repository ↓</a></p>
         </div>
       </div>
       <div class="wrap section" id="post-reader" hidden></div>
@@ -258,6 +261,23 @@
         <h2 class="sr-only">Posts</h2>
         <div class="card-grid" id="all-news"></div>
         <p class="empty" id="news-empty" hidden>No posts in this category yet.</p>
+      </div>
+      <div class="wrap section adv-section" id="advisories">
+        <div class="adv-head">
+          <div>
+            <p class="eyebrow">Advisory repository</p>
+            <h2>Advisories</h2>
+            <p class="lead-sm">Every official advisory from the council in one place: class suspensions, schedule changes, safety notices and more.</p>
+          </div>
+        </div>
+        <div class="adv-tools">
+          <label class="adv-search"><span class="sr-only">Search advisories</span><input type="search" id="adv-q" placeholder="Search advisories" autocomplete="off"></label>
+          <label class="adv-year"><span class="sr-only">Year</span><select id="adv-year"></select></label>
+        </div>
+        <div class="filters" role="group" aria-label="Filter advisories" id="adv-cats"></div>
+        <ol class="adv-list" id="adv-list"></ol>
+        <p class="empty" id="adv-empty" hidden>No advisories posted yet.</p>
+        <p class="adv-more" id="adv-more-wrap" hidden><button type="button" class="btn btn-ghost btn-sm" id="adv-more">Show older advisories</button></p>
       </div>
     </section>
 
@@ -329,44 +349,7 @@
         </div>
       </div>
       <div class="wrap section">
-        <div class="svc-grid">
-          <a class="svc-card svc-feature" href="#grievance">
-            <span class="svc-num" aria-hidden="true">01</span>
-            <strong>Grievance desk</strong>
-            <span>Raise a concern about academics, facilities, services or your rights as a Thomasian.</span>
-            <span class="svc-go" aria-hidden="true">→</span>
-          </a>
-          <a class="svc-card" href="#lost-found">
-            <span class="svc-num" aria-hidden="true">02</span>
-            <strong>Lost and found</strong>
-            <span>Report a lost or found item, and see items waiting to be claimed.</span>
-            <span class="svc-go" aria-hidden="true">→</span>
-          </a>
-          <a class="svc-card" href="#partners">
-            <span class="svc-num" aria-hidden="true">03</span>
-            <strong>Partners and sponsors</strong>
-            <span>Organizations and brands: work with the council or sponsor its projects.</span>
-            <span class="svc-go" aria-hidden="true">→</span>
-          </a>
-          <a class="svc-card" href="#directory">
-            <span class="svc-num" aria-hidden="true">04</span>
-            <strong>Office directory</strong>
-            <span>Email addresses of every CSC office and the Central Board.</span>
-            <span class="svc-go" aria-hidden="true">→</span>
-          </a>
-          <a class="svc-card" href="#downloads">
-            <span class="svc-num" aria-hidden="true">05</span>
-            <strong>Downloads</strong>
-            <span>Official documents, forms and guides from the council, free for every Thomasian.</span>
-            <span class="svc-go" aria-hidden="true">→</span>
-          </a>
-          <a class="svc-card" href="#faqs">
-            <span class="svc-num" aria-hidden="true">06</span>
-            <strong>FAQs</strong>
-            <span>Quick answers about the council, its services and how to reach us.</span>
-            <span class="svc-go" aria-hidden="true">→</span>
-          </a>
-        </div>
+        <div class="svc-grid" id="svc-grid"></div>
       </div>
     </section>
 
@@ -576,7 +559,7 @@
         <div class="wrap">
           <p class="eyebrow">For Admin, Marketing and Communications</p>
           <h1>Admin</h1>
-          <p class="lead">Add and edit the site's updates, Tiger Trace issues, FAQs, downloads and lost-and-found items.</p>
+          <p class="lead">Edit everything on the site: posts, pages, photos, emails, links and who has access.</p>
           <nav class="hub-tabs" aria-label="Members pages">
             <a href="#profile" data-hubtab="profile">Profile</a>
             <a href="#members" data-hubtab="members">Hub</a>
