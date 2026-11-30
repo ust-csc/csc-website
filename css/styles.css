@@ -2195,3 +2195,7 @@ input[type="date"]::-webkit-calendar-picker-indicator, input[type="month"]::-web
   .admin-tabs .chip:hover { color: var(--navy); }
   .admin-tabs .chip.is-active { font-weight: 700; color: var(--white); }
 }
+/* Updates: the advisory repository gets real breathing room from the posts above */
+[data-page="updates"] #advisories.adv-section { margin-top: clamp(1.5rem, 4vw, 2.5rem); padding-top: clamp(2.25rem, 5vw, 3.25rem); }
+[data-page="updates"] #advisories.is-alone { margin-top: 0; padding-top: .5rem; border-top: 0; }
+#adv-empty { margin-top: 1.25rem; padding: 2rem 1rem; border: 1px dashed var(--line); border-radius: var(--radius-lg, 18px); text-align: center; }

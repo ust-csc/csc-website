@@ -339,13 +339,13 @@
     </article>`; };
   const renderLatest = () => {
   postIds = idsFor(D.posts);
-  $("#home-stories").innerHTML = D.latest.map((l, i) => `
-    <a class="latest" href="${esc(safeUrl(l.url) || "#updates")}" target="_blank" rel="noopener">
+  $("#home-stories").innerHTML = D.latest.map((l, i) => { const u = safeUrl(l.url || "") || "#updates", ext = /^https:/i.test(u); return `
+    <a class="latest" href="${esc(u)}"${ext ? ' target="_blank" rel="noopener"' : ""}>
       <span class="latest-tag"${dp(`latest.${i}.tag`)}>${esc(l.tag)}</span>
       <strong${dp(`latest.${i}.title`)}>${esc(l.title)}</strong>
       <span class="latest-text"${dp(`latest.${i}.text`)}>${esc(l.text)}</span>
-      <span class="latest-go">Read official posts on Facebook ↗</span>
-    </a>`).join("");
+      <span class="latest-go">${esc(l.linkText || (ext ? "Visit the site" : "Learn more"))} ${ext ? "↗" : "→"}</span>
+    </a>`; }).join("");
   const events = D.posts.filter(p => p.type === "Event");
   $("#events-list").innerHTML = events.map(postCard).join("");
   $("#events-empty").hidden = events.length > 0;
@@ -444,9 +444,14 @@
   const renderNews = filter => {
     postIds = idsFor(D.posts);
     renderUpcoming(); renderSpotlight();
-    const list = D.posts.filter(p => filter === "All" || p.type === filter);
+    // Advisories is its own repository, shown only under the Advisories filter
+    const advOnly = filter === "Advisories";
+    const list = advOnly ? [] : D.posts.filter(p => filter === "All" || p.type === filter);
     $("#all-news").innerHTML = list.map(postCard).join("");
-    $("#news-empty").hidden = list.length > 0;
+    $("#all-news").hidden = advOnly;
+    $("#news-empty").hidden = advOnly || list.length > 0;
+    const adv = $("#advisories");
+    if (adv && $("#post-reader").hidden) { adv.hidden = !advOnly; adv.classList.add("is-alone"); }
   };
   const newsChips = $$('.filters[aria-label="Filter posts"] .chip');
   newsChips.forEach(b => b.setAttribute("aria-pressed", String(b.classList.contains("is-active"))));
@@ -705,7 +710,7 @@
   const openPostReader = sub => {
     const k = postIds.indexOf(sub), p = D.posts[k];
     const on = !!(sub && p);
-    $("#post-reader").hidden = !on; $("#news-index").hidden = on; $("#news-feature").hidden = on; $("#advisories").hidden = on;
+    $("#post-reader").hidden = !on; $("#news-index").hidden = on; $("#news-feature").hidden = on; $("#advisories").hidden = on || newsFilter !== "Advisories";
     $("#post-reader").innerHTML = on ? readerHtml(p, { kind: p.type, back: "#updates", backLabel: "All updates" }) : "";
     return on;
   };
@@ -792,7 +797,7 @@
   $("#adv-year").addEventListener("change", e => { advYear = e.target.value; advShown = 12; renderAdvisories(); });
   $("#adv-q").addEventListener("input", () => { advShown = 12; renderAdvisories(); });
   $("#adv-more").addEventListener("click", () => { advShown += 12; renderAdvisories(); });
-  $("#adv-jump").addEventListener("click", e => { e.preventDefault(); $("#advisories").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }); });
+  $("#adv-jump").addEventListener("click", e => { e.preventDefault(); const c = $('.filters[aria-label="Filter posts"] [data-filter="Advisories"]'); if (c) c.click(); $("#advisories").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }); });
   renderAdvisories();
   const openWritingReader = sub => {
     const k = writingIds.indexOf(sub), w = (D.writings || [])[k];

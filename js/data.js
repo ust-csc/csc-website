@@ -619,9 +619,9 @@ window.CSC_DATA = {
 
   // Home page "The latest" cards (links go to Facebook)
   latest: [
-    { tag: "Student welfare", title: "Student concerns, heard.", text: "Discover how to connect with the council and bring student concerns forward.", url: "https://www.facebook.com/USTCSC" },
-    { tag: "Community", title: "Your guide to getting involved.", text: "Explore opportunities to participate, collaborate, and serve the Thomasian community.", url: "https://www.facebook.com/USTCSC" },
-    { tag: "Governance", title: "Keeping council work transparent.", text: "A space for council reports, statements, and accountability updates.", url: "https://www.facebook.com/USTCSC" }
+    { tag: "Student welfare", title: "Student concerns, heard.", text: "Discover how to connect with the council and bring student concerns forward.", url: "#grievance", linkText: "Go to the Grievance desk" },
+    { tag: "Community", title: "Your guide to getting involved.", text: "Explore opportunities to participate, collaborate, and serve the Thomasian community.", url: "#updates", linkText: "See projects and events" },
+    { tag: "Governance", title: "Keeping council work transparent.", text: "A space for council reports, statements, and accountability updates.", url: "#tiger-trace", linkText: "Read Tiger Trace" }
   ],
 
   // Latest — writing by the council: statements, articles, essays, open letters,
