@@ -3389,7 +3389,7 @@ window.CSC_DATA = {
     //    SHA-256 of each member's lowercase email so only CSC members get in
     //    (see README → "Members hub sign-in" for how to make these).
     auth: {
-      googleClientId: "",
+      googleClientId: "1001705621607-06v5dl8e3n02tmah2ham3fl826ueveif.apps.googleusercontent.com",
       allowedDomain: "ust.edu.ph",
       // 252 CSC members (A.Y. 2026–2027). Regenerate with tools/hash-emails.py.
       // OPRO members (all committees): they can see hub boxes marked access: "opro".
@@ -3819,7 +3819,19 @@ window.CSC_SETUP_OK = () => !!(window.claude && typeof window.claude.use === "fu
 // the Claude version's tools can load a moment after the page: look again and show the buttons
 [400, 1500, 4000].forEach(ms => setTimeout(() => {
   if (!window.CSC_SETUP_OK()) return;
-  ["hub-preview", "admin-preview"].forEach(id => { const b = document.getElementById(id); if (b) b.hidden = false; });
+  const hasId = !!(window.CSC_DATA && CSC_DATA.members && CSC_DATA.members.auth && CSC_DATA.members.auth.googleClientId);
+  const inClaude = !!(window.claude && typeof window.claude.use === "function");
+  ["hub-preview", "admin-preview"].forEach(id => {
+    const b = document.getElementById(id); if (!b) return;
+    b.hidden = false;
+    const box = b.closest(".login-setup");
+    if (box && hasId) {
+      box.hidden = false;
+      const p = box.querySelector("p");
+      if (p && !p.dataset.swapped) { p.dataset.swapped = "1"; p.innerHTML = "<strong>This is the Claude version of the site.</strong> Google sign-in works on the site's own web address. Here, use the button below."; }
+    }
+  });
+  if (inClaude && hasId) ["gsi-slot", "admin-gsi"].forEach(id => { const g = document.getElementById(id); if (g) g.hidden = true; });
 }, ms));
 /* UST CSC Website — applies saved page edits before the page renders.
  * Edits made with the on-page Edit button are kept in this browser
@@ -4958,7 +4970,7 @@ window.CSC_FIL = {
   const getSession = () => {
     try {
       const s = JSON.parse(sessionStorage.getItem(SKEY) || "null");
-      if (s && s.preview && AUTH.googleClientId) return null; // preview only works before real sign-in is set up
+      if (s && s.preview && !window.CSC_SETUP_OK()) return null; // preview only in the Claude version / local testing
       return s && s.exp > Date.now() ? s : null;
     } catch (err) { return null; }
   };
@@ -5297,7 +5309,7 @@ window.CSC_FIL = {
   let gsiLoading = false;
   const initGoogle = () => {
     if (!AUTH.googleClientId) { $("#login-setup").hidden = false; const pb = $("#hub-preview"); if (pb) pb.hidden = !window.CSC_SETUP_OK(); return; }
-    $("#login-setup").hidden = true;
+    $("#login-setup").hidden = !window.CSC_SETUP_OK();
     const start = () => {
       try {
         google.accounts.id.initialize({ client_id: AUTH.googleClientId, callback: onCredential, ux_mode: "popup", auto_select: false });   // no "hd" hint: office Gmail accounts sign in too
@@ -5315,7 +5327,7 @@ window.CSC_FIL = {
     document.head.appendChild(sc);
   };
   $("#hub-preview").addEventListener("click", () => {
-    if (AUTH.googleClientId || !window.CSC_SETUP_OK()) return; // preview exists only until real sign-in is set up
+    if (!window.CSC_SETUP_OK()) return; // preview only in the Claude version / local testing
     setSession({ email: "preview@" + domain, preview: true, exp: Date.now() + 3600e3 });
     renderHub();
   });
@@ -7540,7 +7552,7 @@ document.addEventListener("click", e => { const a = e.target.closest && e.target
   const getAdmin = () => {
     try {
       const s = JSON.parse(sessionStorage.getItem(AKEY) || "null");
-      if (s && s.preview && AUTH.googleClientId) return null;   // preview only until real sign-in is set up
+      if (s && s.preview && !window.CSC_SETUP_OK()) return null;   // preview only in the Claude version / local testing
       return s && s.exp > Date.now() ? s : null;
     } catch (err) { return null; }
   };
@@ -7591,7 +7603,7 @@ document.addEventListener("click", e => { const a = e.target.closest && e.target
   };
   const startAdminGoogle = () => {
     if (!AUTH.googleClientId) { $("#admin-setup").hidden = false; const pb = $("#admin-preview"); if (pb) pb.hidden = !window.CSC_SETUP_OK(); return; }
-    $("#admin-setup").hidden = true;
+    $("#admin-setup").hidden = !window.CSC_SETUP_OK();
     loadGsi(() => {
       try {
         // no "hd" limit here: the owner is a Gmail account
@@ -7602,7 +7614,7 @@ document.addEventListener("click", e => { const a = e.target.closest && e.target
     });
   };
   $("#admin-preview").addEventListener("click", () => {
-    if (AUTH.googleClientId || !window.CSC_SETUP_OK()) return;
+    if (!window.CSC_SETUP_OK()) return;
     setAdmin({ email: "preview", role: "owner", preview: true, exp: Date.now() + 3600e3 });
     refreshGate(); announce();
   });

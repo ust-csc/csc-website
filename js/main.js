@@ -937,7 +937,7 @@
   const getSession = () => {
     try {
       const s = JSON.parse(sessionStorage.getItem(SKEY) || "null");
-      if (s && s.preview && AUTH.googleClientId) return null; // preview only works before real sign-in is set up
+      if (s && s.preview && !window.CSC_SETUP_OK()) return null; // preview only in the Claude version / local testing
       return s && s.exp > Date.now() ? s : null;
     } catch (err) { return null; }
   };
@@ -1276,7 +1276,7 @@
   let gsiLoading = false;
   const initGoogle = () => {
     if (!AUTH.googleClientId) { $("#login-setup").hidden = false; const pb = $("#hub-preview"); if (pb) pb.hidden = !window.CSC_SETUP_OK(); return; }
-    $("#login-setup").hidden = true;
+    $("#login-setup").hidden = !window.CSC_SETUP_OK();
     const start = () => {
       try {
         google.accounts.id.initialize({ client_id: AUTH.googleClientId, callback: onCredential, ux_mode: "popup", auto_select: false });   // no "hd" hint: office Gmail accounts sign in too
@@ -1294,7 +1294,7 @@
     document.head.appendChild(sc);
   };
   $("#hub-preview").addEventListener("click", () => {
-    if (AUTH.googleClientId || !window.CSC_SETUP_OK()) return; // preview exists only until real sign-in is set up
+    if (!window.CSC_SETUP_OK()) return; // preview only in the Claude version / local testing
     setSession({ email: "preview@" + domain, preview: true, exp: Date.now() + 3600e3 });
     renderHub();
   });

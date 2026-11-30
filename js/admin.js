@@ -1356,7 +1356,7 @@
   const getAdmin = () => {
     try {
       const s = JSON.parse(sessionStorage.getItem(AKEY) || "null");
-      if (s && s.preview && AUTH.googleClientId) return null;   // preview only until real sign-in is set up
+      if (s && s.preview && !window.CSC_SETUP_OK()) return null;   // preview only in the Claude version / local testing
       return s && s.exp > Date.now() ? s : null;
     } catch (err) { return null; }
   };
@@ -1407,7 +1407,7 @@
   };
   const startAdminGoogle = () => {
     if (!AUTH.googleClientId) { $("#admin-setup").hidden = false; const pb = $("#admin-preview"); if (pb) pb.hidden = !window.CSC_SETUP_OK(); return; }
-    $("#admin-setup").hidden = true;
+    $("#admin-setup").hidden = !window.CSC_SETUP_OK();
     loadGsi(() => {
       try {
         // no "hd" limit here: the owner is a Gmail account
@@ -1418,7 +1418,7 @@
     });
   };
   $("#admin-preview").addEventListener("click", () => {
-    if (AUTH.googleClientId || !window.CSC_SETUP_OK()) return;
+    if (!window.CSC_SETUP_OK()) return;
     setAdmin({ email: "preview", role: "owner", preview: true, exp: Date.now() + 3600e3 });
     refreshGate(); announce();
   });

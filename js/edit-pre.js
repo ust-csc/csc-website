@@ -5,7 +5,19 @@ window.CSC_SETUP_OK = () => !!(window.claude && typeof window.claude.use === "fu
 // the Claude version's tools can load a moment after the page: look again and show the buttons
 [400, 1500, 4000].forEach(ms => setTimeout(() => {
   if (!window.CSC_SETUP_OK()) return;
-  ["hub-preview", "admin-preview"].forEach(id => { const b = document.getElementById(id); if (b) b.hidden = false; });
+  const hasId = !!(window.CSC_DATA && CSC_DATA.members && CSC_DATA.members.auth && CSC_DATA.members.auth.googleClientId);
+  const inClaude = !!(window.claude && typeof window.claude.use === "function");
+  ["hub-preview", "admin-preview"].forEach(id => {
+    const b = document.getElementById(id); if (!b) return;
+    b.hidden = false;
+    const box = b.closest(".login-setup");
+    if (box && hasId) {
+      box.hidden = false;
+      const p = box.querySelector("p");
+      if (p && !p.dataset.swapped) { p.dataset.swapped = "1"; p.innerHTML = "<strong>This is the Claude version of the site.</strong> Google sign-in works on the site's own web address. Here, use the button below."; }
+    }
+  });
+  if (inClaude && hasId) ["gsi-slot", "admin-gsi"].forEach(id => { const g = document.getElementById(id); if (g) g.hidden = true; });
 }, ms));
 /* UST CSC Website — applies saved page edits before the page renders.
  * Edits made with the on-page Edit button are kept in this browser

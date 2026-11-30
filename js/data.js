@@ -554,7 +554,7 @@ window.CSC_DATA = {
     //    SHA-256 of each member's lowercase email so only CSC members get in
     //    (see README → "Members hub sign-in" for how to make these).
     auth: {
-      googleClientId: "",
+      googleClientId: "1001705621607-06v5dl8e3n02tmah2ham3fl826ueveif.apps.googleusercontent.com",
       allowedDomain: "ust.edu.ph",
       // 252 CSC members (A.Y. 2026–2027). Regenerate with tools/hash-emails.py.
       // OPRO members (all committees): they can see hub boxes marked access: "opro".
