@@ -461,8 +461,8 @@
   window.CSC_ADMIN_FULL = () => isFullNow() && (typeof adminOK !== "function" || adminOK());
   // Marketing: Posts only. Communications: Posts and Services. Home, Council and Access: Admin and owners.
   const GROUP_ROLE = { Posts: ["marketing", "comms"], Services: ["comms"] };
-  // Members access (the member list and its emails) is for owners only
-  const canList = l => { const r = roleNow(); if (l.group === "Access") return r.owner; if (r.owner || r.admin) return true; return (GROUP_ROLE[l.group] || []).some(k => r[k]); };
+  // Members access (the member list and its emails): owners and Admin only
+  const canList = l => { const r = roleNow(); if (r.owner || r.admin) return true; return (GROUP_ROLE[l.group] || []).some(k => r[k]); };
   const ROLE_TXT = { members: "CSC member", admins: "Admin", marketing: "Marketing", comms: "Communications", office: "Office account", owners: "Owner" };
   const accessHtml = v => `
       <div class="admin-object admin-access">
@@ -476,7 +476,7 @@
           <div class="admin-field is-wide"><label for="acc-role">Access to give</label>
             <select id="acc-role">
               <option value="members">CSC member: Members hub (UST account)</option>
-              <option value="admins">Admin: hub and every Admin tab except Members access (UST account)</option>
+              <option value="admins">Admin: hub and every Admin tab, including this one (UST account)</option>
               <option value="marketing">Marketing: hub, plus Posts in Admin (UST account)</option>
               <option value="comms">Communications: hub, plus Posts and Services in Admin (UST account)</option>
               <option value="office">Office account: Members hub (any Google account)</option>
@@ -500,7 +500,7 @@
       <section class="admin-object acc-people" aria-labelledby="pp-title">
         <div class="pp-head">
           <div><h3 id="pp-title">Everyone with access</h3>
-            <p class="note">By office and committee. Names and emails are visible only to owners${mode === "live" ? " and the site's Editors" : " on this device"}.</p></div>
+            <p class="note">By office and committee. Names and emails are visible only to owners and Admin${mode === "live" ? "" : ", on this device"}.</p></div>
           <div class="pp-tools">
             <button type="button" class="btn btn-ghost btn-sm" data-act="pp-addopen">+ Add person</button>
             <button type="button" class="btn btn-ghost btn-sm" data-act="pick" data-pick="pp-import">Import directory (CSV)</button>

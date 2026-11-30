@@ -1099,8 +1099,7 @@
     if (!roles.length) roles.push("CSC member");
     const until = new Date(s.exp).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
     const opens = [["#members", "Members hub", "Internal processes and the UJRF"], ["#requests", "Requests & reports", "HR reports and office requests"]];
-    if (r.owner || s.preview) opens.push(["#admin", "Admin", "Edit every part of the site and manage access"]);
-    else if (r.admin) opens.push(["#admin", "Admin", "Edit every part of the site"]);
+    if (r.owner || r.admin || s.preview) opens.push(["#admin", "Admin", "Edit every part of the site and manage access"]);
     else if (r.marketing || r.comms) opens.push(["#admin", "Admin", r.comms ? "Posts and Services" : "Posts"]);
     const where = [p.position, p.committee, p.office].filter(Boolean);
     el.innerHTML = `
