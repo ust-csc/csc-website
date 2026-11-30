@@ -1,0 +1,1517 @@
+/* UST CSC Website — Admin page and live content.
+ *
+ * The Admin page (#admin) lets the OPRO office account (and OPRO members) edit
+ * the whole site from one place, term after term:
+ *   Council   — term & GPOA, Executive Board (with office directories), Central Board,
+ *               adviser, past councils, and a "Start a new term" tool
+ *   Posts     — updates & events (with photos), Latest writing, home stories, Tiger Trace
+ *   Services  — FAQs, downloads, lost & found
+ *
+ * Where it saves:
+ *  - Running as a Claude artifact with db: each list is one shared document
+ *    (data/site/content/<key>), live for every visitor. Only the artifact's Editors
+ *    and owner can save. Photos upload to the artifact's own storage.
+ *  - Anywhere else: saves stay in this browser (photos are embedded), and
+ */
+(function () {
+  "use strict";
+  const D = window.CSC_DATA, S = window.CSC_SHARED, E = window.CSC_EDITS;
+  if (!D || !S) return;
+  const $ = (sel, root = document) => root.querySelector(sel);
+  const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const clone = S.clone;
+  const getK = (o, k) => k.split(".").reduce((x, p) => (x == null ? x : x[p]), o);
+  const setK = (o, k, v) => { const ps = k.split("."); let x = o; ps.slice(0, -1).forEach(p => { if (!x[p] || typeof x[p] !== "object") x[p] = {}; x = x[p]; }); x[ps.at(-1)] = v; };
+  const slugify = s => String(s || "").toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60);
+  const ASSETS = window.CSC_ASSETS || {};
+  const okImg = u => !u || /^\/_blob\/[A-Za-z0-9_-]+$/.test(u) || /^https:\/\/\S+$/i.test(u) || /^assets\/\S+$/i.test(u) || /^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(u);
+  const imgSrc = u => ASSETS[u] || (okImg(u) ? u : "");
+  const okUrl = u => !u || /^https:\/\/\S+$/i.test(u) || /^#[a-z0-9/-]+$/i.test(u) || /^assets\/\S+$/i.test(u);
+
+  /* ================= what can be edited ================= */
+  const PAGES = $$(".page").filter(p => !p.dataset.members && !["members", "admin", "request-form"].includes(p.dataset.page))
+    .map(p => { const h = p.querySelector("h1"); return { v: "#" + p.dataset.page, t: h ? h.textContent.trim() : p.dataset.page }; });
+  const PERSON = [
+    { k: "role", label: "Position", req: 1 },
+    { k: "name", label: "Name", req: 1 },
+    { k: "note", label: "Other role", hint: "Optional line under the name, like Director, Office for Student Affairs (OSA) or President, Faculty of Arts and Letters Student Council." },
+    { k: "photo", label: "Photo", type: "image", shape: "portrait", hint: "A portrait photo. It's cropped to 4:5." },
+    { k: "oic", label: "Officer-in-Charge", type: "check", hint: "Tick when no one was elected to this position and someone serves as OIC. The card then says Officer-in-Charge under the position." },
+    { k: "oicOther", label: "This OIC also holds another position", type: "check", hint: "Tick when the Officer-in-Charge is already an officer in another position, like the Vice President serving as OIC Auditor." },
+    { k: "otherRole", label: "Their other position", hint: "Like Vice President. Used only when the box above is ticked; the card then says Also the Vice President." },
+    { k: "hidden", label: "Hide this position on the website", type: "check", hint: "Keeps the entry here in Admin but takes the card off The Council page, like for a vacant position." }];
+  const LISTS = [
+    /* ---- Access (owners only) ---- */
+    { key: "access", group: "Access", label: "Members access", kind: "access",
+      intro: "Who can open the Members hub and which parts of Admin they can use. Owners and Admin access see this tab.",
+      fromData: () => { const A = D.members.auth || {}, M = D.members.admin || {};
+        return { members: clone(A.allowlistSha256 || []), admins: clone(M.adminSha256 || []), marketing: clone(M.marketingSha256 || []), comms: clone(M.commsSha256 || []), office: clone(A.officeSha256 || []), owners: clone(M.ownerSha256 || []) }; },
+      toContent: v => ({ "members.auth.allowlistSha256": v.members, "members.auth.oproSha256": [], "members.admin.adminSha256": v.admins, "members.admin.marketingSha256": v.marketing, "members.admin.commsSha256": v.comms, "members.auth.officeSha256": v.office, "members.admin.ownerSha256": v.owners }),
+      fields: [] },
+    /* ---- Home ---- */
+    { key: "home", group: "Home", path: "home", label: "Moving band & cover", kind: "object",
+      intro: "The gold band of phrases that scrolls under the top of the home page, and the cover picture below it with its words.",
+      fromData: (X = D) => { const H = X.home || {}; return { marquee: clone(H.marquee || []), coverImage: H.coverImage || "", coverImageAlt: H.coverImageAlt || "", coverWords: H.coverWords || "", coverWordsLatin: H.coverWordsLatin === true ? true : undefined, video: H.video || "", videoTitle: H.videoTitle || "", videoText: H.videoText || "", videoPlay: H.videoPlay || "" }; },
+      toContent: v => ({ home: { marquee: v.marquee || [], coverImage: v.coverImage || "", coverImageAlt: v.coverImageAlt || "", coverWords: v.coverWords || "", coverWordsLatin: v.coverWordsLatin === true, video: String(v.video || "").trim(), videoTitle: v.videoTitle || "", videoText: v.videoText || "", videoPlay: v.videoPlay === "link" ? "link" : "" } }),
+      fields: [
+        { k: "marquee", label: "Moving band phrases", type: "lines", hint: "One phrase per line. They scroll in this order, separated by ✦. Leave empty to hide the band." },
+        { k: "coverImage", label: "Cover picture", type: "image", shape: "cover", hint: "A wide picture works best, about 1700 × 630. OPRO's own art only." },
+        { k: "coverImageAlt", label: "Describe the cover picture", hint: "For people using screen readers, like the term's cover art." },
+        { k: "coverWords", label: "Words on the picture", hint: "Shown large over the bottom of the picture, like Veritas in Caritate. Leave empty for none." },
+        { k: "coverWordsLatin", label: "These words are in Latin", type: "check", hint: "Helps screen readers say them correctly." },
+        { k: "video", label: "Home video link", hint: "Optional. A YouTube, Facebook, Vimeo or Google Drive video shown under the cover. Leave empty to hide." },
+        { k: "videoTitle", label: "Video heading", hint: "Like Beyond the Arch: the aftermovie." },
+        { k: "videoPlay", label: "How the video opens", type: "select", values: [["", "Play on the site"], ["link", "Open in a new tab"]] },
+        { k: "videoText", label: "Video description", type: "textarea", rows: 2, hint: "Optional line under the heading." }] },
+    /* ---- Council ---- */
+    { key: "site", group: "Council", label: "Term & GPOA", kind: "object",
+      intro: "The academic year, the term's GPOA, and the council's mission and vision. These appear on the home page, The council page and the footer.",
+      fromData: (X = D) => ({ term: X.term || "", tagline: X.tagline || "", motto: (X.about.gpoa || {}).motto || "", pillars: clone((X.about.gpoa || {}).pillars || []),
+        paragraphs: clone((X.about.gpoa || {}).paragraphs || []), mission: X.about.mission || "", vision: X.about.vision || "", ebAbout: X.about.ebAbout || "", cbAbout: X.about.cbAbout || "",
+        councilPhoto: X.councilPhoto || "", councilPhotoAlt: X.councilPhotoAlt || "" }),
+      toContent: v => ({ term: v.term, tagline: v.tagline, "about.mission": v.mission, "about.vision": v.vision, "about.ebAbout": v.ebAbout || "", "about.cbAbout": v.cbAbout || "",
+        "about.gpoa": { motto: v.motto, pillars: v.pillars || [], paragraphs: v.paragraphs || [] },
+        councilPhoto: v.councilPhoto || "", councilPhotoAlt: v.councilPhotoAlt || "" }),
+      fields: [
+        { k: "term", label: "Academic year", req: 1, hint: "Written like A.Y. 2026–2027." },
+        { k: "tagline", label: "Tagline", hint: "A short line used around the site. Often the same as the GPOA motto." },
+        { k: "motto", label: "GPOA motto", req: 1 },
+        { k: "pillars", label: "GPOA pillars", type: "lines", hint: "One per line, like Competence." },
+        { k: "paragraphs", label: "About the GPOA", type: "paras", hint: "Leave a blank line between paragraphs." },
+        { k: "mission", label: "Mission", type: "textarea" },
+        { k: "vision", label: "Vision", type: "textarea" },
+        { k: "ebAbout", label: "About the Executive Board", type: "textarea", rows: 3, hint: "Shown under the Executive Board heading on The Council page." },
+        { k: "cbAbout", label: "About the Central Board", type: "textarea", rows: 3, hint: "Shown under the Central Board heading on The Council page." },
+        { k: "councilPhoto", label: "Council group photo", type: "image", shape: "cover", hint: "Shown behind the heading of The council page. A wide photo with faces in the upper half works best." },
+        { k: "councilPhotoAlt", label: "Describe the group photo", hint: "Like The UST CSC Executive Board, A.Y. 2027–2028." }] },
+    { key: "officers", group: "Council", path: "officers", label: "Executive Board", noun: "officer", kind: "list",
+      intro: "The Executive Board on The council page. An officer with an office gets a card that opens that office's coordinators and committees.",
+      title: it => it.name, meta: it => (it.role || "") + (it.oic ? " · Officer-in-Charge" + (it.oicOther && it.otherRole ? ` (also ${it.otherRole})` : "") : "") + (it.hidden ? " · Hidden" : ""),
+      fields: [
+        { k: "role", label: "Position", req: 1, hint: "Like President or Auditor. Drag or use the arrows to change the order on the website." },
+        { k: "name", label: "Name", req: 1 },
+        { k: "photo", label: "Photo", type: "image", shape: "portrait", hint: "A portrait photo. It's cropped to 4:5." },
+        { k: "office", label: "Office", hint: "Like Office of the President. Leave empty if there's no office directory." },
+        { k: "oic", label: "Officer-in-Charge", type: "check", hint: "Tick when no one was elected to this position and someone serves as OIC. The card then says Officer-in-Charge under the position." },
+    { k: "oicOther", label: "This OIC also holds another position", type: "check", hint: "Tick when the Officer-in-Charge is already an officer in another position, like the Vice President serving as OIC Auditor." },
+    { k: "otherRole", label: "Their other position", hint: "Like Vice President. Used only when the box above is ticked; the card then says Also the Vice President." },
+    { k: "hidden", label: "Hide this position on the website", type: "check", hint: "Keeps the entry here in Admin but takes the card off The Council page, like for a vacant position." },
+        { k: "note", label: "Note", hint: "Optional, like Also the Vice President." },
+        { k: "directory.coordinators", label: "Coordinators", type: "lines", hint: "One name per line." },
+        { k: "directory.committees", label: "Committees", type: "committees" }] },
+    { key: "centralBoard", group: "Council", path: "centralBoard", label: "Central Board", noun: "member", kind: "list",
+      intro: "The Central Board on The council page.", title: it => it.name, meta: it => (it.role || "") + (it.oic ? " · Officer-in-Charge" + (it.oicOther && it.otherRole ? ` (also ${it.otherRole})` : "") : "") + (it.hidden ? " · Hidden" : ""), fields: PERSON },
+    { key: "adviser", group: "Council", path: "adviser", label: "Adviser", noun: "adviser", kind: "list",
+      intro: "The council's adviser, shown on The council page.", title: it => it.name, meta: it => (it.role || "") + (it.oic ? " · Officer-in-Charge" + (it.oicOther && it.otherRole ? ` (also ${it.otherRole})` : "") : "") + (it.hidden ? " · Hidden" : ""), fields: PERSON },
+    { key: "pastCouncils", group: "Council", path: "pastCouncils", label: "Past councils", noun: "past term", kind: "list", addTop: true,
+      intro: "Earlier terms, shown at the bottom of The council page. “Start a new term” in Term & GPOA adds the outgoing council here for you.",
+      title: it => it.term, meta: it => it.motto,
+      fields: [
+        { k: "term", label: "Academic year", req: 1 },
+        { k: "motto", label: "GPOA motto" },
+        { k: "adviser", label: "Adviser", type: "people" },
+        { k: "officers", label: "Executive Board", type: "people" },
+        { k: "centralBoard", label: "Central Board", type: "people" }] },
+    /* ---- Posts ---- */
+    { key: "posts", group: "Posts", path: "posts", label: "Updates & events", noun: "post", kind: "list", addTop: true,
+      intro: "Projects, announcements and events on the Updates page. Events also appear on the Events page. Each post opens on its own page with its photos.",
+      title: it => it.title, meta: it => [it.type, it.date].filter(Boolean).join(" · "),
+      fields: [
+        { k: "type", label: "Type", type: "select", options: ["Project", "Announcement", "Event"], req: 1 },
+        { k: "title", label: "Title", req: 1 },
+        { k: "date", label: "Date", type: "date", hint: "For events, the event day. The next event from today shows as Coming up on the Updates page." },
+        { k: "time", label: "Time (events)", hint: "Optional, like 1:00 PM to 5:00 PM." },
+        { k: "venue", label: "Venue (events)", hint: "Optional, like Tan Yan Kee Student Center or Online via Zoom." },
+        { k: "summary", label: "Summary", type: "textarea", req: 1, hint: "Shown on the card." },
+        { k: "body", label: "Full story", type: "textarea", rich: 1, rows: 8, hint: "Optional. Shown when the post is opened. Leave a blank line between paragraphs. Use the toolbar for bold, links, lists and videos." },
+        { k: "image", label: "Cover photo or pubmat", type: "image", shape: "cover" },
+        { k: "video", label: "Video link", hint: "Optional. Paste a YouTube, Facebook, Vimeo or Google Drive video link. It plays inside the post." },
+        { k: "videoTitle", label: "Video title", hint: "Optional, like Beyond the Arch aftermovie." },
+        { k: "videoPlay", label: "How videos open", type: "select", values: [["", "Play on the site"], ["link", "Open in a new tab"]], hint: "Play on the site shows a player inside the post. Open in a new tab shows a Watch button that opens YouTube, Facebook or Drive. Applies to this post's video and any video links in its story." },
+        { k: "ctaUrl", label: "Button link", hint: "Optional https:// link, like a registration form. Shows as a button on the post." },
+        { k: "ctaLabel", label: "Button text", hint: "Like Register, Sign up or Buy tickets. Default: Register." },
+        { k: "featured", label: "Promote in the spotlight", type: "check", hint: "Shows this post in the moving spotlight at the top of the Updates page. Use it for events and projects you're promoting." },
+        { k: "promo", label: "Spotlight line", hint: "Optional short line for the spotlight. Leave empty to use the summary." },
+        { k: "imageAlt", label: "Describe the cover photo", hint: "For people using screen readers, like Officers at the Ningning launch in the Plaza Mayor." },
+        { k: "gallery", label: "More photos", type: "gallery" },
+      ] },
+    { key: "writings", group: "Posts", path: "writings", label: "Latest writing", noun: "piece", kind: "list", addTop: true,
+      intro: "Statements, articles, essays and open letters on the Latest page. The newest also appears on the home page.",
+      title: it => it.title, meta: it => [it.kind, it.date].filter(Boolean).join(" · "),
+      fields: [
+        { k: "kind", label: "Kind", type: "select", options: ["Statement", "Article", "Essay", "Open letter", "Opinion", "Literary piece", "Press release"], req: 1 },
+        { k: "title", label: "Title", req: 1 },
+        { k: "author", label: "Written by", hint: "The office or byline, like UST Central Student Council." },
+        { k: "date", label: "Date", type: "date" },
+        { k: "summary", label: "Short introduction", type: "textarea", req: 1, hint: "Shown on the card." },
+        { k: "body", label: "Full text", type: "textarea", rich: 1, rows: 12, req: 1, hint: "Leave a blank line between paragraphs. Use the toolbar for bold, links, lists and videos." },
+        { k: "image", label: "Cover image", type: "image", shape: "cover" },
+        { k: "imageAlt", label: "Describe the cover image" },
+        { k: "id", label: "Web address", hint: "The end of the link, like ningning-statement. Filled in from the title if left empty." },
+      ] },
+    { key: "latest", group: "Posts", path: "latest", label: "Home stories", noun: "story", kind: "list",
+      intro: "The cards under “In the loop, on campus” on the home page. Each links to an official post.",
+      title: it => it.title, meta: it => it.tag,
+      fields: [
+        { k: "tag", label: "Label", req: 1, hint: "A short topic, like Student welfare." },
+        { k: "title", label: "Headline", req: 1 },
+        { k: "text", label: "Short text", type: "textarea" },
+        { k: "url", label: "Link", type: "url", hint: "The official post (https://…)." }] },
+    { key: "tigerTrace", group: "Posts", path: "tigerTrace", label: "Tiger Trace", noun: "issue", kind: "list", addTop: true,
+      intro: "One issue per month. The newest month shows as the latest issue.",
+      title: it => it.title, meta: it => [it.issue ? "No. " + it.issue : "", it.month].filter(Boolean).join(" · "),
+      fields: [
+        { k: "issue", label: "Issue number", type: "number", req: 1 },
+        { k: "month", label: "Month", type: "month", req: 1 },
+        { k: "title", label: "Title", req: 1 },
+        { k: "summary", label: "Summary", type: "textarea" },
+        { k: "front", label: "Flyer front", type: "image", shape: "flyer", hint: "Upload the printed flyer's front page. It isn't cropped, so the whole page shows." },
+        { k: "back", label: "Flyer back", type: "image", shape: "flyer", hint: "Upload the back page. Visitors can flip between the front and the back." },
+        { k: "flyerAlt", label: "Describe the flyer", hint: "For screen readers, like Tiger Trace No. 3: November 2026 council spending and projects." },
+        { k: "noFile", label: "Link to the issue: not applicable", type: "check", hint: "Tick when this issue has no separate file, like a flyer-only issue. The site then shows no link and no Coming soon." },
+        { k: "file", label: "Link to the issue", type: "url", hint: "Optional Google Drive or PDF link (https://…) for the full issue." },
+      ] },
+    /* ---- Members hub ---- */
+    { key: "processes", group: "Members hub", path: "members.processes", label: "Hub boxes", noun: "box", kind: "list", addTop: false,
+      intro: "The boxes on the Members hub, like the CSC Orbit, the Brand Kit and SOPs. Add a box for any file or link members need, and choose who can see it.",
+      title: it => it.title, meta: it => [{ opro: "OPRO members", staff: "Admin, Marketing & Comms" }[it.access] || "All CSC members", it.url ? "" : "no link yet"].filter(Boolean).join(" · "),
+      fields: [
+        { k: "title", label: "Title", req: 1 },
+        { k: "owner", label: "From", hint: "The office or committee it belongs to, like OPRO Creatives." },
+        { k: "text", label: "Short description", type: "textarea", rows: 2 },
+        { k: "url", label: "Link", type: "url", hint: "A Google Drive, Docs, Sheets, Canva or other https:// link. Leave empty to show Link coming soon." },
+        { k: "access", label: "Who can see it", type: "select", values: [["", "All CSC members"], ["opro", "OPRO members (all OPRO committees)"], ["staff", "Admin, Marketing and Communications access only"]] }] },
+    /* ---- Services ---- */
+    { key: "faqs", group: "Services", path: "faqs", label: "FAQs", noun: "question", kind: "grouped", groupNoun: "group",
+      intro: "Questions are shown in groups on the FAQs page.", title: it => it.q, meta: () => "",
+      fields: [
+        { k: "q", label: "Question", req: 1 },
+        { k: "a", label: "Answer", type: "textarea", rich: 1, req: 1 },
+        { k: "link", label: "Link to a page (optional)", type: "page" },
+        { k: "linkText", label: "Link text", hint: "Shown when a page is chosen, like Visit the Grievance desk." }] },
+    { key: "downloads", group: "Services", path: "downloads", label: "Downloads", noun: "file", kind: "grouped", groupNoun: "group",
+      intro: "Files on the Downloads page, in groups. Leave the link empty to show “Coming soon”.", title: it => it.title, meta: it => it.type,
+      fields: [
+        { k: "title", label: "Title", req: 1 },
+        { k: "text", label: "Description", type: "textarea" },
+        { k: "type", label: "File type", type: "select", options: ["PDF", "DOCX", "XLSX", "PPTX", "Image", "Form", "Link", "File"] },
+        { k: "url", label: "Link", type: "url", hint: "https://… (Google Drive works), or a page like #faqs." }] },
+    { key: "grievance", group: "Services", label: "Desk forms", kind: "object",
+      intro: "The Google Forms that the Grievance desk and the Lost and Found desk open.",
+      fromData: (X = D) => ({ grievanceForm: (X.studentServices || {}).grievanceForm || "", lostFoundForm: (X.studentServices || {}).lostFoundForm || "" }),
+      toContent: v => ({ "studentServices.grievanceForm": String(v.grievanceForm || "").trim(), "studentServices.lostFoundForm": String(v.lostFoundForm || "").trim() }),
+      fields: [
+        { k: "grievanceForm", label: "Grievance form link", hint: "The committee's Google Form, starting with https://. Leave empty to use the site's own request form instead." },
+        { k: "lostFoundForm", label: "Lost and found form link", hint: "Opened by both I lost an item and I found an item. Leave empty to use the site's own request form instead." }] },
+    { key: "found", group: "Services", path: "studentServices.foundItems", label: "Lost & found", noun: "found item", kind: "list", addTop: true,
+      intro: "Items waiting to be claimed, shown on the Lost and found page. Leave out details only the owner should know.",
+      title: it => it.item, meta: it => it.date,
+      fields: [
+        { k: "item", label: "Item", req: 1 },
+        { k: "where", label: "Where it was found", req: 1 },
+        { k: "date", label: "Date found", type: "date" }] }
+  ];
+  LISTS.forEach(L => {
+    if (!L.fromData) L.fromData = () => clone(S.get(D, L.path) || []);
+    if (!L.toContent) L.toContent = v => ({ [L.path]: v });
+  });
+  const byKey = Object.fromEntries(LISTS.map(l => [l.key, l]));
+  const BUILT_IN = (() => { const x = clone(D); Object.keys(S.BASE).forEach(p => { const ks = p.split("."); let o = x; ks.slice(0, -1).forEach(k => { o = o[k] = o[k] || {}; }); o[ks.at(-1)] = clone(S.BASE[p]); }); return x; })();
+  // a value saved before a field existed keeps the built-in value for that field, instead of a blank
+  const withDefaults = (L, v) => (L.kind === "object" && v && typeof v === "object" && !Array.isArray(v)) ? Object.assign(L.fromData(BUILT_IN), v) : v;
+  const GROUPS = [...new Set(LISTS.map(l => l.group))];
+
+  /* ================= clean anything read back from storage (untrusted) ================= */
+  const str = (v, n = 4000) => (v === undefined || v === null ? "" : String(v).slice(0, n));
+  const cleanField = (f, v) => {
+    switch (f.type) {
+      case "check": return v === true ? true : undefined;
+      case "number": { const n = Number(v); return Number.isFinite(n) && n > 0 ? Math.round(n) : (v === "" || v === undefined ? "" : ""); }
+      case "lines": case "paras": return (Array.isArray(v) ? v : []).slice(0, 60).map(x => str(x)).filter(x => x.trim());
+      case "people": return (Array.isArray(v) ? v : []).slice(0, 80).filter(p => p && typeof p === "object").map(p => ({ role: str(p.role, 200), name: str(p.name, 200) }));
+      case "committees": return (Array.isArray(v) ? v : []).slice(0, 30).filter(c => c && typeof c === "object").map(c => ({
+        name: str(c.name, 200),
+        members: (Array.isArray(c.members) ? c.members : []).slice(0, 80).filter(m => m && typeof m === "object").map(m => ({ name: str(m.name, 200), role: str(m.role, 120) }))
+      }));
+      case "gallery": return (Array.isArray(v) ? v : []).slice(0, 16).map(x => str(x, 3000000)).filter(okImg);
+      case "image": { const u = str(v, 3000000); return okImg(u) ? u : ""; }
+      default: return str(v);
+    }
+  };
+  const cleanItem = (L, it) => {
+    const o = {};
+    L.fields.forEach(f => {
+      const v = cleanField(f, it ? getK(it, f.k) : undefined);
+      if (v === undefined) return;
+      if (f.k.includes(".")) setK(o, f.k, v); else o[f.k] = v;
+    });
+    return o;
+  };
+  const HASH = /^[0-9a-f]{64}$/;
+  const ACC_KEYS = ["members", "admins", "marketing", "comms", "office", "owners"];
+  const STAFF_KEYS = ["admins", "marketing", "comms"];
+  const cleanValue = (L, v) => {
+    if (L.kind === "access") {
+      if (!v || typeof v !== "object") return null;
+      const o = {};
+      ACC_KEYS.forEach(k => { o[k] = [...new Set((Array.isArray(v[k]) ? v[k] : []).map(x => String(x).toLowerCase()).filter(x => HASH.test(x)))].slice(0, 5000); });
+      return o;
+    }
+    if (L.kind === "object") return v && typeof v === "object" && !Array.isArray(v) ? cleanItem(L, v) : null;
+    if (!Array.isArray(v)) return null;
+    if (L.kind === "list") return v.filter(x => x && typeof x === "object").slice(0, 300).map(x => cleanItem(L, x));
+    return v.filter(g => g && typeof g === "object").slice(0, 40).map(g => ({
+      group: str(g.group, 200),
+      items: (Array.isArray(g.items) ? g.items : []).filter(x => x && typeof x === "object").slice(0, 200).map(x => cleanItem(L, x))
+    }));
+  };
+
+  /* ================= shared state ================= */
+  let shared = {};          // key -> { value, updatedAt, updatedBy }
+  let mode = "local";       // "live" | "local" | "connecting"
+  let canWrite = null;      // true / false / null (not told)
+  let db = null, user = null, assets = null, colRef = null;
+  let loadTimer = 0, stale = false;
+  const contentOf = () => {
+    const content = {};
+    Object.keys(shared).forEach(k => { if (byKey[k]) Object.assign(content, byKey[k].toContent(shared[k].value)); });
+    return content;
+  };
+  const cacheShared = () => {
+    try {
+      localStorage.setItem(S.CACHE, JSON.stringify({ content: contentOf(), shared, savedAt: Date.now() }));
+      return true;
+    } catch (err) { return false; }
+  };
+  const applyToSite = () => {
+    S.apply(contentOf());
+    if (typeof window.CSC_RENDER === "function") window.CSC_RENDER();
+    if (typeof window.CSC_RECHECK_HUB === "function") window.CSC_RECHECK_HUB();
+    if (typeof recheckAdmin === "function") recheckAdmin();
+  };
+  // seed from what this browser last saw (keeps browser-only mode working)
+  if (S.cached && S.cached.shared && typeof S.cached.shared === "object") {
+    LISTS.forEach(L => {
+      const r = S.cached.shared[L.key]; if (!r) return;
+      const v = cleanValue(L, withDefaults(L, r.value !== undefined ? r.value : r.items));
+      if (v) shared[L.key] = { value: v, updatedAt: Number(r.updatedAt) || 0, updatedBy: typeof r.updatedBy === "string" ? r.updatedBy : "" };
+    });
+  } else if (S.cached && S.cached.content) {   // older cache format: lists only
+    LISTS.forEach(L => { if (L.path && Array.isArray(S.cached.content[L.path])) { const v = cleanValue(L, S.cached.content[L.path]); if (v) shared[L.key] = { value: v, updatedAt: S.cached.savedAt || 0 }; } });
+  }
+
+  // re-apply what was seeded, so fields filled from the built-in content show on first paint
+  if (Object.keys(shared).length) { try { cacheShared(); applyToSite(); } catch (err) {} }
+
+  /* ================= the editor ================= */
+  const app = $("#admin-app"), loginEl = $("#admin-login");
+  const editorEl = $("#admin-editor"), tabsEl = $("#admin-tabs"), statusEl = $("#admin-status");
+  const saveBtn = $("#admin-save"), discardBtn = $("#admin-discard"), dirtyEl = $("#admin-dirty");
+  if (!app) return;
+  let work = {}, base = {};
+  let active = "home";
+  let openKeys = new Set();
+  let armed = null, saving = false, busy = 0;
+  const loadWork = keys => (keys || LISTS.map(l => l.key)).forEach(k => { work[k] = byKey[k].fromData(); base[k] = JSON.stringify(work[k]); });
+  loadWork();
+  const isDirty = k => JSON.stringify(work[k]) !== base[k];
+  const anyDirty = () => LISTS.some(l => isDirty(l.key));
+
+  let uid = 0;
+  // text toolbar for longer text: bold, italic, heading, lists, quote, links and videos
+  const rtBar = id => `<div class="rt-bar" role="toolbar" aria-label="Text formatting" data-for="${id}">
+      <button type="button" data-rt="bold" title="Bold (Ctrl+B)" aria-label="Bold"><b>B</b></button>
+      <button type="button" data-rt="italic" title="Italic (Ctrl+I)" aria-label="Italic"><i>I</i></button>
+      <button type="button" data-rt="h" title="Heading" aria-label="Heading">H</button>
+      <button type="button" data-rt="ul" title="Bulleted list" aria-label="Bulleted list">• List</button>
+      <button type="button" data-rt="ol" title="Numbered list" aria-label="Numbered list">1. List</button>
+      <button type="button" data-rt="quote" title="Quote" aria-label="Quote">❝</button>
+      <button type="button" data-rt="link" title="Link (Ctrl+K)" aria-label="Add a link">🔗 Link</button>
+      <button type="button" data-rt="video" title="Video" aria-label="Add a video">▶ Video</button>
+      <button type="button" data-rt="preview" class="rt-prev" aria-pressed="false">Preview</button>
+    </div>
+    <div class="rt-pop" data-pop="${id}" hidden>
+      <label>Link address <input type="url" class="rt-url" placeholder="https://… or a page like #faqs" spellcheck="false"></label>
+      <label class="rt-label-wrap">Words to show <input type="text" class="rt-label" placeholder="Like Read the full report"></label>
+      <span class="rt-pop-actions"><button type="button" class="btn btn-primary btn-sm" data-rt="insert">Insert</button><button type="button" class="btn btn-ghost btn-sm" data-rt="cancel">Cancel</button></span>
+      <small class="rt-pop-msg" role="status"></small>
+    </div>
+    <div class="rt-preview rich" data-preview="${id}" hidden></div>`;
+  const labelFor = (id, f) => `<label for="${id}">${esc(f.label)}${f.req ? ' <span class="admin-req" aria-hidden="true">*</span>' : ""}</label>`;
+  const tail = (id, f) => `${f.hint ? `<small class="admin-hint" id="${id}-h">${esc(f.hint)}</small>` : ""}<small class="admin-err" id="${id}-e" hidden></small>`;
+  const aria = (id, f) => ` aria-describedby="${id}-e${f.hint ? " " + id + "-h" : ""}"`;
+  const fieldHtml = (f, it, at) => {
+    const id = "af-" + (++uid), v = getK(it, f.k);
+    const common = `id="${id}" data-f="${esc(f.k)}" data-at="${at}"${f.req ? ' aria-required="true"' : ""}${aria(id, f)}`;
+    const wrap = (inner, wide) => `<div class="admin-field${wide ? " is-wide" : ""}">${labelFor(id, f)}${inner}${tail(id, f)}</div>`;
+    switch (f.type) {
+      case "textarea": return wrap(`${f.rich ? rtBar(id) : ""}<textarea ${common} rows="${f.rows || 4}"${f.rich ? ' class="is-rich"' : ""}>${esc(v)}</textarea>`, true);
+      case "lines": return wrap(`<textarea ${common} rows="4">${esc((v || []).join("\n"))}</textarea>`, true);
+      case "paras": return wrap(`<textarea ${common} rows="8">${esc((v || []).join("\n\n"))}</textarea>`, true);
+      case "people": return wrap(`<textarea ${common} rows="5" placeholder="President: Juan Dela Cruz">${esc((v || []).map(p => `${p.role}: ${p.name}`).join("\n"))}</textarea><small class="admin-hint">One person per line, written as Position: Name.</small>`, true);
+      case "select": if (f.values) return wrap(`<select ${common}>${f.values.map(([val, lab]) => `<option value="${esc(val)}"${val === (v || "") ? " selected" : ""}>${esc(lab)}</option>`).join("")}</select>`);
+        return wrap(`<select ${common}>${f.options.map(o => `<option${o === v ? " selected" : ""}>${esc(o)}</option>`).join("")}${v && !f.options.includes(v) ? `<option selected>${esc(v)}</option>` : ""}</select>`);
+      case "page": return wrap(`<select ${common}><option value="">No link</option>${PAGES.map(p => `<option value="${esc(p.v)}"${p.v === v ? " selected" : ""}>${esc(p.t)}</option>`).join("")}</select>`);
+      case "check": return `<label class="admin-check"><input type="checkbox" ${common}${v ? " checked" : ""}> ${esc(f.label)}</label>`;
+      case "image": {
+        const u = imgSrc(v || "");
+        return `<div class="admin-field is-wide admin-image">
+          <span class="admin-label" id="${id}-l">${esc(f.label)}</span>
+          <div class="admin-image-row">
+            <div class="admin-thumb${f.shape === "portrait" ? " is-portrait" : ""}">${u ? `<img src="${esc(u)}" alt="">` : "<span>No photo</span>"}</div>
+            <div class="admin-image-actions">
+              <button type="button" class="btn btn-ghost btn-sm" data-act="pick" data-pick="${id}-file">${u ? "Replace photo" : "Upload photo"}</button>
+              <input type="file" accept="image/*" id="${id}-file" data-upload="image" data-shape="${f.shape || "cover"}" data-f="${esc(f.k)}" data-at="${at}" hidden>
+              ${v ? `<button type="button" class="admin-mini admin-danger" data-act="imgclear" data-f="${esc(f.k)}" data-at="${at}">Remove photo</button>` : ""}
+              <details class="admin-linkbox"><summary>Use a link instead</summary>
+                <input type="url" ${common} inputmode="url" placeholder="https://" value="${esc(/^data:/.test(v || "") ? "" : v || "")}" data-imglink="1" aria-labelledby="${id}-l">
+              </details>
+            </div>
+          </div>${tail(id, f)}</div>`;
+      }
+      case "gallery": {
+        const list = v || [];
+        return `<div class="admin-field is-wide admin-gallery">
+          <span class="admin-label">${esc(f.label)}</span>
+          <div class="admin-gallery-grid">${list.map((u, gi) => `
+            <figure class="admin-gthumb"><img src="${esc(imgSrc(u))}" alt="Photo ${gi + 1}">
+              <figcaption>
+                <button type="button" class="admin-mini" data-act="phleft" data-gi="${gi}" data-f="${esc(f.k)}" data-at="${at}" aria-label="Move photo ${gi + 1} earlier"${gi === 0 ? " disabled" : ""}>←</button>
+                <button type="button" class="admin-mini" data-act="phright" data-gi="${gi}" data-f="${esc(f.k)}" data-at="${at}" aria-label="Move photo ${gi + 1} later"${gi === list.length - 1 ? " disabled" : ""}>→</button>
+                <button type="button" class="admin-mini admin-danger" data-act="phdel" data-gi="${gi}" data-f="${esc(f.k)}" data-at="${at}" aria-label="Remove photo ${gi + 1}">×</button>
+              </figcaption></figure>`).join("") || '<p class="admin-empty">No extra photos yet.</p>'}</div>
+          <button type="button" class="btn btn-ghost btn-sm" data-act="pick" data-pick="${id}-file"${list.length >= 16 ? " disabled" : ""}>+ Add photos</button>
+          <input type="file" accept="image/*" multiple id="${id}-file" data-upload="gallery" data-f="${esc(f.k)}" data-at="${at}" hidden>
+          <small class="admin-hint">Up to 16 photos. They show under the story, and open larger when tapped.</small>
+        </div>`;
+      }
+      case "committees": {
+        const list = v || [];
+        return `<div class="admin-field is-wide admin-committees">
+          <span class="admin-label">${esc(f.label)}</span>
+          ${list.map((c, ci) => { const cid = id + "-" + ci; return `
+            <div class="admin-committee">
+              <div class="admin-field"><label for="${cid}-n">Committee ${ci + 1} name</label><input type="text" id="${cid}-n" data-f="${esc(f.k)}" data-at="${at}" data-ci="${ci}" data-cf="name" value="${esc(c.name)}"></div>
+              <div class="admin-field"><label for="${cid}-m">People</label><textarea id="${cid}-m" rows="3" data-f="${esc(f.k)}" data-at="${at}" data-ci="${ci}" data-cf="members" placeholder="Juan Dela Cruz, Director">${esc((c.members || []).map(m => m.role ? `${m.name}, ${m.role}` : m.name).join("\n"))}</textarea>
+                <small class="admin-hint">One person per line. Add the role after a comma, like Juan Dela Cruz, Director.</small></div>
+              <button type="button" class="admin-mini admin-danger" data-act="cdel" data-ci="${ci}" data-f="${esc(f.k)}" data-at="${at}">Remove committee</button>
+            </div>`; }).join("")}
+          <button type="button" class="btn btn-ghost btn-sm" data-act="cadd" data-f="${esc(f.k)}" data-at="${at}">+ Add committee</button>
+        </div>`;
+      }
+      default: {
+        const t = { date: "date", month: "month", number: "number", url: "url" }[f.type] || "text";
+        return wrap(`<input type="${t}" ${common} value="${esc(v)}"${t === "number" ? ' min="1" step="1" inputmode="numeric"' : ""}${t === "url" ? ' inputmode="url" placeholder="https://"' : ""}>`);
+      }
+    }
+  };
+  const fieldsHtml = (L, it, at) => `<div class="admin-fields">${L.fields.map(f => fieldHtml(f, it, at)).join("")}</div>`;
+  const itemHtml = (L, it, at, idx, count, openKey) => {
+    const t = L.title(it) || `New ${L.noun}`, m = L.meta(it);
+    const thumbF = L.fields.find(f => f.type === "image"), thumb = thumbF && imgSrc(getK(it, thumbF.k) || "");
+    return `
+      <details class="admin-item" data-open-key="${openKey}"${openKeys.has(openKey) ? " open" : ""}>
+        <summary>${thumb ? `<img class="admin-item-thumb${thumbF.shape === "portrait" ? " is-portrait" : ""}" src="${esc(thumb)}" alt="">` : ""}<span class="admin-item-title">${esc(t)}</span>${m ? `<span class="admin-item-meta">${esc(m)}</span>` : ""}</summary>
+        ${fieldsHtml(L, it, at)}
+        <div class="admin-item-actions">
+          <button type="button" class="admin-mini" data-act="up" data-at="${at}"${idx === 0 ? " disabled" : ""}>Move up</button>
+          <button type="button" class="admin-mini" data-act="down" data-at="${at}"${idx === count - 1 ? " disabled" : ""}>Move down</button>
+          <button type="button" class="admin-mini" data-act="dup" data-at="${at}">Duplicate</button>
+          <button type="button" class="admin-mini admin-danger" data-act="del" data-at="${at}">Delete</button>
+        </div>
+      </details>`;
+  };
+  const newTermHtml = () => {
+    const cur = work.site.term || "";
+    const m = cur.match(/(\d{4})\D+(\d{4})/);
+    const guess = m ? `A.Y. ${+m[1] + 1}–${+m[2] + 1}` : "";
+    return `
+      <section class="admin-newterm" aria-labelledby="nt-title">
+        <h3 id="nt-title">Start a new term</h3>
+        <p>For turnover: this saves the current council (${esc(cur || "this term")}) to Past councils and gets the site ready for the incoming officers. Nothing goes live until you review the tabs and save.</p>
+        <div class="admin-fields">
+          <div class="admin-field"><label for="nt-term">New academic year</label><input type="text" id="nt-term" value="${esc(guess)}" placeholder="A.Y. 2027–2028"></div>
+          <div class="admin-field"><label for="nt-motto">New GPOA motto (optional)</label><input type="text" id="nt-motto" placeholder="Leave empty to fill in later"></div>
+          <label class="admin-check"><input type="checkbox" id="nt-archive" checked> Save the current council to Past councils</label>
+          <label class="admin-check"><input type="checkbox" id="nt-clear" checked> Clear Executive Board and Central Board names and photos, and the group photo (positions stay)</label>
+          <label class="admin-check"><input type="checkbox" id="nt-dir" checked> Clear each office's coordinators and committee members (committee names stay)</label>
+          <label class="admin-check"><input type="checkbox" id="nt-adviser"> Clear the adviser too</label>
+        </div>
+        <p class="admin-err" id="nt-err" hidden></p>
+        <button type="button" class="btn btn-gold btn-sm" data-act="newterm">Prepare the new term</button>
+      </section>`;
+  };
+  let memberOwner = false, memberRole = { admin: false, marketing: false, comms: false };
+  const isOwnerNow = () => { const s = typeof getAdmin === "function" ? getAdmin() : null; return !!(s && (s.role === "owner" || s.preview)) || memberOwner; };
+  // Admin access equals owners in Admin (except changing owners). Marketing: Posts.
+  // Communications: Posts and Services.
+  const roleNow = () => {
+    const s = typeof getAdmin === "function" ? getAdmin() : null;
+    return { owner: isOwnerNow(), admin: !!(s && s.role === "admin") || memberRole.admin,
+      marketing: !!(s && s.role === "marketing") || memberRole.marketing, comms: !!(s && s.role === "comms") || memberRole.comms };
+  };
+  const isFullNow = () => { const r = roleNow(); return r.owner || r.admin; };
+  window.CSC_ADMIN_FULL = () => isFullNow() && (typeof adminOK !== "function" || adminOK());
+  // Marketing: Posts only. Communications: Posts and Services. Home, Council and Access: Admin and owners.
+  const GROUP_ROLE = { Posts: ["marketing", "comms"], Services: ["comms"] };
+  const canList = l => { const r = roleNow(); if (r.owner || r.admin) return true; return (GROUP_ROLE[l.group] || []).some(k => r[k]); };
+  const ROLE_TXT = { members: "CSC member", admins: "Admin", marketing: "Marketing", comms: "Communications", office: "Office account", owners: "Owner" };
+  const accessHtml = v => `
+      <div class="admin-object admin-access">
+        <div class="acc-stats">
+          ${ACC_KEYS.map(k => `<div class="acc-stat"><strong>${v[k].length}</strong><span>${{ members: "CSC members", admins: "Admin access", marketing: "Marketing access", comms: "Communications access", office: "Office accounts", owners: "Owners" }[k]}</span></div>`).join("")}
+        </div>
+        <div class="admin-fields">
+          <div class="admin-field is-wide"><label for="acc-email">Email address</label>
+            <input type="email" id="acc-email" autocomplete="off" spellcheck="false" placeholder="juan.delacruz.ab@ust.edu.ph" aria-describedby="acc-hint">
+            <small class="admin-hint" id="acc-hint">Emails aren't saved. The site keeps only a scrambled code of each address, so nobody can read the member list from the site.</small></div>
+          <div class="admin-field is-wide"><label for="acc-role">Access to give</label>
+            <select id="acc-role">
+              <option value="members">CSC member: Members hub (UST account)</option>
+              <option value="admins">Admin: hub and every Admin tab, including this one (UST account)</option>
+              <option value="marketing">Marketing: hub, plus Posts in Admin (UST account)</option>
+              <option value="comms">Communications: hub, plus Posts and Services in Admin (UST account)</option>
+              <option value="office">Office account: Members hub (any Google account)</option>
+              ${isOwnerNow() ? '<option value="owners">Owner: everything, and can add or remove owners</option>' : ""}
+            </select></div>
+        </div>
+        <div class="admin-item-actions acc-actions">
+          <button type="button" class="btn btn-ghost btn-sm" data-act="acc-check">Check access</button>
+          <button type="button" class="btn btn-primary btn-sm" data-act="acc-add">Give access</button>
+          <button type="button" class="btn btn-ghost btn-sm admin-danger" data-act="acc-remove">Remove access</button>
+        </div>
+        <p class="acc-result" id="acc-result" role="status" aria-live="polite"></p>
+        <details class="admin-more acc-bulk">
+          <summary>Give access to many people at once</summary>
+          <div class="admin-field"><label for="acc-many">Email addresses, one per line</label><textarea id="acc-many" rows="6" spellcheck="false"></textarea></div>
+          <p class="note">They get the access chosen above.</p>
+          <button type="button" class="btn btn-ghost btn-sm" data-act="acc-bulk">Give access to all</button>
+        </details>
+        <p class="note">Changes here save straight away${mode === "live" ? " and go live for everyone" : ""}. Anyone removed is signed out the next time they open the site.</p>
+      </div>
+      <section class="admin-object acc-people" aria-labelledby="pp-title">
+        <div class="pp-head">
+          <div><h3 id="pp-title">Everyone with access</h3>
+            <p class="note">By office and committee. Names and emails are visible only to owners${mode === "live" ? " and the site's Editors" : " on this device"}.</p></div>
+          <div class="pp-tools">
+            <button type="button" class="btn btn-ghost btn-sm" data-act="pp-addopen">+ Add person</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-act="pick" data-pick="pp-import">Import directory (CSV)</button>
+            <input type="file" id="pp-import" accept=".csv,text/csv" data-upload="roster" hidden>
+            <button type="button" class="btn btn-ghost btn-sm" data-act="pp-export">Download list (CSV)</button>
+          </div>
+        </div>
+        <div id="pp-body">${peopleHtml()}</div>
+      </section>`;
+  const tabsHtml = () => GROUPS.filter(g => LISTS.some(l => l.group === g && canList(l))).map(g => `
+    <div class="admin-tabgroup" role="group" aria-label="${esc(g)}">
+      <span class="admin-tablabel">${esc(g)}</span>
+      ${LISTS.filter(l => l.group === g && canList(l)).map(l => `<button type="button" class="chip${l.key === active ? " is-active" : ""}" aria-pressed="${l.key === active}" data-tab="${l.key}">${esc(l.label)}${isDirty(l.key) ? '<span class="admin-dot" aria-label=" (unsaved)"></span>' : ""}</button>`).join("")}
+    </div>`).join("");
+  const renderEditor = () => {
+    if (!canList(byKey[active])) { const first = LISTS.find(canList); if (!first) { tabsEl.innerHTML = ""; editorEl.innerHTML = '<p class="admin-empty">Your account has no Admin tabs.</p>'; return; } active = first.key; }
+    const L = byKey[active], val = work[active];
+    tabsEl.innerHTML = tabsHtml();
+    const info = shared[active] && shared[active].updatedAt
+      ? `<p class="note admin-saved" data-saved-by="${esc(shared[active].updatedBy || "")}">Last saved ${esc(when(shared[active].updatedAt))}<span class="admin-by"></span>.</p>`
+      : `<p class="note">Showing the content built into the site files. Nothing has been saved here yet.</p>`;
+    let body;
+    if (L.kind === "access") {
+      ensureRoster();
+      body = accessHtml(val);
+    } else if (L.kind === "object") {
+      body = `<div class="admin-object">${fieldsHtml(L, val, "o")}</div>` + (L.key === "site" && isFullNow() ? newTermHtml() : "");
+    } else if (L.kind === "list") {
+      body = `<button type="button" class="btn btn-primary btn-sm admin-add" data-act="add">+ Add ${L.noun}</button>` +
+        (val.length ? `<div class="admin-list">${val.map((it, i) => itemHtml(L, it, `${i}`, i, val.length, `${active}:${i}`)).join("")}</div>` : `<p class="admin-empty">No ${L.noun}s yet.</p>`);
+    } else {
+      body = val.map((g, gi) => `
+        <section class="admin-group">
+          <div class="admin-group-head">
+            ${fieldHtml({ k: "group", label: `Group ${gi + 1} name`, req: 1 }, g, `g${gi}`)}
+            <div class="admin-item-actions">
+              <button type="button" class="admin-mini" data-act="up" data-at="g${gi}"${gi === 0 ? " disabled" : ""}>Move up</button>
+              <button type="button" class="admin-mini" data-act="down" data-at="g${gi}"${gi === val.length - 1 ? " disabled" : ""}>Move down</button>
+              <button type="button" class="admin-mini admin-danger" data-act="del" data-at="g${gi}">Delete group</button>
+            </div>
+          </div>
+          <div class="admin-list">${g.items.map((it, i) => itemHtml(L, it, `${gi}.${i}`, i, g.items.length, `${active}:${gi}:${i}`)).join("") || `<p class="admin-empty">No ${L.noun}s in this group yet.</p>`}</div>
+          <button type="button" class="btn btn-ghost btn-sm" data-act="add" data-at="g${gi}">+ Add ${L.noun}</button>
+        </section>`).join("") + `<button type="button" class="btn btn-primary btn-sm admin-add" data-act="gadd">+ Add ${L.groupNoun}</button>`;
+    }
+    editorEl.innerHTML = `<div class="admin-intro"><h2>${esc(L.label)}</h2><p>${esc(L.intro)}</p>${info}</div>${body}`;
+    fillNames();
+    refreshBar();
+  };
+  const refreshBar = () => {
+    const d = anyDirty();
+    dirtyEl.hidden = !d;
+    const barEl = $("#admin-bar"); if (barEl) barEl.classList.toggle("is-clean", !d && !saving && !busy);
+    discardBtn.disabled = !d || saving;
+    saveBtn.disabled = !d || saving || busy > 0 || canWrite === false;
+    saveBtn.textContent = saving ? "Saving…" : busy ? "Uploading photo…" : mode === "live" ? "Save and publish" : "Save in this browser";
+    $$("[data-tab]", tabsEl).forEach(b => {
+      const k = b.dataset.tab, dot = b.querySelector(".admin-dot");
+      if (isDirty(k) && !dot) b.insertAdjacentHTML("beforeend", '<span class="admin-dot" aria-label=" (unsaved)"></span>');
+      if (!isDirty(k) && dot) dot.remove();
+    });
+  };
+  const rerender = () => { const y = scrollY; renderEditor(); scrollTo(0, y); };
+
+  // where a field or button points: "o" (the object), "3" (item), "1.2" (group 1, item 2), "g1" (group 1)
+  const objAt = at => {
+    const v = work[active];
+    if (at === "o") return v;
+    if (at[0] === "g") return v[+at.slice(1)];
+    const p = at.split(".").map(Number);
+    return p.length === 2 ? v[p[0]].items[p[1]] : v[p[0]];
+  };
+  const arrAt = at => {
+    const v = work[active];
+    if (at[0] === "g") return { arr: v, i: +at.slice(1) };
+    const p = at.split(".").map(Number);
+    return p.length === 2 ? { arr: v[p[0]].items, i: p[1] } : { arr: v, i: p[0] };
+  };
+  const parseField = (f, raw) => {
+    switch (f.type) {
+      case "lines": return raw.split("\n").map(s => s.trim()).filter(Boolean);
+      case "paras": return raw.split(/\n\s*\n/).map(s => s.trim()).filter(Boolean);
+      case "people": return raw.split("\n").map(s => s.trim()).filter(Boolean).map(s => { const i = s.indexOf(":"); return i > -1 ? { role: s.slice(0, i).trim(), name: s.slice(i + 1).trim() } : { role: "", name: s }; });
+      case "number": return raw === "" ? "" : Math.round(Number(raw));
+      default: return raw;
+    }
+  };
+  const fieldDef = (L, k) => L.kind === "grouped" && k === "group" ? { k: "group" } : L.fields.find(f => f.k === k);
+  /* ---- text toolbar ---- */
+  const rtArea = el => { const bar = el.closest(".admin-field"); return bar && bar.querySelector("textarea.is-rich"); };
+  const rtSet = (ta, v, a, b) => { ta.value = v; ta.focus(); ta.setSelectionRange(a, b); ta.dispatchEvent(new Event("input", { bubbles: true })); };
+  const wrapSel = (ta, mark, ph) => {
+    const a = ta.selectionStart, b = ta.selectionEnd, v = ta.value, sel = v.slice(a, b) || ph;
+    rtSet(ta, v.slice(0, a) + mark + sel + mark + v.slice(b), a + mark.length, a + mark.length + sel.length);
+  };
+  const prefixLines = (ta, fn, ph) => {
+    const v = ta.value; let a = ta.selectionStart, b = ta.selectionEnd;
+    a = v.lastIndexOf("\n", a - 1) + 1; const nb = v.indexOf("\n", b); b = nb < 0 ? v.length : nb;
+    const block = v.slice(a, b) || ph, lines = block.split("\n").map((l, i) => fn(l.replace(/^(#{2,3}\s|[-*•]\s+|\d+[.)]\s+|>\s?)/, ""), i));
+    const out = lines.join("\n"), pre = a > 0 && v[a - 1] !== "\n" ? "\n" : "", gapB = a > 1 && v.slice(a - 2, a) !== "\n\n" && a > 0 ? "\n" : "", gapA = b < v.length && v.slice(b, b + 2) !== "\n\n" ? "\n" : "";
+    rtSet(ta, v.slice(0, a) + pre + gapB + out + gapA + v.slice(b), a + pre.length + gapB.length, a + pre.length + gapB.length + out.length);
+  };
+  const rtPop = (ta, mode) => {
+    const pop = editorEl.querySelector(`[data-pop="${ta.id}"]`); if (!pop) return;
+    const sel = ta.value.slice(ta.selectionStart, ta.selectionEnd);
+    pop.dataset.mode = mode; pop.hidden = false; pop._range = [ta.selectionStart, ta.selectionEnd];
+    pop.querySelector(".rt-label-wrap").hidden = mode === "video";
+    pop.querySelector(".rt-url").placeholder = mode === "video" ? "A YouTube, Facebook, Vimeo or Google Drive link" : "https://… or a page like #faqs";
+    pop.querySelector(".rt-url").value = /^https:\/\//.test(sel) ? sel : "";
+    pop.querySelector(".rt-label").value = /^https:\/\//.test(sel) ? "" : sel;
+    pop.querySelector(".rt-pop-msg").textContent = mode === "video" ? "The video shows on its own line, as a player or a Watch button (set under How videos open)." : "";
+    pop.querySelector(".rt-url").focus();
+  };
+  const rtInsert = pop => {
+    const ta = editorEl.querySelector("#" + CSS.escape(pop.dataset.pop)); if (!ta) return;
+    const url = pop.querySelector(".rt-url").value.trim(), label = pop.querySelector(".rt-label").value.trim(), msg = pop.querySelector(".rt-pop-msg");
+    const okLink = /^https:\/\/\S+$/i.test(url) || /^#[a-z0-9-\/]+$/i.test(url) || /^mailto:\S+@\S+$/i.test(url);
+    if (pop.dataset.mode === "video") {
+      if (!/^https:\/\/\S+$/i.test(url)) { msg.textContent = "Paste a full video link starting with https://."; return; }
+      if (!(window.CSC_VIDEO_INFO && (window.CSC_VIDEO_INFO(url) || {}).embed)) { msg.textContent = "That link isn't a YouTube, Facebook, Vimeo or Google Drive video. It will show as a normal link."; }
+    } else if (!okLink) { msg.textContent = "Use a full link starting with https://, an email as mailto:name@ust.edu.ph, or a page like #faqs."; return; }
+    const [a, b] = pop._range || [ta.value.length, ta.value.length], v = ta.value;
+    let ins;
+    if (pop.dataset.mode === "video") { const before = v.slice(0, a), after = v.slice(b); ins = (before && !before.endsWith("\n\n") ? (before.endsWith("\n") ? "\n" : "\n\n") : "") + url + (after && !after.startsWith("\n\n") ? "\n\n" : ""); }
+    else ins = `[${(label || url.replace(/^https:\/\/(www\.)?/, "")).replace(/[\[\]]/g, "")}](${url})`;
+    pop.hidden = true;
+    rtSet(ta, v.slice(0, a) + ins + v.slice(b), a + ins.length, a + ins.length);
+  };
+  const rtPreview = (ta, on) => {
+    const pv = editorEl.querySelector(`[data-preview="${ta.id}"]`), btn = ta.closest(".admin-field").querySelector('[data-rt="preview"]'); if (!pv) return;
+    pv.hidden = !on; ta.hidden = on; btn.setAttribute("aria-pressed", String(on)); btn.textContent = on ? "Edit" : "Preview";
+    if (on) pv.innerHTML = (window.CSC_RICH ? window.CSC_RICH(ta.value, { play: false }) : "") || '<p class="muted">Nothing written yet.</p>';
+  };
+  editorEl.addEventListener("click", e => {
+    const b = e.target.closest("[data-rt]"); if (!b) return;
+    e.preventDefault();
+    const act = b.dataset.rt;
+    if (act === "insert" || act === "cancel") { const pop = b.closest(".rt-pop"); if (act === "insert") rtInsert(pop); else { pop.hidden = true; const ta = editorEl.querySelector("#" + CSS.escape(pop.dataset.pop)); if (ta) ta.focus(); } return; }
+    const ta = rtArea(b); if (!ta) return;
+    if (act === "preview") return rtPreview(ta, ta.hidden === false);
+    if (ta.hidden) rtPreview(ta, false);
+    if (act === "bold") wrapSel(ta, "**", "bold words");
+    else if (act === "italic") wrapSel(ta, "*", "italic words");
+    else if (act === "h") prefixLines(ta, l => "## " + l, "Heading");
+    else if (act === "ul") prefixLines(ta, l => "- " + l, "List item");
+    else if (act === "ol") prefixLines(ta, (l, i) => `${i + 1}. ` + l, "List item");
+    else if (act === "quote") prefixLines(ta, l => "> " + l, "Quoted words");
+    else if (act === "link" || act === "video") rtPop(ta, act);
+  });
+  editorEl.addEventListener("keydown", e => {
+    const ta = e.target.closest && e.target.closest("textarea.is-rich");
+    const pop = e.target.closest && e.target.closest(".rt-pop");
+    if (pop && e.key === "Enter") { e.preventDefault(); rtInsert(pop); return; }
+    if (pop && e.key === "Escape") { e.preventDefault(); pop.hidden = true; return; }
+    if (!ta || !(e.ctrlKey || e.metaKey)) return;
+    const k = e.key.toLowerCase();
+    if (k === "b") { e.preventDefault(); wrapSel(ta, "**", "bold words"); }
+    else if (k === "i") { e.preventDefault(); wrapSel(ta, "*", "italic words"); }
+    else if (k === "k") { e.preventDefault(); rtPop(ta, "link"); }
+  });
+  editorEl.addEventListener("input", e => {
+    const el = e.target.closest("[data-f]"); if (!el || el.type === "file") return;
+    const L = byKey[active], obj = objAt(el.dataset.at); if (!obj) return;
+    const k = el.dataset.f;
+    if (el.dataset.cf) {   // a committee's name or people
+      const list = getK(obj, k) || []; const c = list[+el.dataset.ci]; if (!c) return;
+      if (el.dataset.cf === "name") c.name = el.value;
+      else c.members = el.value.split("\n").map(s => s.trim()).filter(Boolean).map(s => { const i = s.lastIndexOf(","); return i > -1 ? { name: s.slice(0, i).trim(), role: s.slice(i + 1).trim() } : { name: s, role: "" }; });
+    } else if (el.type === "checkbox") {
+      if (el.checked) setK(obj, k, true); else delete obj[k];
+    } else {
+      const f = fieldDef(L, k) || { k };
+      setK(obj, k, parseField(f, el.value));
+    }
+    el.removeAttribute("aria-invalid"); const err = document.getElementById(el.id + "-e"); if (err) err.hidden = true;
+    const card = el.closest(".admin-item");
+    if (card && L.kind !== "object" && el.dataset.at[0] !== "g") $(".admin-item-title", card).textContent = L.title(obj) || `New ${L.noun}`;
+    refreshBar();
+  });
+  editorEl.addEventListener("change", e => {
+    if (e.target.matches("[data-imglink]")) { rerender(); return; }
+    if (e.target.matches("[data-f]") && e.target.type !== "file") e.target.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  editorEl.addEventListener("toggle", e => {
+    const d = e.target; if (!d.matches || !d.matches(".admin-item")) return;
+    d.open ? openKeys.add(d.dataset.openKey) : openKeys.delete(d.dataset.openKey);
+  }, true);
+  const blank = L => cleanItem(L, L.fields.reduce((o, f) => { o[f.k] = f.type === "select" ? (f.values ? f.values[0][0] : f.options[0]) : ""; return o; }, {}));
+  const focusFirst = key => requestAnimationFrame(() => {
+    const d = $(`.admin-item[data-open-key="${key}"]`, editorEl) || $(`[data-at="${key}"][data-f]`, editorEl);
+    const f = d && (d.matches("[data-f]") ? d : $("input:not([type=file]):not([type=checkbox]), select, textarea", d));
+    if (f) { f.focus(); f.scrollIntoView({ block: "center", behavior: "smooth" }); }
+  });
+  const confirmTwice = (b, label) => {
+    if (armed === b) { armed = null; return true; }
+    armed = b; const was = b.textContent; b.textContent = label || "Click again to delete";
+    setTimeout(() => { if (armed === b) { armed = null; b.textContent = was; } }, 3500);
+    return false;
+  };
+  editorEl.addEventListener("click", e => {
+    const b = e.target.closest("[data-act]"); if (!b) return;
+    const L = byKey[active], act = b.dataset.act, at = b.dataset.at || "";
+    const val = work[active];
+    if (act.startsWith("acc-")) { accessAction(act, b); return; }
+    if (act.startsWith("pp-")) { peopleAction(act, b); return; }
+    if (act === "pick") { const inp = document.getElementById(b.dataset.pick); if (inp) inp.click(); return; }
+    if (act === "newterm") { prepareNewTerm(); return; }
+    if (["del", "cdel", "imgclear"].includes(act) && !confirmTwice(b, act === "imgclear" ? "Click again to remove" : undefined)) return;
+    let focusKey = null;
+    if (act === "add" && !at) {
+      const item = blank(L);
+      if (L.key === "tigerTrace") { const max = Math.max(0, ...val.map(t => Number(t.issue) || 0)); item.issue = max + 1; const d = new Date(); item.month = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; }
+      if (["posts", "found", "writings"].includes(L.key)) item.date = new Date().toISOString().slice(0, 10);
+      if (L.key === "writings") item.author = "UST Central Student Council";
+      if (L.key === "officers") item.directory = { coordinators: [], committees: [] };
+      const i = L.addTop ? 0 : val.length;
+      val.splice(i, 0, item);
+      openKeys = new Set(); focusKey = `${active}:${i}`; openKeys.add(focusKey);
+    } else if (act === "add") {
+      const gi = +at.slice(1); val[gi].items.push(blank(L));
+      focusKey = `${active}:${gi}:${val[gi].items.length - 1}`; openKeys.add(focusKey);
+    } else if (act === "gadd") {
+      val.push({ group: "", items: [] }); focusKey = `g${val.length - 1}`;
+    } else if (act === "cadd" || act === "cdel") {
+      const obj = objAt(at), list = getK(obj, b.dataset.f) || [];
+      if (act === "cadd") list.push({ name: "", members: [] }); else list.splice(+b.dataset.ci, 1);
+      setK(obj, b.dataset.f, list);
+    } else if (act === "imgclear") {
+      setK(objAt(at), b.dataset.f, "");
+    } else if (["phleft", "phright", "phdel"].includes(act)) {
+      const obj = objAt(at), list = getK(obj, b.dataset.f) || [], i = +b.dataset.gi;
+      if (act === "phdel") list.splice(i, 1);
+      if (act === "phleft" && i > 0) [list[i - 1], list[i]] = [list[i], list[i - 1]];
+      if (act === "phright" && i < list.length - 1) [list[i + 1], list[i]] = [list[i], list[i + 1]];
+      setK(obj, b.dataset.f, list);
+    } else {
+      const { arr, i } = arrAt(at);
+      if (act === "up" && i > 0) [arr[i - 1], arr[i]] = [arr[i], arr[i - 1]];
+      if (act === "down" && i < arr.length - 1) [arr[i + 1], arr[i]] = [arr[i], arr[i + 1]];
+      if (act === "dup") { const c = clone(arr[i]); if (L.key === "writings") c.id = ""; arr.splice(i + 1, 0, c); }
+      if (act === "del") arr.splice(i, 1);
+      openKeys = new Set();
+    }
+    rerender();
+    if (focusKey) focusFirst(focusKey);
+  });
+  tabsEl.addEventListener("click", e => {
+    const b = e.target.closest("[data-tab]"); if (!b) return;
+    active = b.dataset.tab; openKeys = new Set(); renderEditor();
+    editorEl.scrollIntoView({ block: "start", behavior: "smooth" });
+  });
+
+  /* ================= people list: names, offices, positions ================= */
+  // Kept private: in the artifact's own storage (owners and Editors only), or on this device.
+  // Never in the public site file. Access itself is still decided by the hashed lists.
+  const ROSTER_KEY = "csc-roster-v1";
+  let roster = [], rosterReady = false, rosterMode = "none", rosterDoc = null, rosterSub = null;
+  let ppQuery = "", ppFilter = "all", ppEditing = null, ppRemoving = null, ppAdding = false, ppOpen = new Set();
+  const ORDER = (D.contact.offices || []).map(o => o.office).filter(o => /^Office of/.test(o));
+  const personClean = p => ({ name: str(p && p.name, 160).trim(), email: str(p && p.email, 200).trim().toLowerCase(), office: str(p && p.office, 120).trim(), committee: str(p && p.committee, 160).trim(), position: str(p && p.position, 120).trim() });
+  const setRoster = async list => {
+    const out = [], seen = new Set();
+    for (const raw of (Array.isArray(list) ? list : [])) {
+      const p = personClean(raw); if (!EMAIL.test(p.email) || seen.has(p.email)) continue;
+      seen.add(p.email); p.h = await sha256(p.email); out.push(p);
+    }
+    // the office emails are public already (Office directory), so name them automatically
+    for (const off of (D.contact.offices || [])) for (const l of (off.lines || [])) {
+      const email = String(l.email || "").toLowerCase();
+      if (!EMAIL.test(email) || seen.has(email)) continue;
+      seen.add(email);
+      out.push({ name: off.office + (l.label && l.label !== "Main" ? ` · ${l.label}` : ""), email, office: "Office accounts", committee: "CSC office emails", position: l.label && l.label !== "Main" ? l.label : "Main office email", h: await sha256(email), auto: true });
+    }
+    roster = out; rosterReady = true; refreshPeople();
+  };
+  // the list may be stored compactly: shared office/committee/position names, then rows
+  // known typos from the 2026 member sheet, corrected whenever the list loads
+  const EMAIL_FIX = { "moises.domingo@ust.edu.pj": "moises.domingo@ust.edu.ph", "marcuswilliam.delavega@ust.edu": "marcuswilliam.delavega@ust.edu.ph" };
+  const fixPeople = list => list.map(p => (p && EMAIL_FIX[String(p.email || "").toLowerCase()] ? Object.assign({}, p, { email: EMAIL_FIX[String(p.email).toLowerCase()] }) : p));
+  const unpack = d => fixPeople(unpackRaw(d));
+  const unpackRaw = d => {
+    if (Array.isArray(d.people)) return d.people;
+    const k = d.packed; if (!k || !Array.isArray(k.rows)) return [];
+    const pick = (arr, i) => (Array.isArray(arr) && arr[i] !== undefined ? arr[i] : "");
+    return k.rows.map(r => Array.isArray(r) ? { name: r[0], email: r[1], office: pick(k.offices, r[2]), committee: pick(k.committees, r[3]), position: pick(k.positions, r[4]) } : null).filter(Boolean);
+  };
+  const refreshPeople = () => { const el = $("#pp-body"); if (el) el.innerHTML = peopleHtml(); };
+  const saveRoster = async () => {
+    const people = roster.filter(p => !p.auto).map(({ h, auto, ...p }) => p);
+    if (rosterMode === "live" && rosterDoc) { await rosterDoc.set({ people, updatedAt: Date.now() }); return true; }
+    try { localStorage.setItem(ROSTER_KEY, JSON.stringify({ people, savedAt: Date.now() })); rosterMode = "local"; return true; } catch (err) { return false; }
+  };
+  const ensureRoster = () => {
+    if (rosterSub || rosterMode !== "none") return;
+    if (mode === "live" && db) {
+      try { rosterDoc = db.doc("data/roster"); } catch (err) { rosterDoc = null; }
+      if (rosterDoc) {
+        rosterMode = "live";
+        rosterSub = rosterDoc.onSnapshot(snap => { setRoster(snap.exists ? unpack(snap.data() || {}) : []); },
+          () => { rosterMode = "none"; rosterSub = null; loadLocalRoster(); });
+        return;
+      }
+    }
+    loadLocalRoster();
+  };
+  const loadLocalRoster = () => {
+    let r = null; try { r = JSON.parse(localStorage.getItem(ROSTER_KEY) || "null"); } catch (err) {}
+    rosterMode = "local"; setRoster(r && Array.isArray(r.people) ? r.people : []);
+  };
+  const levelOf = (v, h) => v.owners.includes(h) ? "owners" : v.admins.includes(h) ? "admins" : v.marketing.includes(h) ? "marketing" : v.comms.includes(h) ? "comms" : v.office.includes(h) ? "office" : v.members.includes(h) ? "members" : "";
+  const LEVEL_TXT = { "": "No access", ...ROLE_TXT };
+  const setLevel = (v, h, level) => {
+    ACC_KEYS.forEach(k => { v[k] = v[k].filter(x => x !== h); });
+    if (level === "members") v.members.push(h);
+    if (STAFF_KEYS.includes(level)) { v[level].push(h); v.members.push(h); }
+    if (level === "office") v.office.push(h);
+    if (level === "owners") v.owners.push(h);
+  };
+  const peopleHtml = () => {
+    if (!rosterReady) return `<p class="note">Loading the list…</p>`;
+    const v = work.access, q = ppQuery.trim().toLowerCase();
+    const known = new Set(roster.map(p => p.h));
+    const unnamed = [...new Set(ACC_KEYS.flatMap(k => v[k]))].filter(h => !known.has(h)).length;
+    const rows = roster.map(p => ({ ...p, level: levelOf(v, p.h) }))
+      .filter(p => ppFilter === "all" || (ppFilter === "none" ? !p.level : p.level === ppFilter))
+      .filter(p => !q || [p.name, p.email, p.office, p.committee, p.position].join(" ").toLowerCase().includes(q));
+    const offices = [...new Set(rows.map(p => p.office || "Other"))].sort((x, y) => { const ix = ORDER.indexOf(x), iy = ORDER.indexOf(y); return (ix < 0 ? 99 : ix) - (iy < 0 ? 99 : iy) || x.localeCompare(y); });
+    const rank = p => ({ "Office leadership": 0 }[p] ?? 1);
+    const posRank = s => /president|secretary|treasurer|auditor|officer|chief/i.test(s) && !/coordinator|director|staff/i.test(s) ? 0 : /coordinator/i.test(s) ? 1 : /director/i.test(s) ? 2 : 3;
+    const offOpts = (cur) => [...new Set([...ORDER, "Office accounts", ...roster.map(p => p.office)].filter(Boolean))].map(o => `<option${o === cur ? " selected" : ""}>${esc(o)}</option>`).join("");
+    const lvlOpts = cur => ["", "members", "admins", "marketing", "comms", "office", ...(isOwnerNow() || cur === "owners" ? ["owners"] : [])].map(k => `<option value="${k}"${k === cur ? " selected" : ""}>${esc(LEVEL_TXT[k])}</option>`).join("");
+    const form = (p, isNew) => `
+      <div class="pp-form" data-pp-form="${isNew ? "new" : esc(p.email)}">
+        <div class="admin-fields">
+          <div class="admin-field"><label for="ppf-name">Name</label><input id="ppf-name" type="text" value="${esc(p.name)}"></div>
+          <div class="admin-field"><label for="ppf-email">Email</label><input id="ppf-email" type="email" value="${esc(p.email)}" spellcheck="false"></div>
+          <div class="admin-field"><label for="ppf-office">Office</label><select id="ppf-office">${offOpts(p.office || ORDER[0])}</select></div>
+          <div class="admin-field"><label for="ppf-committee">Committee or group</label><input id="ppf-committee" type="text" list="ppf-committees" value="${esc(p.committee)}" placeholder="Office leadership">
+            <datalist id="ppf-committees">${[...new Set(roster.map(x => x.committee).filter(Boolean))].sort().map(c => `<option value="${esc(c)}">`).join("")}</datalist></div>
+          <div class="admin-field"><label for="ppf-position">Position</label><input id="ppf-position" type="text" list="ppf-positions" value="${esc(p.position)}" placeholder="Staff">
+            <datalist id="ppf-positions"><option value="Staff"><option value="Director"><option value="Coordinator"></datalist></div>
+          <div class="admin-field"><label for="ppf-level">Access</label><select id="ppf-level">${lvlOpts(isNew ? "members" : levelOf(v, p.h))}</select></div>
+        </div>
+        <p class="admin-err" id="ppf-err" hidden></p>
+        <div class="admin-item-actions">
+          <button type="button" class="btn btn-primary btn-sm" data-act="pp-save" data-email="${isNew ? "" : esc(p.email)}">${isNew ? "Add person" : "Save changes"}</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-act="pp-cancel">Cancel</button>
+          ${isNew ? "" : `<button type="button" class="admin-mini admin-danger" data-act="pp-delete" data-email="${esc(p.email)}">Delete from list</button>`}
+        </div>
+      </div>`;
+    const row = p => {
+      if (ppEditing === p.email) return `<li class="pp-row is-editing">${form(p, false)}</li>`;
+      const badge = `<span class="pp-badge pp-${p.level || "none"}">${esc(LEVEL_TXT[p.level])}</span>`;
+      const actions = ppRemoving === p.email
+        ? `<span class="pp-confirm">Remove all access?</span><button type="button" class="btn btn-sm acc-yes" data-act="pp-remove-yes" data-email="${esc(p.email)}">Yes, remove</button><button type="button" class="btn btn-ghost btn-sm" data-act="pp-cancel">Cancel</button>`
+        : `<button type="button" class="admin-mini" data-act="pp-edit" data-email="${esc(p.email)}">${p.level ? "Edit access" : "Give access"}</button>${p.level ? `<button type="button" class="admin-mini admin-danger" data-act="pp-remove" data-email="${esc(p.email)}">Remove</button>` : ""}`;
+      return `<li class="pp-row${p.level ? "" : " no-access"}">
+        <div class="pp-who"><strong>${esc(p.name || p.email)}</strong><span>${esc(p.position || "Member")}</span><small>${esc(p.email)}</small></div>
+        <div class="pp-right">${badge}<span class="pp-actions">${actions}</span></div></li>`;
+    };
+    const body = offices.map(o => {
+      const inOffice = rows.filter(p => (p.office || "Other") === o);
+      const groups = [...new Set(inOffice.map(p => p.committee || "Office leadership"))].sort((x, y) => rank(x) - rank(y) || x.localeCompare(y));
+      const open = q || ppFilter !== "all" || ppOpen.has(o) || inOffice.some(p => p.email === ppEditing || p.email === ppRemoving);
+      return `<details class="pp-office" data-office="${esc(o)}"${open ? " open" : ""}>
+        <summary><strong>${esc(o)}</strong><span class="pp-count">${inOffice.length}</span></summary>
+        ${groups.map(g => `<h4 class="pp-group">${esc(g)}</h4><ul class="pp-list">${inOffice.filter(p => (p.committee || "Office leadership") === g).sort((x, y) => posRank(x.position) - posRank(y.position) || x.name.localeCompare(y.name)).map(row).join("")}</ul>`).join("")}
+      </details>`;
+    }).join("");
+    return `
+      ${ppAdding ? `<div class="pp-addbox"><h4>Add a person</h4>${form({ name: "", email: "", office: ORDER[0], committee: "", position: "Staff" }, true)}</div>` : ""}
+      <div class="pp-filters">
+        <div class="admin-field"><label for="pp-search">Search</label><input id="pp-search" type="search" value="${esc(ppQuery)}" placeholder="Name, email, office or committee" data-pp-search></div>
+        <div class="admin-field"><label for="pp-filter">Show</label><select id="pp-filter" data-pp-filter>
+          ${[["all", "Everyone"], ["members", "CSC members"], ["admins", "Admin access"], ["marketing", "Marketing access"], ["comms", "Communications access"], ["office", "Office accounts"], ["owners", "Owners"], ["none", "No access"]].map(([k, t]) => `<option value="${k}"${k === ppFilter ? " selected" : ""}>${t}</option>`).join("")}</select></div>
+      </div>
+      <p class="note pp-summary">${roster.length} in the list${rows.length !== roster.length ? `, ${rows.length} shown` : ""}.${unnamed ? ` ${unnamed} account${unnamed === 1 ? " has" : "s have"} access but no name here yet: import the directory, or check an email above.` : ""}</p>
+      ${roster.length ? (body || '<p class="admin-empty">No one matches.</p>') : `<p class="admin-empty">No names yet. Import the council directory (CSV), or add people one by one.</p>`}`;
+  };
+  // CSV: either the council directory sheet (tabs saved as CSV) or name,email,office,committee,position
+  const parseCSV = text => {
+    const rows = []; let row = [], cell = "", q = false;
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (q) { if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c; }
+      else if (c === '"') q = true;
+      else if (c === ",") { row.push(cell); cell = ""; }
+      else if (c === "\n" || c === "\r") { if (c === "\r" && text[i + 1] === "\n") i++; row.push(cell); rows.push(row); row = []; cell = ""; }
+      else cell += c;
+    }
+    if (cell || row.length) { row.push(cell); rows.push(row); }
+    return rows.map(r => r.map(x => x.trim()));
+  };
+  const tc = s => String(s || "").toLowerCase().replace(/\s+/g, " ").trim().replace(/(^|[\s-])([a-z])/g, (m, a, b) => a + b.toUpperCase()).replace(/\b(Of|And|The|To|For|In|On)\b/g, w => w.toLowerCase()).replace(/^./, c => c.toUpperCase()).replace(/\bCsc\b/g, "CSC");
+  const fromSheet = rows => {
+    const out = []; let office = "", group = "Office leadership", col = null;
+    rows.forEach(cells => {
+      const up = cells.map(c => c.toUpperCase()), filled = cells.filter(Boolean);
+      if (up.includes("UST EMAIL")) { col = {}; ["LAST NAME", "FIRST NAME", "MIDDLE INITIAL", "UST EMAIL", "POSITION"].forEach(k => { col[k] = up.indexOf(k); }); return; }
+      if (filled.length === 1) {
+        const t = filled[0];
+        if (/^OFFICE OF /i.test(t)) { office = tc(t.replace(/[^A-Za-z\s-]/g, "")).replace(/Chief-Of-Staff/i, "Chief-of-Staff"); group = "Office leadership"; }
+        else if (t === t.toUpperCase() && !/PLEASE|DIRECTORY/.test(t)) group = /^(OFFICER-IN-CHARGE|COORDINATORS?|EXECUTIVE BOARD)$/.test(t) ? "Office leadership" : tc(t);
+        return;
+      }
+      if (!col) return;
+      const g = k => (col[k] >= 0 ? cells[col[k]] || "" : "");
+      const email = g("UST EMAIL").toLowerCase(); if (!email.includes("@")) return;
+      const nmC = s => (s === s.toUpperCase() ? tc(s) : s.trim());
+      const mi = g("MIDDLE INITIAL").replace(/\./g, "").trim();
+      const name = [nmC(g("FIRST NAME")), mi ? mi[0].toUpperCase() + "." : "", nmC(g("LAST NAME"))].filter(Boolean).join(" ").replace(/\s+/g, " ");
+      const pos = tc(g("POSITION").replace(/^(executive board|eb)\s*-\s*/i, "")) || "Member";
+      out.push({ name, email, office, committee: group, position: pos === "Pro" ? "Public Relations Officer" : pos });
+    });
+    return out;
+  };
+  const fromSimple = rows => {
+    const head = rows[0].map(h => h.toLowerCase());
+    const ix = k => head.findIndex(h => h.includes(k));
+    const c = { name: ix("name"), email: ix("email"), office: ix("office"), committee: ix("committee"), position: ix("position") };
+    if (c.email < 0) return [];
+    return rows.slice(1).map(r => ({ name: r[c.name] || "", email: (r[c.email] || "").toLowerCase(), office: r[c.office] || "", committee: r[c.committee] || "", position: r[c.position] || "" })).filter(p => p.email.includes("@"));
+  };
+  const peopleAction = async (act, b) => {
+    const v = work.access, email = b.dataset.email || "";
+    const p = roster.find(x => x.email === email);
+    const say2 = (m, t) => { const s = $(".pp-summary"); if (s) { s.textContent = m; s.className = "note pp-summary tone-" + (t || "ok"); } };
+    const keepOpen = () => { $$(".pp-office[open]").forEach(d => ppOpen.add(d.dataset.office)); };
+    keepOpen();
+    if (act === "pp-addopen") { ppAdding = true; ppEditing = null; refreshPeople(); $("#ppf-name") && $("#ppf-name").focus(); return; }
+    if (act === "pp-cancel") { ppAdding = false; ppEditing = null; ppRemoving = null; refreshPeople(); return; }
+    if (act === "pp-edit") { ppEditing = email; ppAdding = false; ppRemoving = null; refreshPeople(); $("#ppf-level") && $("#ppf-level").focus(); return; }
+    if (act === "pp-remove") { ppRemoving = email; ppEditing = null; refreshPeople(); const y = $(`[data-act="pp-remove-yes"][data-email="${CSS.escape(email)}"]`); if (y) { y.focus({ preventScroll: true }); y.scrollIntoView({ block: "center", behavior: "smooth" }); } return; }
+    if (act === "pp-export") {
+      const lines = [["Name", "Email", "Office", "Committee", "Position", "Access"], ...roster.map(x => [x.name, x.email, x.office, x.committee, x.position, LEVEL_TXT[levelOf(v, x.h)]])];
+      const csv = lines.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\r\n");
+      if (X()) X().download("csc-members-access.csv", csv, "text/csv"); return;
+    }
+    const guardOwner = (h, newLevel) => {
+      const me = getAdmin();
+      if ((v.owners.includes(h) || newLevel === "owners") && !isOwnerNow() && !(v.owners.includes(h) && newLevel === "owners")) return "Only an owner can add or remove owners.";
+      if (v.owners.includes(h) && newLevel !== "owners") {
+        if (me && !me.preview && roster.some(x => x.h === h && x.email === me.email)) return "You can't take away your own owner access while you're signed in with it.";
+        if (v.owners.length <= 1) return "This is the only owner. Add another owner first.";
+      }
+      return "";
+    };
+    const finish = async (msg) => {
+      const savedA = await saveKeys(["access"], { quiet: true });
+      const savedR = await saveRoster().catch(() => false);
+      ppAdding = false; ppEditing = null; ppRemoving = null;
+      rerender();
+      say2(msg + (savedA && savedR ? (mode === "live" ? " Saved and live." : " Saved.") : " Not saved: see the message at the top."), savedA && savedR ? "ok" : "warn");
+    };
+    if (act === "pp-remove-yes" && p) {
+      const why = guardOwner(p.h, ""); if (why) { ppRemoving = null; refreshPeople(); say2(why, "warn"); return; }
+      setLevel(v, p.h, ""); await finish(`Removed access for ${p.name || p.email}.`); return;
+    }
+    if (act === "pp-delete" && p) {
+      if (!confirmTwice(b, "Click again to delete from the list")) return;
+      const why = guardOwner(p.h, ""); if (why) { say2(why, "warn"); return; }
+      setLevel(v, p.h, ""); roster = roster.filter(x => x !== p); await finish(`Deleted ${p.name || p.email} from the list and removed their access.`); return;
+    }
+    if (act === "pp-save") {
+      const f = { name: $("#ppf-name").value, email: $("#ppf-email").value, office: $("#ppf-office").value, committee: $("#ppf-committee").value || "Office leadership", position: $("#ppf-position").value || "Staff" };
+      const level = $("#ppf-level").value, err = $("#ppf-err");
+      const bad = m => { err.textContent = m; err.hidden = false; };
+      const n = personClean(f);
+      if (!n.name) return bad("Type the person's name.");
+      if (!EMAIL.test(n.email)) return bad("Type a valid email address.");
+      const ust = n.email.endsWith("@" + ((D.members.auth || {}).allowedDomain || "ust.edu.ph"));
+      if ((level === "members" || STAFF_KEYS.includes(level)) && !ust) return bad("CSC member, Admin, Marketing and Communications access need a UST email. Choose “Office account” for other emails.");
+      const other = roster.find(x => x.email === n.email && x !== p);
+      if (other) return bad(`${n.email} is already in the list (${other.name}).`);
+      n.h = await sha256(n.email);
+      if (p) {
+        const why = guardOwner(p.h, p.h === n.h ? level : ""); if (why) return bad(why);
+        if (p.h !== n.h) setLevel(v, p.h, "");
+        Object.assign(p, n); delete p.auto;
+      } else roster.push(n);
+      setLevel(v, n.h, level);
+      await finish(`${n.name}: ${LEVEL_TXT[level]}.`);
+    }
+  };
+  // import file
+  editorEl.addEventListener("change", async e => {
+    const inp = e.target.closest("input[data-upload=roster]"); if (!inp || !inp.files.length) return;
+    try {
+      const text = await inp.files[0].text(); const rows = parseCSV(text).filter(r => r.some(Boolean));
+      let list = rows.some(r => r.map(c => c.toUpperCase()).includes("UST EMAIL")) ? fromSheet(rows) : fromSimple(rows);
+      if (!list.length) { setStatus("That file has no email addresses I can read. Use the directory sheet saved as CSV, or columns Name, Email, Office, Committee, Position.", "warn"); return; }
+      const byEmail = new Map(roster.map(x => [x.email, x]));
+      let added = 0, updated = 0;
+      for (const raw of list) {
+        const n = personClean(raw); if (!EMAIL.test(n.email)) continue;
+        const cur = byEmail.get(n.email);
+        if (cur) { ["name", "office", "committee", "position"].forEach(k => { if (n[k]) cur[k] = n[k]; }); updated++; }
+        else { n.h = await sha256(n.email); roster.push(n); byEmail.set(n.email, n); added++; }
+      }
+      const ok = await saveRoster().catch(() => false);
+      refreshPeople();
+      setStatus(`Imported the directory: ${added} added, ${updated} updated. ${ok ? "" : "It couldn't be saved here. "}Importing names doesn't change anyone's access.`, ok ? "ok" : "warn");
+    } catch (err) { setStatus("That file couldn't be read. Save the sheet as CSV and try again.", "warn"); }
+    finally { inp.value = ""; }
+  });
+  editorEl.addEventListener("input", e => {
+    if (e.target.matches("[data-pp-search]")) { ppQuery = e.target.value; const pos = e.target.selectionStart; refreshPeople(); const s = $("#pp-search"); if (s) { s.focus(); try { s.setSelectionRange(pos, pos); } catch (err) {} } }
+  });
+  editorEl.addEventListener("change", e => { if (e.target.matches("[data-pp-filter]")) { ppFilter = e.target.value; refreshPeople(); } });
+  editorEl.addEventListener("toggle", e => { const d = e.target; if (d.matches && d.matches(".pp-office")) { d.open ? ppOpen.add(d.dataset.office) : ppOpen.delete(d.dataset.office); } }, true);
+
+  /* ================= members access ================= */
+  const EMAIL = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i;
+  const accSay = (msg, tone) => { const r = $("#acc-result"); if (r) { r.textContent = msg; r.className = "acc-result tone-" + (tone || "ok"); } };
+  const rolesOf = (v, h) => ["owners", "admins", "marketing", "comms", "office", "members"].filter(k => v[k].includes(h));
+  const accessAction = async (act, b) => {
+    const v = work.access, domain = ((D.members.auth || {}).allowedDomain || "ust.edu.ph").toLowerCase();
+    const role = $("#acc-role").value;
+    const one = async raw => {
+      const email = String(raw || "").trim().toLowerCase();
+      if (!EMAIL.test(email)) return { email, err: "isn't a valid email address" };
+      const h = await sha256(email), ust = email.endsWith("@" + domain);
+      return { email, h, ust };
+    };
+    const give = r => {
+      if ((role === "members" || STAFF_KEYS.includes(role)) && !r.ust) return `${r.email} isn't a UST account, so choose “Office account” for it`;
+      if (role === "owners" && !isOwnerNow()) return "Only an owner can make someone an owner";
+      if (v[role].includes(r.h)) return `${r.email} already has ${ROLE_TXT[role]} access`;
+      if (STAFF_KEYS.includes(role)) STAFF_KEYS.forEach(k => { v[k] = v[k].filter(x => x !== r.h); });   // one Admin role each
+      v[role].push(r.h);
+      if (STAFF_KEYS.includes(role) && !v.members.includes(r.h)) v.members.push(r.h);
+      return "";
+    };
+    const commit = async (msg, email) => {
+      const keepRole = $("#acc-role") ? $("#acc-role").value : role;
+      const saved = await saveKeys(["access"], { quiet: true });
+      rerender();
+      if ($("#acc-role")) $("#acc-role").value = keepRole;
+      if (email && $("#acc-email")) $("#acc-email").value = email;
+      refreshPeople();
+      if (saved) accSay(msg + (mode === "live" ? " Saved and live for everyone." : " Saved in this browser (download the page to publish it)."), "ok");
+      else accSay(msg + " It isn't saved yet: see the message at the top, then press Save.", "warn");
+    };
+    if (act === "acc-cancel") { accSay("Nothing was removed.", "ok"); return; }
+    if (act === "acc-bulk") {
+      const lines = $("#acc-many").value.split(/[\n,;]+/).map(s => s.trim()).filter(Boolean);
+      if (!lines.length) { accSay("Paste at least one email address.", "warn"); return; }
+      let added = 0; const skipped = [];
+      for (const l of lines) { const r = await one(l); if (r.err) { skipped.push(`“${r.email}” ${r.err}`); continue; } const why = give(r); if (why) skipped.push(why); else added++; }
+      if (added) await commit(`Gave ${ROLE_TXT[role]} access to ${added} ${added === 1 ? "person" : "people"}.${skipped.length ? " Skipped: " + skipped.join("; ") + "." : ""}`);
+      else accSay(`Nobody was added. ${skipped.join("; ")}.`, "warn");
+      return;
+    }
+    const r = await one($("#acc-email").value);
+    if (r.err) { accSay(`That ${r.err}.`, "warn"); $("#acc-email").focus(); return; }
+    if (act === "acc-check") {
+      const live = (() => { const L = byKey.access; const cur = L.fromData(); return rolesOf(cur, r.h); })();
+      const now = rolesOf(v, r.h);
+      const hub = now.length ? (now.includes("members") || now.some(k => STAFF_KEYS.includes(k)) ? (r.ust ? true : false) : true) : (r.ust && !v.members.length);
+      accSay(now.length
+        ? `${r.email}: ${now.map(k => ROLE_TXT[k]).join(", ")}.${hub ? " Can open the Members hub." : ""}${JSON.stringify(live) !== JSON.stringify(now) ? " (Includes unsaved changes.)" : ""}`
+        : `${r.email} has no access.`, "ok");
+      return;
+    }
+    if (act === "acc-add") {
+      const why = give(r);
+      if (why) { accSay(why + ".", "warn"); return; }
+      await commit(`${r.email} now has ${ROLE_TXT[role]} access.`, r.email);
+      return;
+    }
+    if (act === "acc-remove" || act === "acc-remove-yes") {
+      const had = rolesOf(v, r.h);
+      if (!had.length) { accSay(`${r.email} has no access to remove.`, "warn"); return; }
+      const me = getAdmin();
+      if (had.includes("owners") && !isOwnerNow()) { accSay("Only an owner can remove an owner.", "warn"); return; }
+      if (had.includes("owners") && me && me.email === r.email) { accSay("You can't remove your own owner access while you're signed in with it. Ask another owner.", "warn"); return; }
+      if (had.includes("owners") && v.owners.length <= 1) { accSay("This is the only owner. Add another owner first, so someone can still manage access.", "warn"); return; }
+      if (act === "acc-remove") {   // ask first, in plain view
+        const box = $("#acc-result");
+        box.className = "acc-result acc-confirm";
+        box.innerHTML = `<span>Remove <strong>${esc(r.email)}</strong>? They lose: ${esc(had.map(k => ROLE_TXT[k]).join(", "))}.</span>
+          <span class="acc-confirm-btns"><button type="button" class="btn btn-sm acc-yes" data-act="acc-remove-yes">Yes, remove</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-act="acc-cancel">Cancel</button></span>`;
+        box.querySelector(".acc-yes").focus({ preventScroll: true });
+        box.scrollIntoView({ block: "center", behavior: "smooth" });
+        return;
+      }
+    }
+    if (act === "acc-remove-yes") {
+      const had = rolesOf(v, r.h);
+      if (!had.length) { accSay(`${r.email} has no access to remove.`, "warn"); return; }
+      ACC_KEYS.forEach(k => { v[k] = v[k].filter(x => x !== r.h); });
+      await commit(`Removed ${r.email} (was: ${had.map(k => ROLE_TXT[k]).join(", ")}). They're signed out the next time they open the site.`, r.email);
+    }
+  };
+
+  /* ================= photos ================= */
+  // Resize in the browser first: portraits 4:5, covers up to 1600px wide.
+  const resize = (file, shape) => new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file), im = new Image();
+    im.onload = () => {
+      let sx = 0, sy = 0, w = im.naturalWidth, h = im.naturalHeight;
+      if (shape === "portrait") {
+        const target = 4 / 5;
+        if (w / h > target) { const nw = h * target; sx = (w - nw) / 2; w = nw; } else { const nh = w / target; sy = (h - nh) * 0.12; h = nh; }
+      }
+      const live = !!assets;
+      const max = shape === "portrait" ? (live ? 900 : 600) : shape === "flyer" ? (live ? 2000 : 1300) : (live ? 1600 : 1100);
+      const s = Math.min(1, max / Math.max(w, h));
+      const c = document.createElement("canvas"); c.width = Math.round(w * s); c.height = Math.round(h * s);
+      const ctx = c.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height);
+      ctx.drawImage(im, sx, sy, w, h, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      c.toBlob(b => b ? resolve(b) : reject(new Error("encode")), "image/jpeg", live ? 0.85 : 0.78);
+    };
+    im.onerror = () => { URL.revokeObjectURL(url); reject(new Error("read")); };
+    im.src = url;
+  });
+  const toDataUrl = blob => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(blob); });
+  const storePhoto = async (file, shape) => {
+    if (!/^image\//.test(file.type || "")) throw Object.assign(new Error("type"), { code: "type" });
+    const blob = await resize(file, shape);
+    if (assets) {
+      const r = await assets.upload(blob, { type: "image/jpeg" });
+      return "/_blob/" + r.id;
+    }
+    return toDataUrl(blob);
+  };
+  const photoError = err => {
+    const code = err && err.code;
+    return code === "type" ? "That file isn't a photo. Use a JPG or PNG."
+      : code === "quota_or_state" ? "The site's photo storage is full. Remove photos that are no longer used, then try again."
+      : code === "too_large" ? "That photo is too large."
+      : code === "rate_limited" ? "Too many uploads at once. Wait a moment, then try again."
+      : "That photo couldn't be added. Try another file.";
+  };
+  editorEl.addEventListener("change", async e => {
+    const inp = e.target.closest('input[type=file][data-upload="image"], input[type=file][data-upload="gallery"]'); if (!inp || !inp.files.length) return;
+    const key = active, at = inp.dataset.at, k = inp.dataset.f, files = [...inp.files];
+    busy++; refreshBar(); setStatus(files.length > 1 ? `Adding ${files.length} photos…` : "Adding photo…", "ok");
+    try {
+      if (inp.dataset.upload === "image") {
+        const u = await storePhoto(files[0], inp.dataset.shape);
+        if (key === active) setK(objAt(at), k, u);
+      } else {
+        const obj = objAt(at), list = getK(obj, k) || [];
+        for (const f of files.slice(0, 16 - list.length)) list.push(await storePhoto(f, "cover"));
+        setK(obj, k, list);
+      }
+      setStatus(assets ? "Photo added. Save to publish it." : "Photo added. Save to keep it.", "ok");
+    } catch (err) { setStatus(photoError(err), "warn"); }
+    finally { busy--; if (key === active) rerender(); else refreshBar(); }
+  });
+
+  /* ================= new term ================= */
+  const prepareNewTerm = () => {
+    const term = $("#nt-term").value.trim(), motto = $("#nt-motto").value.trim(), err = $("#nt-err");
+    err.hidden = true;
+    if (!term) { err.textContent = "Type the new academic year first."; err.hidden = false; $("#nt-term").focus(); return; }
+    if (term === work.site.term) { err.textContent = "That's the current academic year. Type the new one."; err.hidden = false; $("#nt-term").focus(); return; }
+    const pick = p => ({ role: (p.role || "") + (p.oic ? " (Officer-in-Charge" + (p.oicOther && p.otherRole ? `; also ${p.otherRole}` : "") + ")" : ""), name: p.name || "" });
+    if ($("#nt-archive").checked) {
+      const entry = { term: work.site.term, motto: work.site.motto || "", adviser: work.adviser.filter(p => !p.hidden).map(pick), officers: work.officers.filter(p => !p.hidden).map(pick), centralBoard: work.centralBoard.filter(p => !p.hidden).map(pick) };
+      work.pastCouncils = [entry, ...work.pastCouncils.filter(c => c.term !== entry.term)];
+    }
+    const TBA = "To be announced";
+    if ($("#nt-clear").checked) {
+      work.officers.forEach(o => { o.name = TBA; o.photo = ""; });
+      work.centralBoard.forEach(o => { o.name = TBA; o.photo = ""; });
+      work.site.councilPhoto = ""; work.site.councilPhotoAlt = "";
+    }
+    if ($("#nt-dir").checked) work.officers.forEach(o => {
+      o.directory = o.directory || { coordinators: [], committees: [] };
+      o.directory.coordinators = [];
+      (o.directory.committees || []).forEach(c => { c.members = []; });
+    });
+    if ($("#nt-adviser").checked) work.adviser.forEach(a => { a.name = TBA; a.photo = ""; });
+    work.site.term = term;
+    if (motto) { work.site.motto = motto; work.site.tagline = motto; work.site.pillars = []; work.site.paragraphs = []; }
+    rerender();
+    setStatus(`New term ${term} is ready to review. Check Executive Board, Central Board and Adviser, then press ${mode === "live" ? "Save and publish" : "Save"}. Nothing is live yet.`, "ok");
+    statusEl.scrollIntoView({ block: "center", behavior: "smooth" });
+  };
+
+  /* ================= checking before saving ================= */
+  const problems = (L, val) => {
+    const out = [];
+    if (L.kind === "access") return out;   // checked as each address is added
+    const check = (it, at) => L.fields.forEach(f => {
+      const v = getK(it, f.k);
+      const empty = v === undefined || v === null || (Array.isArray(v) ? !v.length : String(v).trim() === "");
+      if (f.req && empty) out.push({ at, f: f.k, msg: `${f.label} is required.` });
+      else if (f.type === "url" && !okUrl(String(v || "").trim())) out.push({ at, f: f.k, msg: "Use a full link starting with https://, or a page like #faqs." });
+      else if (f.type === "image" && !okImg(String(v || "").trim())) out.push({ at, f: f.k, msg: "Use a photo link starting with https://, or upload a photo." });
+      else if (f.type === "month" && v && !/^\d{4}-\d{2}$/.test(v)) out.push({ at, f: f.k, msg: "Pick a month." });
+      else if (f.type === "date" && v && !/^\d{4}-\d{2}-\d{2}$/.test(v)) out.push({ at, f: f.k, msg: "Pick a date." });
+      else if ((f.k === "video" || f.k === "ctaUrl" || f.k === "grievanceForm" || f.k === "lostFoundForm") && v && !/^https:\/\/\S+$/i.test(String(v).trim())) out.push({ at, f: f.k, msg: "Paste a full link starting with https://." });
+    });
+    if (L.kind === "object") check(val, "o");
+    else if (L.kind === "list") val.forEach((it, i) => check(it, `${i}`));
+    else val.forEach((g, gi) => {
+      if (!String(g.group || "").trim()) out.push({ at: `g${gi}`, f: "group", msg: "Give the group a name." });
+      g.items.forEach((it, i) => check(it, `${gi}.${i}`));
+    });
+    if (L.key === "tigerTrace") {
+      const seen = {};
+      val.forEach((t, i) => { if (t.month) { if (seen[t.month] !== undefined) out.push({ at: `${i}`, f: "month", msg: "Another issue already uses this month. Tiger Trace is one issue per month." }); seen[t.month] = i; } });
+    }
+    if (L.key === "writings") {
+      const seen = {};
+      val.forEach((w, i) => {
+        if (!w.id) w.id = slugify(w.title);
+        else if (w.id !== slugify(w.id)) out.push({ at: `${i}`, f: "id", msg: "Use only small letters, numbers and dashes, like ningning-statement." });
+        if (w.id && seen[w.id] !== undefined) out.push({ at: `${i}`, f: "id", msg: "Another piece already uses this web address." });
+        seen[w.id] = i;
+      });
+    }
+    return out;
+  };
+  const showProblems = (L, list) => {
+    active = L.key;
+    openKeys = new Set(list.filter(p => p.at !== "o" && p.at[0] !== "g").map(p => {
+      const parts = p.at.split(".");
+      return parts.length === 2 ? `${L.key}:${parts[0]}:${parts[1]}` : `${L.key}:${parts[0]}`;
+    }));
+    renderEditor();
+    list.forEach(p => {
+      const el = $(`[data-at="${p.at}"][data-f="${p.f}"]:not([type=file])`, editorEl); if (!el) return;
+      el.setAttribute("aria-invalid", "true");
+      const lb = el.closest("details.admin-linkbox"); if (lb) lb.open = true;
+      const err = document.getElementById(el.id + "-e"); if (err) { err.textContent = p.msg; err.hidden = false; }
+    });
+    const first = list[0], el = first && $(`[data-at="${first.at}"][data-f="${first.f}"]:not([type=file])`, editorEl);
+    if (el) { el.focus(); el.scrollIntoView({ block: "center" }); }
+    setStatus(`Check ${list.length === 1 ? "1 field" : list.length + " fields"} in ${L.label} before saving.`, "warn");
+  };
+
+  /* ================= saving ================= */
+  const clearInlineEdits = L => {
+    if (!E || !E.store) return;
+    const paths = Object.keys(L.toContent(work[L.key]));
+    let changed = false;
+    Object.keys(E.store.paths).forEach(p => { if (paths.some(c => p === c || p.startsWith(c + "."))) { delete E.store.paths[p]; changed = true; } });
+    if (changed) try { localStorage.setItem(E.KEY, JSON.stringify(E.store)); } catch (err) {}
+  };
+  const saveKeys = async (keys, opts = {}) => {
+    if (!keys.length || saving || busy) return false;
+    let ok = false;
+    for (const k of keys) { const p = problems(byKey[k], work[k]); if (p.length) { showProblems(byKey[k], p); return; } }
+    saving = true; refreshBar();
+    const me = user && typeof user.id === "function" ? await user.id().catch(() => null) : null;
+    const done = [], prev = clone(shared);
+    try {
+      for (const k of keys) {
+        const L = byKey[k], value = cleanValue(L, work[k]);
+        const rec = { value, updatedAt: Date.now() };
+        if (me) rec.updatedBy = me;
+        if (mode === "live") {
+          if (JSON.stringify(rec).length > 250000) throw Object.assign(new Error("big"), { code: "too_big", list: L.label });
+          await colRef.doc(k).set(rec);   // one write per list, one at a time
+        }
+        shared[k] = rec;
+        work[k] = clone(value); base[k] = JSON.stringify(work[k]);
+        clearInlineEdits(L);
+        done.push(L.label);
+      }
+      const kept = cacheShared();
+      if (!kept && mode !== "live") {
+        shared = prev; keys.forEach(k => { base[k] = ""; });
+        setStatus("This browser's storage is full, so nothing was saved. Remove some photos or use smaller ones, then save again.", "warn");
+      } else {
+        applyToSite(); ok = true;
+        if (!opts.quiet) setStatus(mode === "live"
+          ? `Published: ${done.join(", ")}. Everyone who opens the site now sees it.`
+          : `Saved in this browser: ${done.join(", ")}.`, "ok");
+      }
+    } catch (err) {
+      const code = err && err.code;
+      if (code === "too_big") setStatus(`${err.list} is too large to save. Photos stored inside it are the usual cause: re-upload them while signed in to the artifact as an Editor, or remove some.`, "warn");
+      else if (code === "invalid_argument" && !done.length) { canWrite = false; setStatus("This account can view the site but not save to it. Ask the site's owner to share it with you as an Editor, or download data.js below instead.", "warn"); }
+      else if (code === "quota_exceeded") setStatus("The site's storage is full. Remove some old items, then save again.", "warn");
+      else setStatus(`Couldn't save${done.length ? " everything (saved: " + done.join(", ") + ")" : ""}. Check your connection and try again.`, "warn");
+      if (done.length) { cacheShared(); applyToSite(); }
+    } finally { saving = false; if (!opts.quiet) rerender(); else refreshBar(); }
+    return ok;
+  };
+  saveBtn.addEventListener("click", () => saveKeys(LISTS.map(l => l.key).filter(isDirty)));
+  discardBtn.addEventListener("click", () => {
+    if (!confirmTwice(discardBtn, "Click again to discard")) return;
+    discardBtn.textContent = "Discard changes";
+    loadWork(); openKeys = new Set(); rerender(); setStatus("Changes discarded.", "ok");
+  });
+  addEventListener("beforeunload", e => { if (anyDirty()) { e.preventDefault(); e.returnValue = ""; } });
+
+  /* ================= export and reset ================= */
+  const X = () => window.CSC_EXPORT;
+  // Photos uploaded to the artifact live at /_blob/… and won't exist on the real host,
+  // so the downloads carry them inside the file.
+  const withPhotosInside = async () => {
+    const data = clone(D), jobs = [];
+    const walk = (o, k) => {
+      const v = o[k];
+      if (typeof v === "string" && /^\/_blob\/[A-Za-z0-9_-]+$/.test(v)) jobs.push(fetch(v).then(r => r.ok ? r.blob() : null).then(b => b ? toDataUrl(b) : "").then(u => { o[k] = u; }).catch(() => { o[k] = ""; }));
+      else if (v && typeof v === "object") Object.keys(v).forEach(kk => walk(v, kk));
+    };
+    Object.keys(data).forEach(k => walk(data, k));
+    if (jobs.length) setStatus(`Adding ${jobs.length} photo${jobs.length === 1 ? "" : "s"} to the download…`, "ok");
+    await Promise.all(jobs);
+    return data;
+  };
+  const exportGuard = () => { if (anyDirty()) setStatus("You have unsaved changes. The download has only saved content.", "warn"); return !!X(); };
+  // (The “Move content to the real website” panel and its download, copy and restore buttons were removed.)
+
+  /* ================= status line ================= */
+  const when = t => {
+    const d = new Date(t); if (!t || isNaN(d)) return "";
+    const mins = Math.round((Date.now() - t) / 60000);
+    if (mins < 1) return "just now";
+    if (mins < 60) return `${mins} min ago`;
+    return d.toLocaleString(undefined, { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
+  };
+  const fillNames = async () => {
+    const el = $(".admin-saved[data-saved-by]", editorEl);
+    if (!el || !el.dataset.savedBy || !user || typeof user.profiles !== "function") return;
+    try {
+      const ps = await user.profiles([el.dataset.savedBy]);
+      const name = ps && ps[el.dataset.savedBy] && ps[el.dataset.savedBy].name;
+      const by = $(".admin-by", el); if (by && name) by.textContent = " by " + name;
+    } catch (err) {}
+  };
+  let flash = null;
+  const setStatus = (msg, tone) => { flash = { msg, tone }; paintStatus(); };
+  const paintStatus = () => {
+    const modeLine = mode === "live"
+      ? (canWrite === false
+        ? "<strong>View only.</strong> Saving needs Editor access to this site. You can still download the content below."
+        : "<strong>Live.</strong> Saving publishes to everyone who opens this site.")
+      : mode === "connecting"
+        ? "<strong>Connecting…</strong>"
+        : "<strong>This browser only.</strong> Saves stay on this device.";
+    statusEl.className = "admin-status is-" + mode + (flash ? " has-flash tone-" + flash.tone : "");
+    statusEl.innerHTML = `<span class="admin-mode">${modeLine}${stale ? " Content may be out of date: the live copy can't be reached yet." : ""}</span>${flash ? `<span class="admin-flash">${esc(flash.msg)}</span>` : ""}`;
+  };
+
+  /* ================= Admin sign-in =================
+     The owner (the OPRO office Google account) signs in here with any Google
+     account type. OPRO members signed in to the Members hub are let in too
+     (members.admin.allowOpro). This gate decides who sees the editor; saving
+     live is also limited by who the artifact is shared with as Editor. */
+  const AUTH = (D.members && D.members.auth) || {};
+  const ADM = (D.members && D.members.admin) || {};
+  const AKEY = "csc-admin-session";
+  const domain = (AUTH.allowedDomain || "ust.edu.ph").toLowerCase();
+  const lc = list => (list || []).map(x => String(x).toLowerCase());
+  const sha256 = async text => {
+    const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+    return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
+  };
+  const b64url = s => decodeURIComponent(atob(s.replace(/-/g, "+").replace(/_/g, "/")).split("").map(c => "%" + ("00" + c.charCodeAt(0).toString(16)).slice(-2)).join(""));
+  const getAdmin = () => {
+    try {
+      const s = JSON.parse(sessionStorage.getItem(AKEY) || "null");
+      if (s && s.preview && AUTH.googleClientId) return null;   // preview only until real sign-in is set up
+      return s && s.exp > Date.now() ? s : null;
+    } catch (err) { return null; }
+  };
+  const setAdmin = s => { try { s ? sessionStorage.setItem(AKEY, JSON.stringify(s)) : sessionStorage.removeItem(AKEY); } catch (err) {} };
+  let memberOpro = false;   // signed in to the Members hub with Admin, Marketing or Communications access
+  { const a0 = window.CSC_ACCESS; if (a0) { memberOpro = !!a0.staff; memberOwner = !!a0.owner; memberRole = { admin: !!a0.admin, marketing: !!a0.marketing, comms: !!a0.comms }; } }
+  const adminOK = () => !!getAdmin() || (ADM.allowOpro !== false && memberOpro);
+  window.CSC_ADMIN_OK = adminOK;
+  const msgEl = $("#admin-msg");
+  const say = text => { msgEl.textContent = text; msgEl.hidden = !text; };
+  const helpA = $("#admin-help");
+  if (helpA) { helpA.textContent = "ustcsc.publicrelationsoffice@gmail.com"; helpA.href = "mailto:" + helpA.textContent; }
+  // an owner or OPRO member removed in Members access loses Admin too
+  const recheckAdmin = async () => {
+    const s = getAdmin(); if (!s || s.preview) return;
+    try {
+      const h = await sha256(s.email);
+      const ok = s.role === "owner" ? lc(ADM.ownerSha256).includes(h) : lc(ADM[{ admin: "adminSha256", marketing: "marketingSha256", comms: "commsSha256" }[s.role]]).includes(h);
+      if (!ok) { setAdmin(null); loadWork(); openKeys = new Set(); editorEl.innerHTML = ""; refreshGate(); announce(); say("Your Admin access has been removed."); }
+    } catch (err) {}
+  };
+  const onAdminCredential = async resp => {
+    try {
+      const claims = JSON.parse(b64url(String(resp.credential).split(".")[1]));
+      const email = String(claims.email || "").toLowerCase();
+      if (!email || !claims.email_verified) { say("Google couldn't confirm that email address. Please try again."); return; }
+      const h = await sha256(email);
+      let role = null;
+      if (lc(ADM.ownerSha256).includes(h)) role = "owner";
+      else if (ADM.allowOpro !== false && email.endsWith("@" + domain) && String(claims.hd || "").toLowerCase() === domain) {
+        role = lc(ADM.adminSha256).includes(h) ? "admin" : lc(ADM.marketingSha256).includes(h) ? "marketing" : lc(ADM.commsSha256).includes(h) ? "comms" : null;
+      }
+      if (!role) {
+        say(`${email} doesn't have Admin, Marketing or Communications access. Ask an owner or an Admin to give you access.`);
+        try { google.accounts.id.disableAutoSelect(); } catch (err) {}
+        return;
+      }
+      setAdmin({ email, name: claims.name || "", role, exp: Date.now() + (ADM.sessionHours || 8) * 3600e3 });
+      say(""); refreshGate(); announce();
+    } catch (err) { say("Sign-in didn't complete. Please try again."); }
+  };
+  const loadGsi = cb => {
+    if (window.google && google.accounts && google.accounts.id) { cb(); return; }
+    let sc = document.querySelector('script[src*="accounts.google.com/gsi/client"]');
+    if (!sc) { sc = document.createElement("script"); sc.src = "https://accounts.google.com/gsi/client"; sc.async = true; document.head.appendChild(sc); }
+    sc.addEventListener("load", cb);
+    sc.addEventListener("error", () => say("Google sign-in couldn't load. Check your connection, or open the site from its own web address."));
+  };
+  const startAdminGoogle = () => {
+    if (!AUTH.googleClientId) { $("#admin-setup").hidden = false; const pb = $("#admin-preview"); if (pb) pb.hidden = !window.CSC_SETUP_OK(); return; }
+    $("#admin-setup").hidden = true;
+    loadGsi(() => {
+      try {
+        // no "hd" limit here: the owner is a Gmail account
+        google.accounts.id.initialize({ client_id: AUTH.googleClientId, callback: onAdminCredential, ux_mode: "popup", auto_select: false });
+        const slot = $("#admin-gsi"); slot.innerHTML = "";
+        google.accounts.id.renderButton(slot, { theme: "filled_blue", size: "large", shape: "pill", text: "signin_with", width: 280 });
+      } catch (err) { say("Google sign-in couldn't start here. Open the site from its own web address."); }
+    });
+  };
+  $("#admin-preview").addEventListener("click", () => {
+    if (AUTH.googleClientId || !window.CSC_SETUP_OK()) return;
+    setAdmin({ email: "preview", role: "owner", preview: true, exp: Date.now() + 3600e3 });
+    refreshGate(); announce();
+  });
+  window.CSC_ADMIN_DIRTY = () => anyDirty();
+  // logging out of the Members hub also signs out of Admin
+  document.addEventListener("csc-logout", () => { setAdmin(null); memberOpro = false; memberOwner = false; memberRole = { admin: false, marketing: false, comms: false }; loadWork(); openKeys = new Set(); editorEl.innerHTML = ""; refreshGate(); });
+  const signoutBtn = $("#admin-signout");
+  signoutBtn.addEventListener("click", () => {
+    if (anyDirty() && !confirmTwice(signoutBtn, "Unsaved changes. Click again to sign out")) return;
+    signoutBtn.textContent = "Sign out of Admin";
+    setAdmin(null);
+    try { google.accounts.id.disableAutoSelect(); } catch (err) {}
+    loadWork(); openKeys = new Set(); editorEl.innerHTML = "";
+    refreshGate(); announce();
+  });
+  const announce = () => {
+    window.CSC_CAN_EDIT = adminOK() && isFullNow();
+    const r = roleNow();
+    document.dispatchEvent(new CustomEvent("csc-access", { detail: { opro: adminOK(), owner: r.owner, admin: r.admin, marketing: r.marketing, comms: r.comms, fromAdmin: true } }));
+  };
+  const refreshGate = () => {
+    const ok = adminOK(), onAdminPage = location.hash === "#admin";
+    app.hidden = !ok; loginEl.hidden = ok;
+    if (ok) {
+      const s = getAdmin();
+      $("#admin-who-text").textContent = s
+        ? (s.preview ? "Signed in without Google (set-up mode)" : `Signed in as ${s.email} · ${{ owner: "Owner", admin: "Admin access", marketing: "Marketing access", comms: "Communications access" }[s.role] || "Admin"}`)
+        : `Signed in through the Members hub · ${(() => { const r = roleNow(); return [r.owner && "Owner", r.admin && "Admin access", r.marketing && "Marketing access", r.comms && "Communications access"].filter(Boolean).join(", "); })()}`;
+      signoutBtn.hidden = !s;
+      if (!editorEl.innerHTML) renderEditor();
+    } else if (onAdminPage) startAdminGoogle();
+  };
+  document.addEventListener("csc-access", ev => {
+    if (ev.detail && ev.detail.fromAdmin) return;
+    const d = ev.detail || {};
+    memberOpro = !!(d.staff || d.owner || d.admin || d.marketing || d.comms);
+    const before = JSON.stringify([memberOwner, memberRole]);
+    memberOwner = !!d.owner; memberRole = { admin: !!d.admin, marketing: !!d.marketing, comms: !!d.comms };
+    if (before !== JSON.stringify([memberOwner, memberRole]) && !app.hidden && editorEl.innerHTML) renderEditor();
+    if (getAdmin()) setTimeout(announce, 0);   // keep the Admin sign-in's own rights
+    refreshGate();
+  });
+  addEventListener("hashchange", () => setTimeout(refreshGate, 0));
+  refreshGate();
+  if (getAdmin()) { setTimeout(announce, 0); recheckAdmin(); }
+  // keep the editor in step if the in-page editor changed something
+  document.addEventListener("csc-rendered", () => {
+    if (saving || busy) return;
+    const clean = LISTS.map(l => l.key).filter(k => !isDirty(k));
+    loadWork(clean);
+    if (!app.hidden && clean.includes(active) && document.activeElement && !editorEl.contains(document.activeElement)) renderEditor();
+  });
+
+  /* ================= live shared content (every visitor) ================= */
+  const goLive = async () => {
+    if (!(window.claude && typeof window.claude.use === "function")) { paintStatus(); return; }
+    mode = "connecting"; paintStatus();
+    try { db = await window.claude.use("db"); } catch (err) { db = null; }
+    try { user = await window.claude.use("user"); } catch (err) { user = null; }
+    try { assets = await window.claude.use("assets"); } catch (err) { assets = null; }
+    if (!db) { mode = "local"; assets = null; paintStatus(); refreshBar(); return; }
+    mode = "live";
+    try { canWrite = user && typeof user.canEdit === "function" ? await user.canEdit() : null; } catch (err) { canWrite = null; }
+    paintStatus(); refreshBar();
+    try { colRef = db.doc("data/site").collection("content"); }
+    catch (err) { mode = "local"; paintStatus(); return; }
+    loadTimer = setTimeout(() => { stale = true; paintStatus(); }, 10000);
+    colRef.onSnapshot(snap => {
+      if (!snap.metadata.fromCache) { clearTimeout(loadTimer); stale = false; }
+      const next = {};
+      snap.docs.forEach(d => {
+        const L = byKey[d.id]; if (!L || !d.exists) return;
+        const body = d.data() || {};
+        const v = cleanValue(L, withDefaults(L, body.value !== undefined ? body.value : body.items)); if (!v) return;
+        next[d.id] = { value: v, updatedAt: Number(body.updatedAt) || 0, updatedBy: typeof body.updatedBy === "string" ? body.updatedBy : "" };
+      });
+      if (snap.metadata.fromCache && !snap.docs.length) return;   // wait for the store's answer before resetting anything
+      const changed = LISTS.map(l => l.key).filter(k => JSON.stringify(next[k] || null) !== JSON.stringify(shared[k] || null));
+      if (!changed.length) { paintStatus(); return; }
+      const clash = changed.filter(k => isDirty(k) && !saving);
+      shared = next;
+      cacheShared(); applyToSite();
+      loadWork(changed.filter(k => !isDirty(k)));
+      if (!app.hidden && !saving && !busy) rerender();
+      if (clash.length) setStatus(`Someone else just saved ${clash.map(k => byKey[k].label).join(", ")}. Your unsaved changes are kept; saving will replace theirs.`, "warn");
+      else paintStatus();
+    }, err => {
+      clearTimeout(loadTimer); stale = false;
+      if (err && err.code === "revoked") { mode = "local"; }
+      else if (err && err.code === "unavailable") { stale = true; }
+      paintStatus(); refreshBar();
+    });
+  };
+  paintStatus();
+  goLive();
+})();

@@ -1,0 +1,74 @@
+/* Set-up mode (opening the Members hub and Admin without Google sign-in) only works inside
+   the Claude version of the site and on a test computer, never on the public website. */
+window.CSC_SETUP_OK = () => !!(window.claude && typeof window.claude.use === "function")
+  || /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) || location.protocol === "file:";
+// the Claude version's tools can load a moment after the page: look again and show the buttons
+[400, 1500, 4000].forEach(ms => setTimeout(() => {
+  if (!window.CSC_SETUP_OK()) return;
+  ["hub-preview", "admin-preview"].forEach(id => { const b = document.getElementById(id); if (b) b.hidden = false; });
+}, ms));
+/* UST CSC Website — applies saved page edits before the page renders.
+ * Edits made with the on-page Edit button are kept in this browser
+ * (localStorage) until they are exported into js/data.js.
+ */
+(function () {
+  "use strict";
+  const KEY = "csc-site-edits-v1";
+  const D = window.CSC_DATA;
+  let store = { paths: {}, copy: {} };
+  try {
+    const saved = localStorage.getItem(KEY);
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      store.paths = parsed.paths || {};
+      store.copy = parsed.copy || {};
+    }
+  } catch (err) { /* storage unavailable: start clean */ }
+
+  const walk = (obj, path) => {
+    const keys = path.split(".");
+    let o = obj;
+    for (let i = 0; i < keys.length - 1; i++) {
+      if (o == null || typeof o !== "object") return null;
+      o = o[keys[i]];
+    }
+    return o != null && typeof o === "object" ? { parent: o, key: keys[keys.length - 1] } : null;
+  };
+  const set = (obj, path, value) => { const w = walk(obj, path); if (w) w.parent[w.key] = value; return !!w; };
+
+  /* Content managed on the Admin page. Saved centrally (live) where the site
+     runs as a Claude artifact, and cached here so it shows before the page draws. */
+  const SHARED_CACHE = "csc-shared-content-v1";
+  const COLLECTIONS = ["posts", "latest", "tigerTrace", "faqs", "downloads", "studentServices.foundItems", "members.processes", "studentServices.grievanceForm", "studentServices.lostFoundForm",
+    "writings", "officers", "centralBoard", "adviser", "pastCouncils",
+    "term", "tagline", "about.mission", "about.vision", "about.gpoa", "about.ebAbout", "about.cbAbout", "councilPhoto", "councilPhotoAlt", "home",
+    "members.auth.allowlistSha256", "members.auth.oproSha256", "members.auth.officeSha256", "members.admin.ownerSha256", "members.admin.adminSha256", "members.admin.marketingSha256", "members.admin.commsSha256"];
+  const clone = v => JSON.parse(JSON.stringify(v));
+  const get = (obj, path) => path.split(".").reduce((o, k) => (o == null ? o : o[k]), obj);
+  const BASE = {};
+  COLLECTIONS.forEach(c => { const v = get(D, c); BASE[c] = v === undefined ? (c === "writings" || c === "pastCouncils" ? [] : "") : clone(v); });
+  // shared content must have the same shape as what data.js ships
+  const valid = (c, v) => {
+    const b = BASE[c];
+    if (Array.isArray(b)) return Array.isArray(v);
+    if (b && typeof b === "object") return !!v && typeof v === "object" && !Array.isArray(v);
+    return typeof v === "string";
+  };
+  // content: { [path]: value }. Missing paths fall back to data.js.
+  const applyShared = content => {
+    COLLECTIONS.forEach(c => {
+      const v = content && valid(c, content[c]) ? content[c] : BASE[c];
+      set(D, c, clone(v));
+    });
+    Object.keys(store.paths).forEach(p => { if (COLLECTIONS.some(c => p === c || p.startsWith(c + "."))) set(D, p, store.paths[p]); });
+  };
+  let cached = null;
+  try { cached = JSON.parse(localStorage.getItem(SHARED_CACHE) || "null"); } catch (err) {}
+  if (cached && cached.content) COLLECTIONS.forEach(c => { if (valid(c, cached.content[c])) set(D, c, clone(cached.content[c])); });
+
+  Object.keys(store.paths).forEach(p => set(D, p, store.paths[p]));
+  D.copy = Object.assign({}, D.copy || {});
+
+  window.CSC_EDITS = { KEY, store, set };
+  window.CSC_SHARED = { CACHE: SHARED_CACHE, COLLECTIONS, BASE, get, clone, apply: applyShared, cached };
+})();

@@ -1,0 +1,856 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>UST Central Student Council</title>
+  <meta name="description" content="The UST Central Student Council: your officers, council updates, Tiger Trace, the grievance desk, lost and found, and how to reach every office.">
+  <meta name="theme-color" content="#050342">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="UST Central Student Council">
+  <meta property="og:description" content="A council for every Thomasian. Updates, services and every office's contacts in one place.">
+  <!-- DEPLOY STEP: set og:url and og:image to absolute URLs once the site has its live address -->
+  <meta property="og:url" content="">
+  <meta property="og:image" content="">
+  <link rel="icon" type="image/png" href="assets/favicon.png">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <span class="scroll-progress" aria-hidden="true"></span>
+    <div class="wrap header-inner">
+      <a href="#home" class="brand" aria-label="UST CSC home">
+        <img src="assets/csc-logo.png" alt="" class="logo" width="56" height="56">
+        <span class="brand-text">
+          <strong>Central Student Council</strong>
+          <small>University of Santo Tomas</small>
+        </span>
+      </a>
+      <button class="nav-toggle" aria-expanded="false" aria-controls="site-nav" aria-label="Menu"><span class="burger" aria-hidden="true"><i></i><i></i><i></i></span></button>
+      <nav id="site-nav" class="site-nav" aria-label="Main">
+        <a href="#home" data-route="home">Home</a>
+        <a href="#services" data-route="services">Student Services</a>
+        <a href="#updates" data-route="updates">Updates</a>
+        <a href="#latest" data-route="latest">Latest</a>
+        <a href="#events" data-route="events">Events</a>
+        <a href="#tiger-trace" data-route="tiger-trace">Tiger Trace</a>
+        <a href="#downloads" data-route="downloads">Downloads</a>
+        <a href="#faqs" data-route="faqs">FAQs</a>
+        <a href="#council" data-route="council">The Council</a>
+        <button type="button" class="lang-menu" data-lang-toggle>Filipino</button>
+      </nav>
+      <button type="button" class="search-btn" id="search-open" aria-label="Search the site" aria-haspopup="dialog" title="Search (press /)"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
+      <button type="button" class="lang-btn" data-lang-toggle aria-label="Basahin sa Filipino" title="English / Filipino"><span class="lang-on">EN</span><span class="lang-sep">|</span><span class="lang-off">FIL</span></button>
+      <a href="#members" class="members-btn" data-route="members">
+        <span class="lock" aria-hidden="true"></span><span class="mb-avatar" id="mb-avatar" aria-hidden="true" hidden></span> <span>Members<span class="mb-long"> hub</span></span>
+      </a>
+    </div>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <!-- HOME -->
+    <section class="page" data-page="home">
+      <div class="hero-x">
+        <div class="bg-layers" aria-hidden="true"><span class="orb o1"></span><span class="orb o2"></span><span class="orb o3"></span><span class="grain"></span></div>
+        <div class="wrap hero-x-inner">
+          <p class="eyebrow" data-enter="1">Your voice. Our purpose.</p>
+          <h1 class="display" data-enter="2">A council for every Thomasian.</h1>
+          <p class="lead" data-enter="3">Your voice matters here. Stay informed, find support, and take part in shaping our Thomasian community.</p>
+          <div class="cta-row" data-enter="4">
+            <a class="btn btn-primary" href="#services">Explore student services</a>
+            <a class="btn btn-ghost" href="#council">Meet your council</a>
+          </div>
+        </div>
+      </div>
+
+      <div class="marquee" aria-hidden="true">
+        <div class="marquee-track" id="marquee-track"></div>
+      </div>
+
+      <section class="cover-scrub" id="cover-scrub" aria-labelledby="cover-words-sr">
+        <div class="cover-stage">
+          <img alt="" width="1702" height="630" class="cover-img" id="cover-img" decoding="async">
+          <div class="banner-veil" aria-hidden="true"></div>
+          <p class="cover-words" aria-hidden="true" id="cover-words"></p>
+          <p class="sr-only" id="cover-words-sr"></p>
+        </div>
+      </section>
+
+      <section class="section home-video" id="home-video" aria-label="Featured video" hidden></section>
+
+      <div class="wrap section">
+        <p class="eyebrow">One Thomasian community</p>
+        <h2 class="display-2">Many voices. One home.</h2>
+        <p class="sub-label">What can we help you with?</p>
+        <div class="help-grid bento">
+          <a href="#services" class="help">
+            <span class="help-num" aria-hidden="true">01</span>
+            <strong>Student support</strong>
+            <span>Find the right place to raise a concern.</span>
+            <span class="help-go" aria-hidden="true">→</span>
+          </a>
+          <a href="#updates" class="help">
+            <span class="help-num" aria-hidden="true">02</span>
+            <strong>Council updates</strong>
+            <span>Stay connected to what matters.</span>
+            <span class="help-go" aria-hidden="true">→</span>
+          </a>
+          <a href="#events" class="help">
+            <span class="help-num" aria-hidden="true">03</span>
+            <strong>Campus events</strong>
+            <span>Make room for the moments ahead.</span>
+            <span class="help-go" aria-hidden="true">→</span>
+          </a>
+          <a href="#members" class="help help-members">
+            <span class="help-num" aria-hidden="true">04</span>
+            <strong>Members hub</strong>
+            <span>Your shared council workspace.</span>
+            <span class="help-go" aria-hidden="true">→</span>
+          </a>
+        </div>
+      </div>
+
+      <div class="wrap section">
+        <a class="trace-feature" href="#tiger-trace">
+          <span class="trace-paws" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="trace-copy">
+            <span class="eyebrow">Transparency for every Thomasian</span>
+            <strong class="display-2">Track the paw prints.</strong>
+            <span>A new Tiger Trace issue every month, so you can follow the council's work across the term.</span>
+            <span class="btn btn-gold trace-btn">Open Tiger Trace →</span>
+          </span>
+        </a>
+      </div>
+
+      <div class="latest-band">
+        <div class="bg-layers" aria-hidden="true"><span class="orb o2"></span><span class="grain"></span></div>
+        <div class="wrap section">
+          <p class="eyebrow">Discover</p>
+          <h2 class="display-2">In the loop, on campus.</h2>
+          <p class="lead">Visit our Facebook page for verified announcements.</p>
+          <div class="latest-grid" id="home-stories"></div>
+        </div>
+      </div>
+
+      <div class="wrap section home-writings-wrap" id="home-writings-wrap" hidden>
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">Latest</p>
+            <h2 class="display-2">From the council's desk.</h2>
+          </div>
+          <a class="btn btn-ghost" href="#latest">Read all</a>
+        </div>
+        <div class="card-grid" id="home-writings"></div>
+      </div>
+
+      <div class="wrap section listen">
+        <div>
+          <h2 class="display-2">Service starts with listening.</h2>
+          <p class="lead">Get to know your council, what we stand for, and how we work for you.</p>
+        </div>
+        <a class="btn btn-primary" href="#council">Meet your council</a>
+      </div>
+    </section>
+
+    <!-- THE COUNCIL -->
+    <section class="page" data-page="council" hidden>
+      <div class="page-head page-head-photo" id="council-head">
+        <span class="ph-fill" id="council-photo-fill" aria-hidden="true"></span>
+        <img class="ph-img" id="council-photo" alt="" decoding="async">
+        <div class="wrap">
+          <p class="eyebrow">The council</p>
+          <h1>Get to know your council</h1>
+        </div>
+      </div>
+      <div class="wrap section two-col">
+        <div class="statement">
+          <h2>Mission</h2>
+          <p data-bind="mission"></p>
+        </div>
+        <div class="statement">
+          <h2>Vision</h2>
+          <p data-bind="vision"></p>
+        </div>
+      </div>
+      <div class="wrap section">
+        <div class="motto-grid">
+          <div class="gpoa">
+            <p class="eyebrow">GPOA motto, <span data-bind="term"></span></p>
+            <h2 data-bind="gpoaMotto"></h2>
+            <ul class="pillars" id="pillars" aria-label="The 3Cs"></ul>
+            <div id="gpoa-text"></div>
+          </div>
+          <div class="motto-side">
+            <aside class="ust-motto">
+              <p class="eyebrow">UST motto</p>
+              <p class="latin" data-bind="ustLatin"></p>
+              <p class="meaning" data-bind="ustMeaning"></p>
+              <p class="cite" data-bind="ustSource"></p>
+            </aside>
+          </div>
+        </div>
+      </div>
+      <div class="wrap section">
+        <h2 class="council-h">Executive Board <span class="muted" data-bind="term"></span></h2>
+        <p class="board-about" data-bind="ebAbout"></p>
+        <div class="eb-head">
+          <p class="muted">Tap an officer to see their office's coordinators and committee directors.</p>
+        </div>
+        <div class="people-grid people-center" id="officers"></div>
+      </div>
+      <div class="wrap section">
+        <h2 class="council-h">Central Board <span class="muted" data-bind="term"></span></h2>
+        <p class="board-about" data-bind="cbAbout"></p>
+        <div class="people-grid people-center" id="central-board"></div>
+      </div>
+      <div class="wrap section">
+        <h2 class="council-h">Adviser</h2>
+        <div class="people-grid people-center" id="adviser"></div>
+      </div>
+      <div class="wrap section dir-end">
+        <div class="dir-cta">
+          <p class="eyebrow">Looking for someone?</p>
+          <p class="muted">The directory lists the Executive Board, Central Board, adviser, and every office's coordinators and committee directors.</p>
+          <button type="button" class="btn btn-primary" id="open-directory">Council Directory</button>
+        </div>
+      </div>
+      <div class="wrap section" id="past-wrap" hidden>
+        <h2>Past councils</h2>
+        <p class="muted">The officers who served the Thomasian community in earlier terms.</p>
+        <div class="past-list" id="past-councils"></div>
+      </div>
+    </section>
+
+    <!-- UPDATES -->
+    <section class="page" data-page="updates" hidden>
+      <div class="page-head">
+        <div class="wrap">
+          <p class="eyebrow">Updates</p>
+          <h1>Council updates</h1>
+          <p class="lead">Projects, announcements and reports. For verified announcements, see our <a href="https://www.facebook.com/USTCSC" target="_blank" rel="noopener">Facebook page</a>. Printed releases are logged in <a href="#tiger-trace">Tiger Trace</a>.</p>
+        </div>
+      </div>
+      <div class="wrap section" id="post-reader" hidden></div>
+      <div class="wrap section news-feature" id="news-feature">
+        <section class="spotlight" id="spotlight" aria-roledescription="carousel" aria-label="In the spotlight" hidden></section>
+        <section class="upcoming" id="upcoming" aria-label="Coming up" hidden></section>
+      </div>
+      <div class="wrap section" id="news-index">
+        <div class="filters" role="group" aria-label="Filter posts">
+          <button class="chip is-active" data-filter="All">All</button>
+          <button class="chip" data-filter="Project">Projects</button>
+          <button class="chip" data-filter="Announcement">Announcements</button>
+          <button class="chip" data-filter="Event">Events</button>
+        </div>
+        <h2 class="sr-only">Posts</h2>
+        <div class="card-grid" id="all-news"></div>
+        <p class="empty" id="news-empty" hidden>No posts in this category yet.</p>
+      </div>
+    </section>
+
+    <!-- LATEST: writing by the council -->
+    <section class="page" data-page="latest" hidden>
+      <div class="page-head page-head-accent">
+        <div class="wrap">
+          <p class="eyebrow">Latest</p>
+          <h1>From the council's desk</h1>
+          <p class="lead">Statements, articles, essays and open letters written by the UST Central Student Council.</p>
+        </div>
+      </div>
+      <div class="wrap section" id="writing-reader" hidden></div>
+      <div class="wrap section" id="writings-index">
+        <div class="filters" role="group" aria-label="Filter writing" id="writing-kinds"></div>
+        <div id="writings-feature"></div>
+        <h2 class="sr-only">All writing</h2>
+        <div class="card-grid" id="writings-list"></div>
+        <p class="empty" id="writings-empty" hidden>Nothing published here yet.</p>
+      </div>
+    </section>
+
+    <!-- EVENTS -->
+    <section class="page" data-page="events" hidden>
+      <div class="page-head">
+        <div class="wrap">
+          <p class="eyebrow">Campus events</p>
+          <h1>Make room for the moments ahead.</h1>
+        </div>
+      </div>
+      <div class="wrap section">
+        <div class="card-grid" id="events-list"></div>
+        <div class="empty-state" id="events-empty" hidden>
+          <strong>No upcoming events posted yet.</strong>
+          <p>Follow <a href="https://www.facebook.com/USTCSC" target="_blank" rel="noopener">UST CSC on Facebook</a> for the latest schedules.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- TIGER TRACE -->
+    <section class="page" data-page="tiger-trace" hidden>
+      <div class="page-head page-head-accent">
+        <span class="trace-trail" aria-hidden="true"><i></i><i></i><i></i></span>
+        <div class="wrap">
+          <p class="eyebrow"><span class="paw-mark" aria-hidden="true"></span>Monthly transparency series</p>
+          <h1>Tiger Trace</h1>
+          <p class="lead">Track the paw prints. One Tiger Trace issue comes out each month, so every Thomasian can follow the council's work across the term.</p>
+        </div>
+      </div>
+      <div class="wrap section">
+        <div class="trace-latest" id="trace-latest"></div>
+        <div class="trace-head">
+          <h2>All issues</h2>
+          <div class="filters" role="group" aria-label="Filter by year" id="trace-years"></div>
+        </div>
+        <ol class="trace-issues" id="trace-issues" reversed></ol>
+        <p class="empty" id="trace-empty" hidden>The first Tiger Trace issue of the term is coming soon.</p>
+      </div>
+    </section>
+
+    <!-- STUDENT SERVICES -->
+    <section class="page" data-page="services" hidden>
+      <div class="page-head">
+        <div class="wrap">
+          <p class="eyebrow">Student services</p>
+          <h1>Find the right place to raise a concern.</h1>
+          <p class="lead" id="contact-lead"></p>
+        </div>
+      </div>
+      <div class="wrap section">
+        <div class="svc-grid">
+          <a class="svc-card svc-feature" href="#grievance">
+            <span class="svc-num" aria-hidden="true">01</span>
+            <strong>Grievance desk</strong>
+            <span>Raise a concern about academics, facilities, services or your rights as a Thomasian.</span>
+            <span class="svc-go" aria-hidden="true">→</span>
+          </a>
+          <a class="svc-card" href="#lost-found">
+            <span class="svc-num" aria-hidden="true">02</span>
+            <strong>Lost and found</strong>
+            <span>Report a lost or found item, and see items waiting to be claimed.</span>
+            <span class="svc-go" aria-hidden="true">→</span>
+          </a>
+          <a class="svc-card" href="#partners">
+            <span class="svc-num" aria-hidden="true">03</span>
+            <strong>Partners and sponsors</strong>
+            <span>Organizations and brands: work with the council or sponsor its projects.</span>
+            <span class="svc-go" aria-hidden="true">→</span>
+          </a>
+          <a class="svc-card" href="#directory">
+            <span class="svc-num" aria-hidden="true">04</span>
+            <strong>Office directory</strong>
+            <span>Email addresses of every CSC office and the Central Board.</span>
+            <span class="svc-go" aria-hidden="true">→</span>
+          </a>
+          <a class="svc-card" href="#downloads">
+            <span class="svc-num" aria-hidden="true">05</span>
+            <strong>Downloads</strong>
+            <span>Official documents, forms and guides from the council, free for every Thomasian.</span>
+            <span class="svc-go" aria-hidden="true">→</span>
+          </a>
+          <a class="svc-card" href="#faqs">
+            <span class="svc-num" aria-hidden="true">06</span>
+            <strong>FAQs</strong>
+            <span>Quick answers about the council, its services and how to reach us.</span>
+            <span class="svc-go" aria-hidden="true">→</span>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- GRIEVANCE DESK -->
+    <section class="page" data-page="grievance" data-group="services" hidden>
+      <div class="page-head">
+        <div class="wrap">
+          <a href="#services" class="back-link back-dark">← Student services</a>
+          <h1>Grievance desk</h1>
+          <p class="lead">Concerns are reviewed by the Grievance and Student Welfare Committee under the Office of the President.</p>
+        </div>
+      </div>
+      <div class="wrap section">
+        <div class="desk">
+          <div class="desk-copy">
+            <p class="eyebrow">Grievance and Student Welfare</p>
+            <h2>Tell the council</h2>
+            <p class="lead">Have a concern about your academics, campus facilities, student services or your rights as a Thomasian? Tell the council. The Grievance and Student Welfare Committee reviews every concern and follows up with you.</p>
+            <ul class="desk-steps">
+              <li><strong>1</strong><span>Fill in the grievance form with the facts of your concern.</span></li>
+              <li><strong>2</strong><span>The committee reviews it and may contact you for details.</span></li>
+              <li><strong>3</strong><span>The council raises it with the right office and updates you.</span></li>
+            </ul>
+            <a class="btn btn-primary" href="#request-form" data-req="pub:grievance" id="grievance-btn">File a grievance →</a>
+            <p class="desk-note" id="grievance-note" hidden>Opens the committee's Google Form in a new tab.</p>
+          </div>
+          <aside class="desk-side">
+            <h3>Good to know</h3>
+            <ul>
+              <li>Your concern is handled confidentially by the committee.</li>
+              <li>Use your UST email so the committee can reply.</li>
+              <li>For emergencies on campus, go to the nearest security post first.</li>
+              <li class="privacy-li">Your details are handled under the Data Privacy Act of 2012. <a href="#privacy">Read our Data Privacy Notice</a>.</li>
+            </ul>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- LOST AND FOUND -->
+    <section class="page" data-page="lost-found" data-group="services" hidden>
+      <div class="page-head">
+        <div class="wrap">
+          <a href="#services" class="back-link back-dark">← Student services</a>
+          <h1>Lost something? Found something?</h1>
+          <p class="lead" id="lf-intro"></p>
+        </div>
+      </div>
+      <div class="wrap section">
+        <div class="lf-grid">
+          <a class="lf-card" href="#request-form" data-req="pub:lost">
+            <span class="lf-icon" aria-hidden="true">?</span>
+            <strong>I lost an item</strong>
+            <span>Describe it and where you last had it. We'll check found items and tell you if it turns up.</span>
+            <span class="lf-go">Report a lost item →</span>
+          </a>
+          <a class="lf-card lf-found" href="#request-form" data-req="pub:found">
+            <span class="lf-icon" aria-hidden="true">✓</span>
+            <strong>I found an item</strong>
+            <span>Tell us what you found and where. Then bring it to the CSC office so its owner can claim it.</span>
+            <span class="lf-go">Report a found item →</span>
+          </a>
+        </div>
+        <p class="desk-note" id="lf-note" hidden>Both open the Lost and Found desk's Google Form in a new tab.</p>
+        <p class="privacy-note">The details you give are used only to return items to their owners and are handled under the Data Privacy Act of 2012. <a href="#privacy">Read our Data Privacy Notice</a>.</p>
+        <h2 class="h-sub lf-list-head">Items waiting to be claimed</h2>
+        <ul class="lf-items" id="lf-items"></ul>
+      </div>
+    </section>
+
+    <!-- PARTNERS AND SPONSORS -->
+    <section class="page" data-page="partners" data-group="services" hidden>
+      <div class="page-head">
+        <div class="wrap">
+          <a href="#services" class="back-link back-dark">← Student services</a>
+          <h1>Partners and sponsors</h1>
+          <p class="lead">Join forces with the UST Central Student Council to serve Thomasians.</p>
+        </div>
+      </div>
+      <div class="wrap section calls" id="calls"></div>
+    </section>
+
+    <!-- DOWNLOADS -->
+    <section class="page" data-page="downloads" data-group="services" hidden>
+      <div class="page-head">
+        <div class="wrap">
+          <a href="#services" class="back-link back-dark">← Student services</a>
+          <h1>Downloads</h1>
+          <p class="lead">Official documents, forms and guides from the UST Central Student Council.</p>
+        </div>
+      </div>
+      <div class="wrap section">
+        <label class="dl-search"><span class="sr-only">Search downloads</span>
+          <input type="search" id="dl-search" placeholder="Search downloads" autocomplete="off">
+        </label>
+        <div id="dl-groups"></div>
+        <p class="empty" id="dl-empty" hidden>No files match your search.</p>
+      </div>
+    </section>
+
+    <!-- FAQS -->
+    <section class="page" data-page="faqs" data-group="services" hidden>
+      <div class="page-head">
+        <div class="wrap">
+          <a href="#services" class="back-link back-dark">← Student services</a>
+          <h1>Frequently asked questions</h1>
+          <p class="lead">Quick answers about the UST Central Student Council and its services.</p>
+        </div>
+      </div>
+      <div class="wrap section faq-wrap">
+        <label class="dl-search"><span class="sr-only">Search questions</span>
+          <input type="search" id="faq-search" placeholder="Search questions" autocomplete="off">
+        </label>
+        <div id="faq-groups"></div>
+        <p class="empty" id="faq-empty" hidden>No questions match your search.</p>
+        <div class="faq-more">
+          <strong>Still have a question?</strong>
+          <span>Email <a href="mailto:csc@ust.edu.ph">csc@ust.edu.ph</a> or see the <a href="#directory">office directory</a>.</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- OFFICE DIRECTORY -->
+    <section class="page" data-page="directory" data-group="services" hidden>
+      <div class="page-head">
+        <div class="wrap">
+          <a href="#services" class="back-link back-dark">← Student services</a>
+          <h1>Office directory</h1>
+          <p class="lead">Email the office that handles your concern. Not sure which one? Write to the general inquiries address.</p>
+        </div>
+      </div>
+      <div class="wrap section">
+        <ul class="directory" id="directory"></ul>
+        <h2 class="h-sub lsc-head" id="lsc-head">Local student councils</h2>
+        <p class="muted lsc-lead">Reach the student council of your own college, faculty or school.</p>
+        <ul class="lsc-list" id="lsc-list"></ul>
+      </div>
+    </section>
+
+    <!-- MEMBERS (internal) -->
+    <section class="page" data-page="members" hidden>
+      <div class="page-head page-head-accent">
+        <div class="wrap">
+          <p class="eyebrow">For CSC officers and staff</p>
+          <h1>Members hub</h1>
+          <p class="lead">Internal processes of the Central Student Council, for officers and staff signed in with their UST account.</p>
+          <p class="hub-user" id="hub-user" hidden></p>
+        <nav class="hub-tabs" aria-label="Members pages">
+          <a href="#profile" data-hubtab="profile">Profile</a>
+          <a href="#members" data-hubtab="members">Hub</a>
+          <a href="#requests" data-hubtab="requests">Requests &amp; reports</a>
+          <a href="#admin" data-hubtab="admin" data-access="staff" hidden>Admin</a>
+        </nav>
+
+        </div>
+      </div>
+      <div class="wrap section hub-login" id="hub-login">
+        <div class="login-card">
+          <img src="assets/csc-logo.png" alt="" class="login-logo" width="72" height="72">
+          <h2>Sign in to the Members hub</h2>
+          <p class="muted">Use your <strong>@ust.edu.ph</strong> Google account, or your <strong>CSC office account</strong>. You'll sign in on Google's own page, so this site never sees your password.</p>
+          <div class="gsi-slot" id="gsi-slot"></div>
+          <p class="login-msg" id="login-msg" role="alert" hidden></p>
+          <div class="login-setup" id="login-setup" hidden>
+            <p><strong>Google sign-in isn't switched on yet.</strong> It starts working once OPRO adds the site's Google Client ID and the site is hosted on its own address (for example GitHub Pages).</p>
+            <button type="button" class="btn btn-ghost" id="hub-preview">Continue without Google sign-in</button>
+            <p class="note setup-public" data-for="hub-preview">Until then, only the Claude version of the site can open this page.</p>
+          </div>
+          <p class="login-help">Not a CSC member yet, or can't get in? Email <a id="login-help" href=""></a>.</p>
+        </div>
+      </div>
+      <div id="hub-content" hidden>
+      <div class="wrap section">
+        <h2>Internal processes</h2>
+        <p class="muted">The council's frameworks, procedures and templates. Each card opens a file shared only with CSC members.</p>
+        <div class="process-grid" id="processes"></div>
+      </div>
+      <div class="wrap section" id="ujrf">
+        <p class="eyebrow">Unified Job Request Form</p>
+        <h2>Requests to any CSC office</h2>
+        <p class="muted">One UJRF covers every CSC office: inside the form, pick the office and committee you need, then fill in that office's section. Here's how a request moves from filing to release.</p>
+        <ol class="steps" id="ujrf-steps"></ol>
+        <p class="ujrf-hours" id="ujrf-hours"></p>
+        <p class="ujrf-guide" id="ujrf-guide" hidden><a href="#" target="_blank" rel="noopener">Read the full UJRF process guidelines ↗</a></p>
+        <p class="ujrf-guide" id="ujrf-orbit" hidden><a href="#" target="_blank" rel="noopener">Track your request in The CSC Orbit ↗</a></p>
+      </div>
+      <div class="wrap section two-col">
+        <div>
+          <h2>Before you submit</h2>
+          <p class="muted">Prepare these so your request is complete the first time. Tick each one off as you go.</p>
+          <ul class="checklist" id="ujrf-checklist"></ul>
+          <p class="check-progress" id="check-progress" aria-live="polite"></p>
+        </div>
+        <div class="form-card">
+          <h3>Ready?</h3>
+          <p>Open the official UJRF and attach everything on the checklist.</p>
+          <a class="btn btn-primary" id="ujrf-link" href="#">Open the UJRF ↗</a>
+          <p class="note" id="ujrf-note">Form link to be added by OPRO.</p>
+        </div>
+      </div>
+      </div>
+    </section>
+
+    <!-- ADMIN (owners, Admin, Marketing and Communications access) -->
+    <section class="page" data-page="admin" hidden>
+      <div class="page-head page-head-accent">
+        <div class="wrap">
+          <p class="eyebrow">For Admin, Marketing and Communications</p>
+          <h1>Admin</h1>
+          <p class="lead">Add and edit the site's updates, Tiger Trace issues, FAQs, downloads and lost-and-found items.</p>
+          <nav class="hub-tabs" aria-label="Members pages">
+            <a href="#profile" data-hubtab="profile">Profile</a>
+            <a href="#members" data-hubtab="members">Hub</a>
+            <a href="#requests" data-hubtab="requests">Requests &amp; reports</a>
+            <a href="#admin" data-hubtab="admin">Admin</a>
+          </nav>
+        </div>
+      </div>
+      <div class="wrap section">
+        <div class="hub-login" id="admin-login" hidden>
+          <div class="login-card">
+            <img src="assets/csc-logo.png" alt="" class="login-logo" width="72" height="72">
+            <h2>Admin sign-in</h2>
+            <p class="muted">Sign in with an <strong>owner account</strong> (the OPRO office Gmail or csc@ust.edu.ph), or your <strong>@ust.edu.ph</strong> account if you have Admin, Marketing or Communications access. You'll sign in on Google's own page, so this site never sees your password.</p>
+            <div class="gsi-slot" id="admin-gsi"></div>
+            <p class="login-msg" id="admin-msg" role="alert" hidden></p>
+            <div class="login-setup" id="admin-setup" hidden>
+              <p><strong>Google sign-in isn't switched on yet.</strong> It starts working once OPRO adds the site's Google Client ID and the site is hosted on its own address.</p>
+              <button type="button" class="btn btn-ghost" id="admin-preview">Open Admin without Google sign-in</button>
+            <p class="note setup-public" data-for="admin-preview">Until then, only the Claude version of the site can open this page.</p>
+            </div>
+            <p class="login-help">Admin is for owners and members with Admin, Marketing or Communications access. Need access? Email <a id="admin-help" href=""></a>.</p>
+          </div>
+        </div>
+        <div id="admin-app" hidden>
+          <div class="admin-who" id="admin-who">
+            <span id="admin-who-text"></span>
+            <button type="button" class="admin-mini" id="admin-signout">Sign out of Admin</button>
+          </div>
+          <div class="admin-status" id="admin-status" role="status" aria-live="polite"></div>
+          <div class="admin-tabs" role="tablist" aria-label="Content to edit" id="admin-tabs"></div>
+          <div id="admin-editor" class="admin-editor"></div>
+          <div class="admin-bar" id="admin-bar">
+            <span class="admin-dirty" id="admin-dirty" hidden>Unsaved changes</span>
+            <button type="button" class="btn btn-ghost" id="admin-discard" disabled>Discard changes</button>
+            <button type="button" class="btn btn-primary" id="admin-save" disabled>Save</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- REQUESTS & REPORTS (members only) -->
+    <section class="page" data-page="profile" data-members="1" hidden>
+      <div class="page-head page-head-accent">
+        <div class="wrap">
+          <p class="eyebrow">For CSC officers and staff</p>
+          <h1>My profile</h1>
+          <p class="lead">The account you're signed in with, and what it can open on this site.</p>
+        <nav class="hub-tabs" aria-label="Members pages">
+          <a href="#profile" data-hubtab="profile">Profile</a>
+          <a href="#members" data-hubtab="members">Hub</a>
+          <a href="#requests" data-hubtab="requests">Requests &amp; reports</a>
+          <a href="#admin" data-hubtab="admin" data-access="staff" hidden>Admin</a>
+        </nav>
+        </div>
+      </div>
+      <div class="wrap section">
+        <div class="profile-card" id="profile-card"></div>
+      </div>
+    </section>
+
+    <section class="page" data-page="requests" data-members="1" hidden>
+      <div class="page-head page-head-accent">
+        <div class="wrap">
+          <p class="eyebrow">For CSC officers and staff</p>
+          <h1>Requests &amp; reports</h1>
+          <p class="lead">File HR reports here. For anything you need from a CSC office, use the Unified Job Request Form (UJRF).</p>
+          <p class="hub-user hub-user-copy"></p>
+        <nav class="hub-tabs" aria-label="Members pages">
+          <a href="#profile" data-hubtab="profile">Profile</a>
+          <a href="#members" data-hubtab="members">Hub</a>
+          <a href="#requests" data-hubtab="requests">Requests &amp; reports</a>
+          <a href="#admin" data-hubtab="admin" data-access="staff" hidden>Admin</a>
+        </nav>
+        </div>
+      </div>
+      <div class="wrap section">
+        <a class="hub-jump" href="#members" data-jump-ujrf="1">
+          <span class="eyebrow">Office requests</span>
+          <strong>Need something from an office? Use the UJRF.</strong>
+          <span>All requests to CSC offices go through the Unified Job Request Form.</span>
+          <span class="hub-jump-go" aria-hidden="true">→</span>
+        </a>
+      </div>
+      <div class="wrap section">
+        <p class="eyebrow">Human Resources Committee</p>
+        <h2>HR reporting</h2>
+        <p class="muted" id="hr-intro"></p>
+        <div class="process-grid hr-grid" id="req-hr"></div>
+      </div>
+    </section>
+
+    <!-- REQUEST / REPORT FORM PAGE (members only) -->
+    <!-- DATA PRIVACY NOTICE -->
+    <section class="page" data-page="privacy" hidden>
+      <div class="page-head">
+        <div class="wrap">
+          <p class="eyebrow">Republic Act No. 10173</p>
+          <h1>Data Privacy Notice</h1>
+          <p class="lead">How the UST Central Student Council collects, uses and protects your personal information, in line with the Data Privacy Act of 2012.</p>
+        </div>
+      </div>
+      <div class="wrap section privacy">
+        <p class="privacy-updated">Last updated: November 30, 2026</p>
+        <p>The UST Central Student Council (CSC) respects your privacy. We handle your personal information in line with the <strong>Data Privacy Act of 2012 (Republic Act No. 10173)</strong>, its Implementing Rules and Regulations, the issuances of the National Privacy Commission, and the University of Santo Tomas's own data privacy policies.</p>
+
+        <h2>What we collect</h2>
+        <ul>
+          <li><strong>Grievance form:</strong> your name, UST email, college or faculty, and the details of your concern, plus anything you choose to attach.</li>
+          <li><strong>Lost and Found form:</strong> your name, contact details, and a description of the item, where it was lost or found, and when.</li>
+          <li><strong>Request and report forms</strong> (Members hub): your name, position, office or committee, and the details of your request or report.</li>
+          <li><strong>Emails you send us:</strong> your email address and what you write.</li>
+          <li><strong>Members hub and Admin sign-in:</strong> the name, email and photo on your Google account. Changes you make to your hub profile are saved only in your own browser.</li>
+        </ul>
+        <p>Please share only what is needed for your concern. Sensitive personal information, such as health records, is not required. If it is relevant, tell us only as much as the committee needs to help you.</p>
+
+        <h2>Why we collect it</h2>
+        <ul>
+          <li>To look into your concern, follow up with you, and raise it with the right University office.</li>
+          <li>To return lost items to their owners and keep a record of items surrendered to the CSC office.</li>
+          <li>To process council requests and reports, and to reply to your messages.</li>
+          <li>To make sure only CSC officers and staff can open the Members hub.</li>
+        </ul>
+        <p>We do not sell your information, and we do not use it for advertising.</p>
+
+        <h2>Who can see it</h2>
+        <p>Only the CSC officers who handle your form or message can see it:</p>
+        <ul>
+          <li>Grievances: the Grievance and Student Welfare Committee under the Office of the President.</li>
+          <li>Lost and found reports: the officers who run the Lost and Found desk.</li>
+          <li>Member reports: the heads of the Human Resources Committee under the Office of the Chief-of-Staff.</li>
+        </ul>
+        <p>We share details with a University office, such as the Office for Student Affairs, only when it is needed to resolve your concern, and we tell you when we do. We may also disclose information when the law requires it. The public Lost and Found list shows only a description of each item, never the name of the person who reported it.</p>
+
+        <h2>How we keep it safe</h2>
+        <p>Forms and records are kept in the council's official Google accounts. Only the officers handling them have access, and access is removed when an officer's term ends or they leave the council.</p>
+
+        <h2>How long we keep it</h2>
+        <p>We keep your information only as long as we need it to resolve your concern or request. After that, it is deleted or anonymized by the end of the council's term, unless the University's records policies require us to keep it longer.</p>
+
+        <h2>Your rights</h2>
+        <p>Under the Data Privacy Act, you have the right to:</p>
+        <ul class="privacy-rights">
+          <li><strong>Be informed</strong> of how your personal information is used.</li>
+          <li><strong>Access</strong> the personal information we hold about you.</li>
+          <li><strong>Object</strong> to how it is processed.</li>
+          <li><strong>Ask us to correct</strong> wrong or outdated information.</li>
+          <li><strong>Ask us to delete or block</strong> information that is no longer needed or was processed unlawfully.</li>
+          <li><strong>Get a copy</strong> of your information in a format you can use (data portability).</li>
+          <li><strong>Claim damages</strong> if you were harmed by the misuse of your information.</li>
+          <li><strong>File a complaint</strong> with the National Privacy Commission.</li>
+        </ul>
+
+        <h2>Contact us</h2>
+        <p>To use any of these rights, or for questions about this notice, email the CSC at <a href="mailto:csc@ust.edu.ph">csc@ust.edu.ph</a>. For grievance records, write to the Grievance and Student Welfare Committee at <a href="mailto:ustcsc.gswc@gmail.com">ustcsc.gswc@gmail.com</a>.</p>
+        <p>You may also reach the University's Data Protection Officer through the Office of the Secretary-General, or the National Privacy Commission at <a href="https://privacy.gov.ph" target="_blank" rel="noopener">privacy.gov.ph</a>.</p>
+        <p class="muted">We may update this notice. The latest version is always on this page.</p>
+      </div>
+    </section>
+
+    <section class="page" data-page="request-form" hidden>
+      <div class="page-head page-head-accent">
+        <div class="wrap">
+          <a href="#requests" class="back-link" id="rf-back">← Requests &amp; reports</a>
+          <p class="eyebrow" id="rf-kind"></p>
+          <h1 id="rf-title"></h1>
+          <p class="lead" id="rf-lead"></p>
+        </div>
+      </div>
+      <div class="wrap section rf-wrap">
+        <form id="rf-form" class="rf-form" novalidate></form>
+        <aside class="rf-side">
+          <h3>Where this goes</h3>
+          <p id="rf-to"></p>
+          <p class="muted">Pressing Send prepares an email from your own account with everything you typed filled in. You then open it in Gmail and send it.</p>
+          <p class="muted" id="rf-private" hidden>Only the HR heads read these reports. Your email address will show as the sender.</p>
+          <p class="privacy-note">What you send is handled under the Data Privacy Act of 2012. <a href="#privacy">Read our Data Privacy Notice</a>.</p>
+        </aside>
+      </div>
+      <div class="wrap section rf-done" id="rf-done" hidden>
+        <div class="login-card rf-done-card">
+          <h2>Your email is ready</h2>
+          <p class="muted">Tap <strong>Open in Gmail</strong>, check the message, then press Send in Gmail. Sign in with your UST account if Gmail asks.</p>
+          <div class="rf-done-actions">
+            <a class="btn btn-primary" id="rf-gmail" target="_blank" rel="noopener">Open in Gmail</a>
+            <a class="btn btn-ghost" id="rf-mailto" target="_blank" rel="noopener">Open email app</a>
+            <button type="button" class="btn btn-ghost" id="rf-copy">Copy message</button>
+          </div>
+          <pre class="rf-preview" id="rf-preview"></pre>
+          <a href="#requests" class="back-link back-dark" id="rf-back2">← Back to Requests &amp; reports</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="team-overlay" id="team-overlay" hidden>
+    <div class="team-panel" role="dialog" aria-modal="true" aria-labelledby="team-title">
+      <button type="button" class="team-close" id="team-close" aria-label="Close">×</button>
+      <div class="team-head" id="team-head"></div>
+      <label class="team-search-wrap"><span class="sr-only">Search names</span>
+        <input type="search" id="team-search" placeholder="Search names" autocomplete="off">
+      </label>
+      <div class="team-list" id="team-list"></div>
+      <p class="team-empty" id="team-empty" hidden>No one matches that search.</p>
+    </div>
+  </div>
+
+  <div class="search-dlg" id="search-dlg" role="dialog" aria-modal="true" aria-labelledby="search-title" hidden>
+    <div class="search-backdrop" data-search-close></div>
+    <div class="search-panel">
+      <div class="search-top">
+        <h2 class="sr-only" id="search-title">Search the site</h2>
+        <svg class="search-ico" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+        <input type="search" id="search-input" placeholder="Search updates, officers, FAQs, downloads…" autocomplete="off" spellcheck="false" aria-label="Search the site" aria-controls="search-results" aria-describedby="search-status">
+        <button type="button" class="search-x" data-search-close aria-label="Close search">Close</button>
+      </div>
+      <p class="search-status" id="search-status" role="status" aria-live="polite"></p>
+      <ul class="search-results" id="search-results" role="listbox" aria-label="Results"></ul>
+    </div>
+  </div>
+  <div class="lightbox" id="lightbox" hidden role="dialog" aria-modal="true" aria-label="Photos">
+    <button type="button" class="lightbox-close" id="lightbox-close" aria-label="Close photos">×</button>
+    <div class="lightbox-stage" id="lightbox-stage">
+      <button type="button" class="lightbox-nav lightbox-prev" id="lightbox-prev" aria-label="Previous photo"><span aria-hidden="true">‹</span></button>
+      <img id="lightbox-img" alt="" draggable="false">
+      <button type="button" class="lightbox-nav lightbox-next" id="lightbox-next" aria-label="Next photo"><span aria-hidden="true">›</span></button>
+    </div>
+    <p class="lightbox-cap"><span id="lightbox-count" class="lightbox-count"></span> <span id="lightbox-cap"></span></p>
+    <p class="sr-only" id="lightbox-live" aria-live="polite"></p>
+  </div>
+
+  <footer class="site-footer">
+    <div class="bg-layers" aria-hidden="true"><span class="orb o1"></span><span class="grain"></span></div>
+    <div class="wrap footer-hero">
+      <h2 class="display-2">For the Students. By the Students.</h2>
+    </div>
+    <div class="wrap footer-cols">
+      <div class="footer-brand">
+        <a href="#home" class="footer-name">
+          <img src="assets/csc-logo-transparent.png" alt="" class="footer-logo" width="96" height="96">
+          <span>UST CSC</span>
+        </a>
+        <p class="footer-blurb">The highest student government and representative of the 40,000+ Thomasians of the University of Santo Tomas.</p>
+        <ul class="social" id="social-links" aria-label="Follow UST CSC"></ul>
+      </div>
+      <nav class="footer-col" aria-label="Quick links">
+        <h3>Quick Links</h3>
+        <ul>
+          <li><a href="#council">The Council</a></li>
+          <li><a href="#updates">Updates</a></li>
+          <li><a href="#latest">Latest</a></li>
+          <li><a href="#events">Events</a></li>
+          <li><a href="#tiger-trace">Tiger Trace</a></li>
+        </ul>
+      </nav>
+      <nav class="footer-col" aria-label="Resources">
+        <h3>Resources</h3>
+        <ul>
+          <li><a href="#services">Student Services</a></li>
+          <li><a href="#grievance">Grievance Desk</a></li>
+          <li><a href="#downloads">Downloads</a></li>
+          <li><a href="#directory">Office Directory</a></li>
+          <li><a href="#faqs">FAQs</a></li>
+          <li><a href="#privacy">Data Privacy Notice</a></li>
+        </ul>
+      </nav>
+      <div class="footer-col footer-contact">
+        <h3>Contact Us</h3>
+        <ul>
+          <li><span class="fc-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M3 5h18a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zm.8 2 8.2 5.6L20.2 7H3.8zM4 9.1V17h16V9.1l-8 5.4-8-5.4z"/></svg></span><a href="" id="footer-email" title="Click to copy"></a><span class="fc-copied" id="footer-email-note" role="status" aria-live="polite"></span></li>
+          <li><span class="fc-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M12 2a7 7 0 0 1 7 7c0 5.2-7 13-7 13S5 14.2 5 9a7 7 0 0 1 7-7zm0 4.2A2.8 2.8 0 1 0 12 11.8 2.8 2.8 0 0 0 12 6.2z"/></svg></span><a href="" id="footer-location" target="_blank" rel="noopener"></a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="wrap footer-bottom">
+      <p>© <span data-bind="term"></span> · UST Central Student Council</p>
+      <p class="footer-note">All artwork by the Office of the Public Relations Officer.</p>
+      <a href="#admin" class="footer-admin">Admin sign-in</a>
+    </div>
+  </footer>
+
+  <script src="js/data.js"></script>
+  <script src="js/edit-pre.js"></script>
+  <script src="js/fil.js"></script>
+  <script src="js/main.js"></script>
+  <script src="js/edit.js"></script>
+  <script src="js/admin.js"></script>
+</body>
+</html>
