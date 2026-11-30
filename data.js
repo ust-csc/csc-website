@@ -100,9 +100,57 @@ window.CSC_DATA = {
   ],
 
   // Student services: grievance desk and lost and found (public)
+  // "Chat with us": opens a Messenger chat with the CSC Facebook Page (edited in Admin → Chat with us)
+  chat: {
+    enabled: true,
+    floating: true,
+    url: "https://m.me/USTCSC",
+    label: "Chat with us",
+    hours: "Messages are answered on school days, 8 AM to 5 PM."
+  },
+  // the boxes on the Student Services page (edited in Admin → Services → Service boxes)
+  serviceBoxes: [
+    {
+      "title": "Grievance desk",
+      "text": "Raise a concern about academics, facilities, services or your rights as a Thomasian.",
+      "link": "#grievance",
+      "featured": true
+    },
+    {
+      "title": "Report a red-tagging incident",
+      "text": "Report it safely and confidentially.",
+      "link": "#redtag"
+    },
+    {
+      "title": "Lost and found",
+      "text": "Report a lost or found item, and see items waiting to be claimed.",
+      "link": "#lost-found"
+    },
+    {
+      "title": "Partners and sponsors",
+      "text": "Organizations and brands: work with the council or sponsor its projects.",
+      "link": "#partners"
+    },
+    {
+      "title": "Office directory",
+      "text": "Email addresses of every CSC office and the Central Board.",
+      "link": "#directory"
+    },
+    {
+      "title": "Downloads",
+      "text": "Official documents, forms and guides from the council, free for every Thomasian.",
+      "link": "#downloads"
+    },
+    {
+      "title": "FAQs",
+      "text": "Quick answers about the council, its services and how to reach us.",
+      "link": "#faqs"
+    }
+  ],
   studentServices: {
     grievanceEmail: "ustcsc.gswc@gmail.com",
     // The Grievance and Student Welfare Committee's Google Form (the "File a grievance" button)
+    redtagForm: "",
     grievanceForm: "https://docs.google.com/forms/d/e/1FAIpQLSchMmvRaf7_XJZaaiMoB6-tNJjfl6P14P4T81VTLCrImOBUeQ/viewform",
     lostFoundEmail: "csc@ust.edu.ph",
     // The Lost and Found desk's Google Form (both report cards open it)
@@ -585,14 +633,18 @@ window.CSC_DATA = {
 
   // Home page "The latest" cards (links go to Facebook)
   latest: [
-    { tag: "Student welfare", title: "Student concerns, heard.", text: "Discover how to connect with the council and bring student concerns forward.", url: "https://www.facebook.com/USTCSC" },
-    { tag: "Community", title: "Your guide to getting involved.", text: "Explore opportunities to participate, collaborate, and serve the Thomasian community.", url: "https://www.facebook.com/USTCSC" },
-    { tag: "Governance", title: "Keeping council work transparent.", text: "A space for council reports, statements, and accountability updates.", url: "https://www.facebook.com/USTCSC" }
+    { tag: "Student welfare", title: "Student concerns, heard.", text: "Discover how to connect with the council and bring student concerns forward.", url: "#grievance", linkText: "Go to the Grievance desk" },
+    { tag: "Community", title: "Your guide to getting involved.", text: "Explore opportunities to participate, collaborate, and serve the Thomasian community.", url: "#updates", linkText: "See projects and events" },
+    { tag: "Governance", title: "Keeping council work transparent.", text: "A space for council reports, statements, and accountability updates.", url: "#tiger-trace", linkText: "Read Tiger Trace" }
   ],
 
   // Latest — writing by the council: statements, articles, essays, open letters,
   // literary pieces. Newest first. body: full text, blank line = new paragraph.
   // id: short web address for the piece (letters, numbers and dashes).
+  // announcements on the Updates page (edited in Admin → Announcements)
+  announcements: [],
+  // the advisory repository on the Updates page (edited in Admin → Advisories)
+  advisories: [],
   writings: [
     {
       "id": "statement-against-pax-silica",
@@ -622,7 +674,10 @@ window.CSC_DATA = {
     projectId: "csc-website-d5907",
     storageBucket: "csc-website-d5907.firebasestorage.app",
     messagingSenderId: "734383736192",
-    appId: "1:734383736192:web:c2416e1d4125a3b1a1ed65"
+    appId: "1:734383736192:web:c2416e1d4125a3b1a1ed65",
+    // true only after switching to the Blaze plan and turning on Storage;
+    // until then photos are kept in the database (free)
+    useStorage: false
   },
   members: {
     // Sign-in for the Members hub.
@@ -1008,6 +1063,8 @@ window.CSC_DATA = {
       allowOpro: true,
       // largest photo file Admin accepts, in MB (photos are shrunk before saving)
       photoMaxMb: 10,
+      // most each photo may take once saved, in KB (about 3,000 photos fit in the free 1 GB at 350)
+      photoKeepKb: 350,
       sessionHours: 8
     },
     processes: [

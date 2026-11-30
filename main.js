@@ -145,12 +145,31 @@
     youtube: I("M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z")
   };
   SOCIAL_ICONS.twitter = SOCIAL_ICONS.x;
-  $("#social-links").innerHTML = (D.social || []).map((s, i) => {
+  const renderSocial = () => {
+  $("#social-links").innerHTML = (D.social || []).filter(s => s && s.url).map((s, i) => {
     const key = String(s.name || "").toLowerCase().replace(/[^a-z]/g, "");
     const icon = SOCIAL_ICONS[key] || `<span aria-hidden="true">${esc(String(s.name || "?").slice(0, 1))}</span>`;
     return `<li><a href="${esc(safeUrl(s.url))}" target="_blank" rel="noopener" aria-label="UST CSC on ${esc(s.name)} (${esc(s.handle)})" title="${esc(s.name)} · ${esc(s.handle)}">${icon}</a></li>`;
   }).join("");
+  };
+  renderSocial();
 
+  // documentation: the full photo album or post on social media
+  const DOC_NETS = [[/facebook\.com|fb\.com|fb\.watch/i, "Facebook", "facebook"], [/instagram\.com/i, "Instagram", "instagram"], [/tiktok\.com/i, "TikTok", "tiktok"],
+    [/youtube\.com|youtu\.be/i, "YouTube", "youtube"], [/threads\.(net|com)/i, "Threads", "threads"], [/(^|\/\/)(www\.)?(x|twitter)\.com/i, "X", "x"], [/drive\.google\.com|photos\.google\.com|photos\.app\.goo\.gl/i, "Google Drive", ""]];
+  const docLinks = it => (Array.isArray(it.docs) ? it.docs : []).map(u => safeUrl(String(u || "").trim())).filter(u => /^https:/i.test(u)).slice(0, 4);
+  const docsHtml = it => {
+    const links = docLinks(it); if (!links.length) return "";
+    return `<section class="reader-docs" aria-label="Documentation">
+      <h3>Documentation</h3>
+      <p>See the full coverage on the council's pages.</p>
+      <div class="reader-docs-links">${links.map(u => {
+        const n = DOC_NETS.find(([re]) => re.test(u)) || [null, "the full album", ""];
+        const icon = n[2] && SOCIAL_ICONS[n[2]] ? SOCIAL_ICONS[n[2]] : '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M4 7h3l2-2.5h6L17 7h3v12H4zM12 16.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7"/></svg>';
+        return `<a class="doc-link" href="${esc(u)}" target="_blank" rel="noopener">${icon}<span>See it on ${esc(n[1])}</span><span aria-hidden="true">↗</span></a>`;
+      }).join("")}</div>
+    </section>`;
+  };
   /* ---------- mottos ---------- */
   const renderAbout = () => {
   const pillars = D.about.gpoa.pillars.map((p, i) => `<li${dp(`about.gpoa.pillars.${i}`)}>${esc(p)}</li>`).join("");
@@ -161,6 +180,7 @@
   renderAbout();
 
   /* ---------- contact ---------- */
+  const renderContact = () => {
   const C = D.contact;
   $("#contact-lead").innerHTML = `<span${dp("contact.lead")}>${esc(C.lead)}</span> <span${dp("contact.location")}>${esc(C.location)}</span>.`;
   const fe = $("#footer-email");
@@ -189,6 +209,39 @@
       <button type="button" class="copy" data-email="${esc(c.email)}" aria-label="Copy the ${esc(c.name)} student council email">Copy</button></li>`).join("");
   ["#lsc-head", "#lsc-list"].forEach(x => { $(x).hidden = !lsc.length; });
   $(".lsc-lead").hidden = !lsc.length;
+  };
+  renderContact();
+  /* ---------- Student Services boxes ---------- */
+  const renderServices = () => {
+    const boxes = (D.serviceBoxes || []).filter(b => b && b.title);
+    $("#svc-grid").innerHTML = boxes.map((b, i) => {
+      const u = safeUrl(b.link || ""), ext = /^https:/i.test(u);
+      return `<a class="svc-card${b.featured ? " svc-feature" : ""}" href="${esc(u || "#services")}"${ext ? ' target="_blank" rel="noopener"' : ""}>
+        <span class="svc-num" aria-hidden="true">${String(i + 1).padStart(2, "0")}</span>
+        <strong>${esc(b.title)}</strong>
+        ${b.text ? `<span>${esc(b.text)}</span>` : ""}
+        <span class="svc-go" aria-hidden="true">${ext ? "↗" : "→"}</span>
+      </a>`;
+    }).join("");
+  };
+  renderServices();
+  /* ---------- Chat with us (Messenger) ---------- */
+  const CHAT_ICON = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 2C6.36 2 2 6.13 2 11.7c0 2.91 1.19 5.44 3.14 7.17.16.14.26.35.27.57l.05 1.78c.02.57.6.94 1.12.71l1.98-.87c.17-.08.36-.09.53-.04.91.25 1.88.38 2.91.38 5.64 0 10-4.13 10-9.7S17.64 2 12 2zm6 7.46-2.94 4.66c-.47.74-1.47.93-2.17.4l-2.34-1.75a.6.6 0 0 0-.72 0l-3.16 2.4c-.42.32-.97-.18-.69-.63l2.94-4.66c.47-.74 1.47-.93 2.17-.4l2.34 1.75a.6.6 0 0 0 .72 0l3.16-2.4c.42-.32.97.18.69.63z"/></svg>';
+  const renderChat = () => {
+    const C = D.chat || {}, u = safeUrl(C.url || ""), on = C.enabled === true && /^https:/i.test(u);
+    const label = C.label || "Chat with us";
+    const card = $("#chat-card");
+    card.hidden = !on;
+    card.innerHTML = on ? `<div class="chat-card-text"><strong>Questions? Message the council.</strong><span>${esc(C.hours || "")}</span><small>For grievances, use the Grievance desk so your details stay private.</small></div>
+      <a class="btn btn-primary chat-btn" href="${esc(u)}" target="_blank" rel="noopener">${CHAT_ICON}<span>${esc(label)}</span></a>` : "";
+    let fab = $("#chat-fab");
+    if (!on || C.floating !== true) { if (fab) fab.remove(); return; }
+    if (!fab) { fab = document.createElement("a"); fab.id = "chat-fab"; fab.className = "chat-fab"; fab.target = "_blank"; fab.rel = "noopener"; document.body.appendChild(fab); }
+    fab.href = u; fab.title = C.hours || label;
+    fab.setAttribute("aria-label", `${label} on Messenger (opens in a new tab)`);
+    fab.innerHTML = `${CHAT_ICON}<span>${esc(label)}</span>`;
+  };
+  renderChat();
   /* ---------- FAQs ---------- */
   const renderFaqs = () => {
   $("#faq-groups").innerHTML = D.faqs.map((g, gi) => `
@@ -307,26 +360,37 @@
     const u = src(url);
     return u ? `<img class="${cls}" src="${esc(u)}" alt="${esc(alt || "")}" loading="lazy" decoding="async">` : "";
   };
-  let postIds = idsFor(D.posts);
-  const postCard = p => { const k = D.posts.indexOf(p), id = postIds[k]; const img = artImg(p.image, p.imageAlt || "", "card-photo"); return `
+  // projects and events (Admin → Projects & events) and announcements (Admin → Announcements)
+  // show together on the site, newest first
+  let _pa = null, _pb = null, _pc = [];
+  const allPosts = () => {
+    if (_pa !== D.posts || _pb !== D.announcements) {
+      _pa = D.posts; _pb = D.announcements;
+      const list = [...(D.posts || []), ...(D.announcements || []).map(x => Object.assign(x, { type: "Announcement" }))].filter(Boolean);
+      _pc = list.map((p, i) => [p, i]).sort((x, y) => (y[0].date || "").localeCompare(x[0].date || "") || x[1] - y[1]).map(x => x[0]);
+    }
+    return _pc;
+  };
+  let postIds = idsFor(allPosts());
+  const postCard = p => { const k = allPosts().indexOf(p), id = postIds[k]; const img = artImg(p.image, p.imageAlt || "", "card-photo"); return `
     <article class="card card-link-wrap">
       ${img ? `<div class="card-art card-art-photo">${img}${gal(p).length ? `<span class="card-count">${gal(p).length + 1} photos</span>` : ""}${p.video ? '<span class="card-video" aria-label="Has a video">▶ Video</span>' : ""}</div>` : (p.video ? '<div class="art-frame card-art card-art-video"><span>▶</span><small>Video</small></div>' : `<div class="art-frame card-art"><span>${esc(p.type || "Update")}</span><small>UST Central Student Council</small></div>`)}
       <div class="card-body">
-        <p class="card-meta"><span class="tag">${esc(p.type)}</span> ${sampleTag(p)} ${timeHtml(p)}</p>
+        <p class="card-meta"><span class="tag">${esc(p.type)}</span> ${sampleTag(p)} ${timeHtml(p)}${docLinks(p).length ? ' <span class="card-docs">Documentation</span>' : ""}</p>
         <h3><a class="card-link" href="#updates/${esc(id)}"${dp(`posts.${k}.title`)}>${esc(p.title)}</a></h3>
         <p${dp(`posts.${k}.summary`)}>${esc(plainText(p.summary))}</p>
       </div>
     </article>`; };
   const renderLatest = () => {
-  postIds = idsFor(D.posts);
-  $("#home-stories").innerHTML = D.latest.map((l, i) => `
-    <a class="latest" href="${esc(safeUrl(l.url) || "#updates")}" target="_blank" rel="noopener">
+  postIds = idsFor(allPosts());
+  $("#home-stories").innerHTML = D.latest.map((l, i) => { const u = safeUrl(l.url || "") || "#updates", ext = /^https:/i.test(u); return `
+    <a class="latest" href="${esc(u)}"${ext ? ' target="_blank" rel="noopener"' : ""}>
       <span class="latest-tag"${dp(`latest.${i}.tag`)}>${esc(l.tag)}</span>
       <strong${dp(`latest.${i}.title`)}>${esc(l.title)}</strong>
       <span class="latest-text"${dp(`latest.${i}.text`)}>${esc(l.text)}</span>
-      <span class="latest-go">Read official posts on Facebook ↗</span>
-    </a>`).join("");
-  const events = D.posts.filter(p => p.type === "Event");
+      <span class="latest-go">${esc(l.linkText || (ext ? "Visit the site" : "Learn more"))} ${ext ? "↗" : "→"}</span>
+    </a>`; }).join("");
+  const events = allPosts().filter(p => p.type === "Event");
   $("#events-list").innerHTML = events.map(postCard).join("");
   $("#events-empty").hidden = events.length > 0;
   };
@@ -336,9 +400,22 @@
   const renderUpcoming = () => {
     const el = $("#upcoming"); if (!el) return;
     const t = todayIso();
-    const next = D.posts.map((p, k) => [p, k]).filter(([p]) => p && p.type === "Event" && /^\d{4}-\d{2}-\d{2}$/.test(p.date || "") && (endOf(p) || p.date) >= t)
+    const next = allPosts().map((p, k) => [p, k]).filter(([p]) => p && (p.type === "Event" || p.type === "Project") && /^\d{4}-\d{2}-\d{2}$/.test(p.date || "") && (endOf(p) || p.date) >= t)
       .sort((a, b) => a[0].date.localeCompare(b[0].date));
-    if (!next.length) { el.hidden = true; el.innerHTML = ""; return; }
+    if (!next.length) {   // always shown: an empty state until the next event is posted
+      el.hidden = false;
+      el.innerHTML = `
+      <p class="eyebrow">Coming up</p>
+      <article class="upcoming-card is-empty">
+        <div class="upc-date" aria-hidden="true"><span>NEXT</span><strong>—</strong><small>UP</small></div>
+        <div class="upc-body">
+          <h2 class="upc-title">No upcoming events or projects yet</h2>
+          <p class="upc-sum">The council's next event or project shows here once it's announced. Follow the council's pages for the latest.</p>
+          <p class="upc-actions"><a class="btn btn-ghost btn-sm" href="#events">See past events</a></p>
+        </div>
+      </article>`;
+      return;
+    }
     const [p, k] = next[0], id = postIds[k], n = daysUntil(p.date);
     const [y, m, d] = p.date.split("-").map(Number);
     const mon = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"][m - 1];
@@ -354,7 +431,7 @@
       <article class="upcoming-card">
         <div class="upc-date${e ? " is-range" : ""}" aria-hidden="true"><span>${monTxt}</span><strong>${esc(dayTxt)}</strong><small>${y}</small></div>
         <div class="upc-body">
-          <p class="upc-when"><span class="upc-pill">${esc(when)}</span>${[p.time, p.venue].filter(Boolean).map(esc).join(" · ")}</p>
+          <p class="upc-when"><span class="upc-pill">${esc(when)}</span><span class="tag">${esc(p.type)}</span>${[p.time, p.venue].filter(Boolean).map(esc).join(" · ")}</p>
           <h2 class="upc-title"><a href="#updates/${esc(id)}"${dp(`posts.${k}.title`)}>${esc(p.title)}</a></h2>
           <p class="upc-sum"${dp(`posts.${k}.summary`)}>${esc(plainText(p.summary))}</p>
           <p class="upc-actions">
@@ -373,7 +450,7 @@
   const renderSpotlight = () => {
     const el = $("#spotlight"); if (!el) return;
     clearInterval(spotTimer); spotTimer = null;
-    const items = D.posts.map((p, k) => [p, k]).filter(([p]) => p && p.featured);
+    const items = allPosts().map((p, k) => [p, k]).filter(([p]) => p && p.featured);
     if (!items.length) { el.hidden = true; el.innerHTML = ""; return; }
     el.hidden = false; spotAt = Math.min(spotAt, items.length - 1);
     el.innerHTML = `
@@ -422,11 +499,16 @@
     start();
   };
   const renderNews = filter => {
-    postIds = idsFor(D.posts);
+    postIds = idsFor(allPosts());
     renderUpcoming(); renderSpotlight();
-    const list = D.posts.filter(p => filter === "All" || p.type === filter);
+    // Advisories is its own repository, shown only under the Advisories filter
+    const advOnly = filter === "Advisories";
+    const list = advOnly ? [] : allPosts().filter(p => filter === "All" || p.type === filter);
     $("#all-news").innerHTML = list.map(postCard).join("");
-    $("#news-empty").hidden = list.length > 0;
+    $("#all-news").hidden = advOnly;
+    $("#news-empty").hidden = advOnly || list.length > 0;
+    const adv = $("#advisories");
+    if (adv && $("#post-reader").hidden) { adv.hidden = !advOnly; adv.classList.add("is-alone"); }
   };
   const newsChips = $$('.filters[aria-label="Filter posts"] .chip');
   newsChips.forEach(b => b.setAttribute("aria-pressed", String(b.classList.contains("is-active"))));
@@ -612,11 +694,12 @@
         <h2 class="reader-title">${esc(it.title)}</h2>
         <p class="reader-meta">${[it.author ? esc(it.author) : "", timeHtml(it)].filter(Boolean).join(" · ")}</p>
         ${cover ? `<figure class="reader-cover"><button type="button" class="reader-cover-btn" data-photo="${esc(cover)}" aria-label="Open the photo${gal(it).length ? "s" : ""} larger"><img src="${esc(cover)}" alt="${esc(it.imageAlt || "")}" decoding="async"></button></figure>` : ""}
-        ${it.type === "Event" && (it.time || it.venue) ? `<p class="reader-when">${[it.date ? esc(fmtRange(it)) : "", it.time ? esc(it.time) : "", it.venue ? esc(it.venue) : ""].filter(Boolean).join(" · ")}</p>` : ""}
+        ${(it.type === "Event" || it.type === "Project") && (it.time || it.venue) ? `<p class="reader-when">${[it.date ? esc(fmtRange(it)) : "", it.time ? esc(it.time) : "", it.venue ? esc(it.venue) : ""].filter(Boolean).join(" · ")}</p>` : ""}
         ${videoHtml(it.video, it.videoTitle || "", "reader-video", it.videoPlay !== "link")}
         <div class="reader-body">${richText(it.body, { play: it.videoPlay !== "link" }) || paras(plainText(it.summary))}</div>
         ${safeUrl(it.ctaUrl) && /^https:/i.test(it.ctaUrl) ? `<p class="reader-cta"><a class="btn btn-primary" href="${esc(it.ctaUrl)}" target="_blank" rel="noopener">${esc(it.ctaLabel || "Register")} ↗</a></p>` : ""}
         ${galleryHtml(it.image, gal(it), it.title)}
+        ${docsHtml(it)}
         <div class="reader-actions">
           <button type="button" class="btn btn-ghost btn-sm reader-copy">Copy link</button>
           <a class="btn btn-primary btn-sm" href="${opts.back}">${esc(opts.backLabel)}</a>
@@ -683,9 +766,9 @@
   lbImg.addEventListener("pointercancel", () => { sx = null; });
 
   const openPostReader = sub => {
-    const k = postIds.indexOf(sub), p = D.posts[k];
+    const k = postIds.indexOf(sub), p = allPosts()[k];
     const on = !!(sub && p);
-    $("#post-reader").hidden = !on; $("#news-index").hidden = on; $("#news-feature").hidden = on;
+    $("#post-reader").hidden = !on; $("#news-index").hidden = on; $("#news-feature").hidden = on; $("#advisories").hidden = on || newsFilter !== "Advisories";
     $("#post-reader").innerHTML = on ? readerHtml(p, { kind: p.type, back: "#updates", backLabel: "All updates" }) : "";
     return on;
   };
@@ -726,6 +809,54 @@
     writingKind = b.dataset.kind; renderWritings();
   });
   renderWritings();
+  /* ---------- Updates: the advisory repository ---------- */
+  let advCat = "All", advYear = "", advShown = 12;
+  const advFold = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const advSorted = () => (D.advisories || []).filter(a => a && a.title)
+    .map((a, k) => ({ a, k }))
+    .sort((x, y) => (y.a.pinned ? 1 : 0) - (x.a.pinned ? 1 : 0) || String(y.a.date || "").localeCompare(String(x.a.date || "")));
+  const advRow = a => {
+    const u = safeUrl(a.url || ""), ext = /^https:/i.test(u);
+    const pic = a.image ? src(a.image) : "";
+    const [y, m, d] = String(a.date || "").split("-").map(Number);
+    const mon = m ? ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"][m - 1] : "";
+    return `<li class="adv-item${a.pinned ? " is-pinned" : ""}">
+      <div class="adv-date" aria-hidden="true"><span>${mon}</span><strong>${d || ""}</strong><small>${y || ""}</small></div>
+      <div class="adv-body">
+        <p class="adv-meta">${a.pinned ? '<span class="adv-pin">Pinned</span>' : ""}<span class="tag">${esc(a.category || "General")}</span>${a.number ? `<span class="adv-no">${esc(a.number)}</span>` : ""}<time datetime="${esc(a.date || "")}">${esc(fmtDate(a.date || ""))}</time></p>
+        <h3>${esc(a.title)}</h3>
+        ${a.summary ? `<p>${esc(a.summary)}</p>` : ""}
+        ${u && u !== "#" ? `<p class="adv-link"><a href="${esc(u)}"${ext ? ' target="_blank" rel="noopener"' : ""}>Read the full advisory${ext ? " ↗" : ""}</a></p>` : ""}
+      </div>
+      ${pic ? `<button type="button" class="adv-pic" data-photo="${esc(pic)}" aria-label="Open the pubmat for ${esc(a.title)}"><img src="${esc(pic)}" alt="${esc(a.imageAlt || "")}" loading="lazy" decoding="async"></button>` : ""}
+    </li>`;
+  };
+  const renderAdvisories = () => {
+    const all = advSorted();
+    const years = [...new Set(all.map(x => String(x.a.date || "").slice(0, 4)).filter(v => /^\d{4}$/.test(v)))].sort().reverse();
+    if (advYear && !years.includes(advYear)) advYear = "";
+    $("#adv-year").innerHTML = `<option value="">All years</option>` + years.map(v => `<option value="${v}"${v === advYear ? " selected" : ""}>${v}</option>`).join("");
+    $("#adv-year").parentElement.hidden = years.length < 2;
+    const cats = [...new Set(all.map(x => x.a.category || "General"))];
+    if (advCat !== "All" && !cats.includes(advCat)) advCat = "All";
+    $("#adv-cats").innerHTML = cats.length > 1 ? ["All", ...cats].map(c => `<button type="button" class="chip${c === advCat ? " is-active" : ""}" aria-pressed="${c === advCat}" data-cat="${esc(c)}">${esc(c)}</button>`).join("") : "";
+    const q = advFold($("#adv-q").value || "").trim(), words = q.split(/\s+/).filter(Boolean);
+    const list = all.filter(({ a }) => (advCat === "All" || (a.category || "General") === advCat)
+      && (!advYear || String(a.date || "").startsWith(advYear))
+      && (!words.length || words.every(w => advFold([a.title, a.summary, a.number, a.category].join(" ")).includes(w))));
+    $("#adv-list").innerHTML = list.slice(0, advShown).map(x => advRow(x.a)).join("");
+    $("#adv-empty").hidden = list.length > 0;
+    $("#adv-empty").textContent = all.length ? "No advisories match. Try another word, category or year." : "No advisories posted yet.";
+    $("#adv-more-wrap").hidden = list.length <= advShown;
+    $(".adv-tools").hidden = all.length < 4;
+    $("#adv-jump").parentElement.hidden = !all.length;
+  };
+  $("#adv-cats").addEventListener("click", e => { const b = e.target.closest("[data-cat]"); if (!b) return; advCat = b.dataset.cat; advShown = 12; renderAdvisories(); });
+  $("#adv-year").addEventListener("change", e => { advYear = e.target.value; advShown = 12; renderAdvisories(); });
+  $("#adv-q").addEventListener("input", () => { advShown = 12; renderAdvisories(); });
+  $("#adv-more").addEventListener("click", () => { advShown += 12; renderAdvisories(); });
+  $("#adv-jump").addEventListener("click", e => { e.preventDefault(); const c = $('.filters[aria-label="Filter posts"] [data-filter="Advisories"]'); if (c) c.click(); $("#advisories").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }); });
+  renderAdvisories();
   const openWritingReader = sub => {
     const k = writingIds.indexOf(sub), w = (D.writings || [])[k];
     const on = !!(sub && w);
@@ -907,6 +1038,12 @@
     const f = safeUrl((D.studentServices || {}).grievanceForm || "");
     if (f && /^https:/i.test(f)) { b.href = f; b.target = "_blank"; b.rel = "noopener"; b.removeAttribute("data-req"); b.textContent = "File a grievance ↗"; if (n) n.hidden = false; }
     else { b.href = "#request-form"; b.removeAttribute("target"); b.dataset.req = "pub:grievance"; b.textContent = "File a grievance →"; if (n) n.hidden = true; }
+    }
+    // red-tagging reports: the committee's Google Form when one is set, else the site's own form
+    const rb = $("#redtag-btn"), rn = $("#redtag-note"), rf = safeUrl((D.studentServices || {}).redtagForm || "");
+    if (rb) {
+      if (rf && /^https:/i.test(rf)) { rb.href = rf; rb.target = "_blank"; rb.rel = "noopener"; rb.removeAttribute("data-req"); rb.textContent = "Report an incident ↗"; if (rn) rn.hidden = false; }
+      else { rb.href = "#request-form"; rb.removeAttribute("target"); rb.dataset.req = "pub:redtag"; rb.textContent = "Report an incident →"; if (rn) rn.hidden = true; }
     }
     // lost and found: both report cards open the desk's Google Form when one is set
     const lf = safeUrl((D.studentServices || {}).lostFoundForm || ""), lfOk = !!lf && /^https:/i.test(lf);
@@ -1329,7 +1466,8 @@
 
   /* ---------- Requests & reports (members only) ---------- */
   const HR = D.hr;
-  $("#hr-intro").textContent = HR.intro; $("#hr-intro").dataset.path = "hr.intro";
+  const renderHrIntro = () => { $("#hr-intro").textContent = D.hr.intro; $("#hr-intro").dataset.path = "hr.intro"; };
+  renderHrIntro();
   $("#req-hr").innerHTML = HR.reports.map((r, i) => `
     <a class="process hr-card${r.tag === "Confidential" ? " is-confidential" : ""}${r.featured ? " is-featured" : ""}" href="#request-form" data-req="hr:${i}">
       <span class="process-owner"${dp(`hr.reports.${i}.tag`)}>${esc(r.tag)}</span>
@@ -1368,12 +1506,25 @@
       F("notes", "Notes", "textarea", { rows: 3, hint: "Leave out private details (like ID numbers) so only the true owner can describe them." })]
   };
   const SS = D.studentServices;
+  PUB_FIELDS.redtag = [
+    F("name", "Your name", "text", { hint: "Optional. Leave it empty if you'd rather not say, though the council can follow up better if you give it." }),
+    F("email", "Your UST email", "email", { req: 1, hint: "So the council can check on you. Only the officers handling your report see it." }),
+    F("college", "Your college or faculty", "text"),
+    F("whom", "Who was red-tagged?", "select", { req: 1, options: ["Me", "My organization or council", "Another student", "A group of students", "Someone else"] }),
+    F("date", "When did it happen?", "date", { req: 1 }),
+    F("where", "Where did it happen?", "text", { req: 1, hint: "A place on campus, or the platform and page, like a Facebook page, group or comment section." }),
+    F("what", "What happened?", "textarea", { req: 1, rows: 6, hint: "What was said or done, word for word if you can. Stick to the facts." }),
+    F("by", "Who did it, if known?", "text", { hint: "A person, account, page or group." }),
+    F("links", "Proof", "textarea", { rows: 3, hint: "Links to the post, and Google Drive links to screenshots or photos." }),
+    F("safe", "Do you feel safe right now?", "select", { req: 1, options: ["Yes", "Not sure", "No, I need help soon"] })];
   const PUB = {
-    grievance: { title: "File a grievance", kind: "Grievance desk", text: "Tell the Grievance and Student Welfare Committee about your concern.", to: SS.grievanceEmail, toName: "Grievance and Student Welfare Committee (Office of the President)", subject: v => `[CSC Grievance] ${v.category} — ${v.subject}`, confidential: true },
-    lost: { title: "Report a lost item", kind: "Lost and found", text: "We'll match your report with found items and contact you.", to: SS.lostFoundEmail, toName: "UST Central Student Council", subject: v => `[Lost item] ${v.item} — ${v.name}` },
-    found: { title: "Report a found item", kind: "Lost and found", text: "Thank you for helping a fellow Thomasian. Please bring the item to the CSC office.", to: SS.lostFoundEmail, toName: "UST Central Student Council", subject: v => `[Found item] ${v.item} — ${v.where}` }
+    grievance: { title: "File a grievance", kind: "Grievance desk", text: "Tell the Grievance and Student Welfare Committee about your concern.", get to() { return D.studentServices.grievanceEmail; }, toName: "Grievance and Student Welfare Committee (Office of the President)", subject: v => `[CSC Grievance] ${v.category} — ${v.subject}`, confidential: true },
+    lost: { title: "Report a lost item", kind: "Lost and found", text: "We'll match your report with found items and contact you.", get to() { return D.studentServices.lostFoundEmail; }, toName: "UST Central Student Council", subject: v => `[Lost item] ${v.item} — ${v.name}` },
+    redtag: { title: "Report a red-tagging incident", kind: "Student rights and welfare", text: "Tell the council what happened. Your report is handled confidentially.", get to() { return D.contact.main; }, toName: "UST Central Student Council", subject: v => `[CSC Red-tagging report] ${v.whom} — ${v.date}${v.safe === "No, I need help soon" ? " — NEEDS HELP SOON" : ""}`, confidential: true },
+    found: { title: "Report a found item", kind: "Lost and found", text: "Thank you for helping a fellow Thomasian. Please bring the item to the CSC office.", get to() { return D.studentServices.lostFoundEmail; }, toName: "UST Central Student Council", subject: v => `[Found item] ${v.item} — ${v.where}` }
   };
-  $("#lf-intro").textContent = SS.lostFoundIntro; $("#lf-intro").dataset.path = "studentServices.lostFoundIntro";
+  const renderLfIntro = () => { $("#lf-intro").textContent = D.studentServices.lostFoundIntro; $("#lf-intro").dataset.path = "studentServices.lostFoundIntro"; };
+  renderLfIntro();
   const renderFound = () => {
   $("#lf-items").innerHTML = D.studentServices.foundItems.length
     ? D.studentServices.foundItems.map((it, i) => `<li><strong${dp(`studentServices.foundItems.${i}.item`)}>${esc(it.item)}</strong><span${dp(`studentServices.foundItems.${i}.where`)}>${esc(it.where)}</span>${it.date ? `<time datetime="${esc(it.date)}">${esc(fmtDate(it.date))}</time>` : ""}</li>`).join("")
@@ -1423,9 +1574,9 @@
     if (!item) { location.hash = "services"; return; }
     const isHR = !isPub;
     const fields = isPub ? PUB_FIELDS[idx] : (HR_FIELDS[item.id] || HR_FIELDS.feedback);
-    const to = isPub ? item.to : HR.email;
+    const to = isPub ? item.to : D.hr.email;
     current = { isHR, isPub, item, fields, to };
-    const back = isPub ? (idx === "grievance" ? ["#grievance", "Grievance desk"] : ["#lost-found", "Lost and found"]) : ["#requests", "Requests & reports"];
+    const back = isPub ? (idx === "grievance" ? ["#grievance", "Grievance desk"] : idx === "redtag" ? ["#redtag", "Red-tagging reports"] : ["#lost-found", "Lost and found"]) : ["#requests", "Requests & reports"];
     $("#rf-back").href = back[0]; $("#rf-back").textContent = "← " + back[1];
     $("#rf-back2").href = back[0]; $("#rf-back2").textContent = "← Back to " + back[1];
     $("#rf-kind").textContent = isPub ? item.kind : `HR report · ${item.tag}`;
@@ -1448,6 +1599,7 @@
     }).join("") + `
       <p class="rf-note"><span class="rf-req">*</span> Required</p>
       <button type="submit" class="btn btn-primary rf-submit">Send ${isPub && item.id === "grievance" ? "grievance" : "report"}</button>`;
+    if (isPub && item.id === "redtag") $("#rf-private").textContent = "The council handles red-tagging reports confidentially. Your email address will show as the sender, and only the officers who handle the report see who sent it.";
     if (s && !s.preview) { const em = $("#rf-email"); if (em) em.value = s.email; }
     $("#rf-form").hidden = false; $("#rf-done").hidden = true;
     $(".rf-side").hidden = false;
@@ -1494,34 +1646,36 @@
   });
 
   /* ---------- UJRF ---------- */
+  let updateProgress = () => {};
+  const renderUjrf = () => {
   $("#ujrf-steps").innerHTML = D.ujrf.steps.map((s, i) => `
     <li><strong${dp(`ujrf.steps.${i}.title`)}>${esc(s.title)}</strong><span${dp(`ujrf.steps.${i}.text`)}>${esc(s.text)}</span></li>`).join("");
   $("#ujrf-hours").textContent = D.ujrf.hours || ""; $("#ujrf-hours").dataset.path = "ujrf.hours";
-  if (safeUrl(D.ujrf.orbitUrl) && D.ujrf.orbitUrl !== "#") { $("#ujrf-orbit").hidden = false; $("#ujrf-orbit a").href = safeUrl(D.ujrf.orbitUrl); }
-  if (D.ujrf.guidelinesUrl && D.ujrf.guidelinesUrl !== "#") {
-    if (safeUrl(D.ujrf.guidelinesUrl)) { $("#ujrf-guide").hidden = false; $("#ujrf-guide a").href = safeUrl(D.ujrf.guidelinesUrl); }
-  }
+  const orbit = safeUrl(D.ujrf.orbitUrl || ""), guide = safeUrl(D.ujrf.guidelinesUrl || "");
+  $("#ujrf-orbit").hidden = !(orbit && orbit !== "#"); if (orbit && orbit !== "#") $("#ujrf-orbit a").href = orbit;
+  $("#ujrf-guide").hidden = !(guide && guide !== "#"); if (guide && guide !== "#") $("#ujrf-guide a").href = guide;
   $("#ujrf-checklist").innerHTML = D.ujrf.checklist.map((c, i) => `
     <li><label><input type="checkbox" id="chk-${i}"> <span${dp(`ujrf.checklist.${i}`)}>${esc(c)}</span></label></li>`).join("");
-  const updateProgress = () => {
+  updateProgress = () => {
     const boxes = $$("#ujrf-checklist input");
     const done = boxes.filter(b => b.checked).length;
     $("#check-progress").textContent = done === boxes.length
       ? "All set. You're ready to submit."
       : `${done} of ${boxes.length} ready`;
   };
-  $("#ujrf-checklist").addEventListener("change", updateProgress);
   updateProgress();
-  const link = $("#ujrf-link");
-  if (safeUrl(D.ujrf.formUrl) && D.ujrf.formUrl !== "#") {
-    link.href = safeUrl(D.ujrf.formUrl);
-    link.target = "_blank";
-    link.rel = "noopener";
+  const link = $("#ujrf-link"), form = safeUrl(D.ujrf.formUrl || "");
+  if (form && form !== "#") {
+    link.href = form; link.target = "_blank"; link.rel = "noopener"; link.removeAttribute("aria-disabled");
     $("#ujrf-note").hidden = true;
   } else {
-    link.addEventListener("click", e => e.preventDefault());
-    link.setAttribute("aria-disabled", "true");
+    link.removeAttribute("href"); link.setAttribute("aria-disabled", "true");
+    $("#ujrf-note").hidden = false;
   }
+  };
+  $("#ujrf-checklist").addEventListener("change", () => updateProgress());
+  $("#ujrf-link").addEventListener("click", e => { if ($("#ujrf-link").getAttribute("aria-disabled") === "true") e.preventDefault(); });
+  renderUjrf();
 
   /* ---------- routing ---------- */
   const routes = $$(".page").map(p => p.dataset.page);
@@ -1663,7 +1817,7 @@
 
   /* ---------- re-render the content lists (used by the Admin page and live updates) ---------- */
   window.CSC_RENDER = () => {
-    [renderHomeCover, renderProcesses, renderGrievance, renderBinds, renderAbout, renderPeople, renderFaqs, renderDownloads, renderCalls, renderLatest, () => renderNews(newsFilter), renderTraceAll, renderFound, renderWritings,
+    [renderHomeCover, renderProcesses, renderGrievance, renderBinds, renderAbout, renderPeople, renderFaqs, renderDownloads, renderCalls, renderLatest, () => renderNews(newsFilter), renderTraceAll, renderFound, renderWritings, renderAdvisories, renderServices, renderChat, renderSocial, renderContact, renderUjrf, renderHrIntro, renderLfIntro,
      () => { const [r, s] = location.hash.replace("#", "").split("/"); if (r === "updates") openPostReader(s); if (r === "latest") openWritingReader(s); }]
       .forEach(fn => { try { fn(); } catch (err) { console.warn("render", err); } });
     newsChips.forEach(b => { const on = b.dataset.filter === newsFilter; b.classList.toggle("is-active", on); b.setAttribute("aria-pressed", String(on)); });
@@ -1745,10 +1899,12 @@
     ["#home", "Home", "The UST Central Student Council home page"],
     ["#services", "Student Services", "Grievance desk, lost and found, office directory and requests"],
     ["#grievance", "Grievance desk", "Raise a concern about academics, facilities, services or your rights"],
+    ["#redtag", "Report a red-tagging incident", "Red-tagging, redtagging, labeled communist or terrorist, harassment, student rights"],
     ["#lost-found", "Lost and Found", "Report a lost or found item, items waiting to be claimed"],
     ["#directory", "Office directory", "Emails of every CSC office and local student council"],
     ["#updates", "Updates", "Projects, announcements and events"],
     ["#latest", "Latest", "Statements, articles and essays by the council"],
+    ["#updates", "Advisory repository", "Class suspensions, schedule changes and other official advisories"],
     ["#events", "Events", "Upcoming and past council events"],
     ["#tiger-trace", "Tiger Trace", "The council's monthly transparency series"],
     ["#downloads", "Downloads", "Constitution, handbooks, forms and guides"],
@@ -1760,10 +1916,11 @@
   const searchIndex = () => {
     const out = [], add = (kind, title, text, href, extra) => { if (title) out.push({ kind, title: String(title), text: plainText(String(text || "")).slice(0, 180), href, hay: fold([title, text, extra].join(" ")) }); };
     PAGES.forEach(([h, t, d]) => add("Page", t, d, h));
-    postIds = idsFor(D.posts);
-    D.posts.forEach((p, k) => add(p.type || "Update", p.title, p.summary, "#updates/" + postIds[k], [p.body, p.venue, p.date && fmtRange(p)].join(" ")));
+    postIds = idsFor(allPosts());
+    allPosts().forEach((p, k) => add(p.type || "Update", p.title, p.summary, "#updates/" + postIds[k], [p.body, p.venue, p.date && fmtRange(p)].join(" ")));
     const wIds = idsFor(D.writings || []);
     (D.writings || []).forEach((w, k) => add(w.kind || "Writing", w.title, w.summary, "#latest/" + wIds[k], [w.author, w.body].join(" ")));
+    (D.advisories || []).forEach(a => a && add("Advisory", a.title, a.summary, /^https:/i.test(safeUrl(a.url || "")) ? safeUrl(a.url) : "#updates", [a.number, a.category, a.date && fmtDate(a.date)].join(" ")));
     D.faqs.forEach(g => g.items.forEach(it => add("FAQ", it.q, it.a, "#faqs", g.group)));
     D.downloads.forEach(g => g.items.forEach(it => { const u = safeUrl(it.url); add("Download", it.title, it.text, u && u !== "#" ? u : "#downloads", g.group); }));
     (D.tigerTrace || []).forEach(t => add("Tiger Trace", `No. ${t.issue}: ${t.title}`, t.summary, "#tiger-trace", monthName(t.month)));

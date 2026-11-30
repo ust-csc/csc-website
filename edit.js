@@ -29,7 +29,7 @@
     el.dataset.copy = used[base] > 1 ? `${base}-${used[base]}` : base;
   });
   const applyCopy = () => $$("[data-copy]").forEach(el => {
-    const v = E.store.copy[el.dataset.copy] ?? D.copy[el.dataset.copy];
+    const v = D.copy[el.dataset.copy];   // old browser-only "Edit page" text is no longer applied
     if (typeof v === "string") el.textContent = v;
   });
   applyCopy();
@@ -66,10 +66,13 @@
         <button type="button" class="edit-btn danger" data-act="reset">Discard all my edits</button>
       </div>
     </div>`;
-  ui.hidden = !window.CSC_CAN_EDIT;
+  // The "Edit page" button is retired: everything is edited in Admin now.
+  // This file stays only for its download helper (CSC_EXPORT).
+  const RETIRED = true;
+  ui.hidden = true;
   document.body.appendChild(ui);
   document.addEventListener("csc-access", ev => {
-    ui.hidden = !((ev.detail && (ev.detail.owner || ev.detail.admin)) || (window.CSC_ADMIN_FULL && window.CSC_ADMIN_FULL()));
+    ui.hidden = RETIRED || !((ev.detail && (ev.detail.owner || ev.detail.admin)) || (window.CSC_ADMIN_FULL && window.CSC_ADMIN_FULL()));
     if (ui.hidden && editing) setEditing(false);
   });
   const toggle = $(".edit-toggle", ui), exportBtn = $(".edit-export", ui), hint = $(".edit-hint", ui);

@@ -161,33 +161,48 @@
   let storageP = null, storageOff = false;
   const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
   const toDataUrl = b => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(b); });
-  // keep each photo under Firestore's 1 MB document limit
+  // each saved photo stays under a size budget (members.admin.photoKeepKb in data.js, default 350 KB),
+  // so the free 1 GB lasts for years; always under Firestore's 1 MB document limit
+  const keepChars = () => {
+    const kb = Number((((D.members || {}).admin) || {}).photoKeepKb);
+    return Math.min(900000, Math.round((Number.isFinite(kb) && kb >= 80 ? kb : 350) * 1024 * 4 / 3));   // base64 adds a third
+  };
   const fitPhoto = async blob => {
+    const limit = keepChars();
     let url = await toDataUrl(blob);
-    if (url.length < 900000) return url;
+    if (url.length <= limit) return url;
     const bmp = await createImageBitmap(blob);
-    let scale = 1, q = 0.8;
-    for (let i = 0; i < 6 && url.length >= 900000; i++) {
-      scale *= 0.8;
+    const draw = (scale, q) => {
       const c = document.createElement("canvas");
-      c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
+      c.width = Math.max(1, Math.round(bmp.width * scale)); c.height = Math.max(1, Math.round(bmp.height * scale));
       const ctx = c.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height); ctx.drawImage(bmp, 0, 0, c.width, c.height);
-      url = c.toDataURL("image/jpeg", q); q = Math.max(0.6, q - 0.05);
-    }
+      return c.toDataURL("image/jpeg", q);
+    };
+    // first lower the quality a little, then make the photo smaller
+    for (const q of [0.8, 0.72, 0.65]) { url = draw(1, q); if (url.length <= limit) return url; }
+    let scale = 1;
+    for (let i = 0; i < 8 && url.length > limit; i++) { scale *= 0.85; url = draw(scale, 0.7); }
     return url;
   };
   const toStorage = async (blob, opts) => {
     const onP = (opts && typeof opts.onProgress === "function") ? opts.onProgress : () => {};
-    if (storageOff) return null;
+    // Storage needs the Blaze plan: only try it once data.js says it's switched on
+    if (storageOff || !C.useStorage) return null;
+    let task = null, timer = null;
     try {
-      if (!storageP) storageP = loadScript(VENDOR + "firebase-storage-compat.js").then(() => firebase.app().storage());
+      if (!storageP) storageP = loadScript(VENDOR + "firebase-storage-compat.js").then(() => { const st = firebase.app().storage(); st.setMaxUploadRetryTime(20000); st.setMaxOperationRetryTime(20000); return st; });
       const st = await storageP;
       const r = st.ref("uploads/" + newId() + ".jpg");
-      const task = r.put(blob, { contentType: (opts && opts.type) || "image/jpeg", cacheControl: "public, max-age=31536000" });
-      task.on("state_changed", s => { if (s.totalBytes) onP(s.bytesTransferred / s.totalBytes); });
+      task = r.put(blob, { contentType: (opts && opts.type) || "image/jpeg", cacheControl: "public, max-age=31536000" });
+      let moved = false;
+      task.on("state_changed", s => { if (s.totalBytes && s.bytesTransferred > 0) { moved = true; onP(s.bytesTransferred / s.totalBytes); } });
+      // no bytes moving after 25 seconds: give up on Storage and keep the photo in the database
+      timer = setTimeout(() => { if (!moved && task) task.cancel(); }, 25000);
       await task;
+      clearTimeout(timer);
       return await r.getDownloadURL();
     } catch (err) {
+      clearTimeout(timer);
       console.warn("[CSC] Photo storage isn't on; keeping photos in the database instead.", err && err.code);
       storageOff = true; storageP = null;
       return null;
@@ -200,8 +215,12 @@
       if (url) return { url };
       const id = newId(), data = await fitPhoto(blob);
       const { fs } = await sdkP;
-      try { await fs.doc("data/site/photos/" + id).set({ data, at: Date.now() }); }
-      catch (err) { throw mapErr(err); }
+      // Firestore waits quietly while offline: stop after a minute and say so
+      let t = null;
+      const tooLong = new Promise((_, rej) => { t = setTimeout(() => rej(Object.assign(new Error("slow"), { code: "unavailable" })), 60000); });
+      try { await Promise.race([fs.doc("data/site/photos/" + id).set({ data, at: Date.now(), bytes: data.length }), tooLong]); }
+      catch (err) { throw err && err.code === "unavailable" ? err : mapErr(err); }
+      finally { clearTimeout(t); }
       imgCache[id] = data; remember(id, data);
       return { url: "fsimg:" + id };
     }
@@ -253,7 +272,30 @@
     return PIXEL;
   };
 
+  // the photo list without the photos themselves (only when and how big), for Admin's storage check
+  const photoList = async () => {
+    const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(C.projectId)}/databases/(default)/documents/data/site:runQuery?key=${encodeURIComponent(C.apiKey)}`;
+    const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ structuredQuery: { from: [{ collectionId: "photos" }], select: { fields: [{ fieldPath: "at" }, { fieldPath: "bytes" }] } } }) });
+    if (!r.ok) throw Object.assign(new Error("list"), { code: r.status === 403 ? "permission_denied" : "unavailable" });
+    const rows = await r.json();
+    return (Array.isArray(rows) ? rows : []).filter(x => x && x.document).map(x => {
+      const f = x.document.fields || {};
+      return { id: String(x.document.name).split("/").pop(), at: Number(decode(f.at)) || 0, bytes: Number(decode(f.bytes)) || 0 };
+    });
+  };
+  const deletePhotos = async ids => {
+    if (!(await authed())) throw notSignedIn();
+    const { fs } = await sdkP, gone = [];
+    for (const id of ids) {
+      try { await fs.doc("data/site/photos/" + id).delete(); gone.push(id); delete imgCache[id]; try { localStorage.removeItem("csc-img:" + id); } catch (err) {} }
+      catch (err) { if (err && err.code === "permission-denied") throw mapErr(err); }
+    }
+    return gone;
+  };
+
   window.CSC_FIRE = {
+    photoList, deletePhotos,
     use: name => Promise.resolve(name === "db" ? db : name === "user" ? user : name === "assets" ? assets : null),
     signIn, signOut,
     signedIn: async () => !!(await authed()),

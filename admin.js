@@ -27,6 +27,64 @@
   const ASSETS = window.CSC_ASSETS || {};
   const okImg = u => !u || /^\/_blob\/[A-Za-z0-9_-]+$/.test(u) || /^fsimg:[a-z0-9]{6,40}$/i.test(u) || /^https:\/\/\S+$/i.test(u) || /^assets\/\S+$/i.test(u) || /^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(u);
   const GALLERY_MAX = 4;   // plus the main photo: 5 photos per story
+  // what an upload is shrunk to, shown under each photo field
+  const savedAs = shape => {
+    if (!dbPhotos()) return "It's resized automatically.";
+    return shape === "portrait" ? "Saved at 720 px, about 60–90 KB." : shape === "flyer" ? "Saved at 1800 px, about 300–450 KB, sharp enough for small print." : "Saved at 1400 px wide, about 150–250 KB.";
+  };
+  // photos kept in the free Firebase database (no Storage) on the site's own address
+  const dbPhotos = () => !!(window.CSC_FIRE && !(window.claude && typeof window.claude.use === "function") && !((D.firebase || {}).useStorage));
+  /* ---------- photo storage ---------- */
+  const FREE_MB = 1024;
+  let photoInfo = null, photoBusy = false, photoMsg = "";
+  const usedRefs = () => {
+    const ids = new Set(), re = /fsimg:([a-z0-9]{6,40})/gi;
+    const scan = v => { const t = JSON.stringify(v || null); let m; while ((m = re.exec(t))) ids.add(m[1].toLowerCase()); };
+    Object.values(shared).forEach(r => scan(r && r.value)); Object.values(work).forEach(scan);
+    return ids;
+  };
+  document.addEventListener("click", async e => {
+    const b = e.target.closest('#admin-editor [data-act^="ps-"]'); if (!b || photoBusy) return;
+    const act = b.dataset.act;
+    if (act === "ps-ask") { photoMsg = "confirm"; rerender(); return; }
+    if (act === "ps-cancel") { photoMsg = ""; rerender(); return; }
+    photoBusy = true; rerender();
+    try {
+      if (act === "ps-load") { photoInfo = await window.CSC_FIRE.photoList(); photoMsg = ""; }
+      if (act === "ps-delete" && photoInfo) {
+        const used = usedRefs(), dayAgo = Date.now() - 864e5;
+        const ids = photoInfo.filter(p => !used.has(p.id.toLowerCase()) && (p.at || 0) < dayAgo).map(p => p.id);
+        const gone = await window.CSC_FIRE.deletePhotos(ids);
+        photoInfo = photoInfo.filter(p => !gone.includes(p.id));
+        photoMsg = gone.length === ids.length ? `Deleted ${gone.length} unused photo${gone.length === 1 ? "" : "s"}.` : `Deleted ${gone.length} of ${ids.length}. The rest couldn't be deleted; try again later.`;
+      }
+    } catch (err) { photoMsg = err && err.code === "permission_denied" ? "Your account can't do this. Owners and Admin can, once the newest database rules are published." : "Couldn't reach the photo storage. Try again in a moment."; }
+    photoBusy = false; rerender();
+  });
+  const photosHtml = () => {
+    if (!window.CSC_FIRE || (window.claude && typeof window.claude.use === "function")) return `<div class="admin-object"><p class="note">Photo storage is checked on the site's own address (GitHub Pages). This version keeps its photos separately.</p></div>`;
+    if (!photoInfo) return `<div class="admin-object ps-card"><p>Check how many photos the site keeps and how much of the free 1 GB they use.</p>
+      <button type="button" class="btn btn-primary btn-sm" data-act="ps-load"${photoBusy ? " disabled" : ""}>${photoBusy ? "Checking…" : "Check photo storage"}</button>${photoMsg ? `<p class="note">${esc(photoMsg)}</p>` : ""}</div>`;
+    const list = photoInfo, used = usedRefs(), dayAgo = Date.now() - 864e5;
+    const known = list.filter(p => p.bytes > 0), avg = known.length ? known.reduce((a, p) => a + p.bytes, 0) / known.length : 250 * 1024;
+    const total = list.reduce((a, p) => a + (p.bytes > 0 ? p.bytes : avg), 0);
+    const mbUsed = total / 1048576, pct = Math.min(100, mbUsed / FREE_MB * 100);
+    const unused = list.filter(p => !used.has(p.id.toLowerCase()) && (p.at || 0) < dayAgo);
+    const unusedMb = unused.reduce((a, p) => a + (p.bytes > 0 ? p.bytes : avg), 0) / 1048576;
+    const roomFor = Math.max(0, Math.floor((FREE_MB * 1048576 - total) / avg));
+    return `<div class="admin-object ps-card">
+      <div class="ps-top"><strong>${mbUsed < 10 ? mbUsed.toFixed(1) : Math.round(mbUsed)} MB</strong><span>of ${FREE_MB.toLocaleString()} MB free space · ${list.length.toLocaleString()} photo${list.length === 1 ? "" : "s"}</span></div>
+      <div class="ps-track" role="img" aria-label="${pct.toFixed(1)}% used"><i style="width:${Math.max(.6, pct).toFixed(2)}%"></i></div>
+      <p class="note">Room for about <strong>${roomFor.toLocaleString()}</strong> more photos at the current average of ${Math.round(avg / 1024)} KB each.</p>
+      ${unused.length ? `<div class="ps-unused"><p><strong>${unused.length} photo${unused.length === 1 ? " isn't" : "s aren't"} used</strong> by any saved post, page or flyer (${unusedMb.toFixed(1)} MB). Deleting them frees space. Photos added in the last day are never counted, in case they're waiting to be saved.</p>
+        ${photoMsg === "confirm" ? `<p class="admin-warn">This permanently deletes ${unused.length} photo${unused.length === 1 ? "" : "s"}. It can't be undone.</p>
+          <button type="button" class="btn btn-ghost btn-sm" data-act="ps-cancel">Keep them</button> <button type="button" class="btn btn-primary btn-sm admin-danger-solid" data-act="ps-delete">Delete ${unused.length} unused photo${unused.length === 1 ? "" : "s"}</button>`
+        : `<button type="button" class="btn btn-ghost btn-sm" data-act="ps-ask"${photoBusy ? " disabled" : ""}>Delete unused photos…</button>`}</div>`
+        : `<p class="note">Every photo is in use. Nothing to clean up.</p>`}
+      ${photoMsg && photoMsg !== "confirm" ? `<p class="note ps-msg">${esc(photoMsg)}</p>` : ""}
+      <button type="button" class="admin-mini" data-act="ps-load"${photoBusy ? " disabled" : ""}>Check again</button>
+    </div>`;
+  };
   const PHOTO_MAX_MB = (() => { const n = Number(((D.members || {}).admin || {}).photoMaxMb); return Number.isFinite(n) && n > 0 ? n : 10; })();
   const mb = n => (n / 1048576).toFixed(n < 10485760 ? 1 : 0).replace(/\.0$/, "");
   document.addEventListener("csc-img", () => { document.querySelectorAll("img[data-fsimg]").forEach(im => { const u = window.CSC_IMG ? window.CSC_IMG(im.dataset.fsimg) : ""; if (u && im.getAttribute("src") !== u) im.src = u; }); });
@@ -68,6 +126,48 @@
         { k: "videoTitle", label: "Video heading", hint: "Like Beyond the Arch: the aftermovie." },
         { k: "videoPlay", label: "How the video opens", type: "select", values: [["", "Play on the site"], ["link", "Open in a new tab"]] },
         { k: "videoText", label: "Video description", type: "textarea", rows: 2, hint: "Optional line under the heading." }] },
+    /* ---- Contact & links ---- */
+    { key: "contact", group: "Contact & links", label: "Contact details", kind: "object",
+      intro: "The main email, office address and the line above the office directory. They show in the footer, the Council Directory and the site's search.",
+      fromData: (X = D) => { const C = X.contact || {}; return { main: C.main || "", location: C.location || "", lead: C.lead || "", hashtags: clone(X.hashtags || []) }; },
+      toContent: v => ({ "contact.main": String(v.main || "").trim(), "contact.location": v.location || "", "contact.lead": v.lead || "", hashtags: v.hashtags || [] }),
+      fields: [
+        { k: "main", label: "Main email", req: 1, hint: "Shown in the footer. Click-to-copy for visitors." },
+        { k: "location", label: "Office address", req: 1, hint: "Shown in the footer and opens Google Maps, like Rm. 201, Tan Yan Kee Student Center, UST, España Boulevard, Sampaloc, Manila." },
+        { k: "lead", label: "Line above the office directory", type: "textarea", rows: 2 },
+        { k: "hashtags", label: "Hashtags", type: "lines", hint: "One per line, like #USTCSC2627. Shown in the footer." }] },
+    { key: "social", group: "Contact & links", path: "social", label: "Social media", noun: "account", kind: "list",
+      intro: "The social media buttons in the footer. Facebook, Instagram, X, Threads, TikTok and YouTube get their own logo.",
+      title: it => it.name, meta: it => it.handle,
+      fields: [
+        { k: "name", label: "Network", type: "select", options: ["Facebook", "Instagram", "X", "Threads", "TikTok", "YouTube", "LinkedIn", "Other"], req: 1 },
+        { k: "handle", label: "Account name", req: 1, hint: "Like @ust.csc." },
+        { k: "url", label: "Link", type: "url", req: 1, hint: "The full https:// address of the page." }] },
+    { key: "offices", group: "Contact & links", path: "contact.offices", label: "Office emails", noun: "office", kind: "list",
+      intro: "Every office's emails in the Council Directory. Update these when an office changes its email.",
+      title: it => it.office, meta: it => (it.lines || []).map(l => l.email).join(" · "),
+      fields: [
+        { k: "office", label: "Office", req: 1, hint: "Like Office of the Secretary." },
+        { k: "lines", label: "Emails", type: "emails", req: 1 }] },
+    { key: "lsc", group: "Contact & links", path: "lscDirectory", label: "Local student councils", noun: "council", kind: "list",
+      intro: "The local student councils and their emails, listed in the Council Directory.",
+      title: it => it.name, meta: it => it.email,
+      fields: [
+        { k: "name", label: "Council", req: 1, hint: "Like AMV - College of Accountancy." },
+        { k: "email", label: "Email", type: "email", req: 1 }] },
+    { key: "chat", group: "Contact & links", label: "Chat with us", kind: "object",
+      intro: "The button that opens a Messenger chat with the CSC Facebook Page. It shows on Student Services, and can also float at the corner of every page. Make sure someone answers the page's inbox.",
+      fromData: (X = D) => { const C = X.chat || {}; return { enabled: C.enabled === true ? true : undefined, floating: C.floating === true ? true : undefined, url: C.url || "", label: C.label || "", hours: C.hours || "" }; },
+      toContent: v => ({ chat: { enabled: v.enabled === true, floating: v.floating === true, url: String(v.url || "").trim(), label: v.label || "Chat with us", hours: v.hours || "" } }),
+      fields: [
+        { k: "enabled", label: "Show the chat button", type: "check", hint: "Untick to hide it everywhere, like during a break when no one answers." },
+        { k: "floating", label: "Also float it at the corner of every page", type: "check" },
+        { k: "url", label: "Messenger link", type: "url", req: 1, hint: "Like https://m.me/USTCSC (m.me/ plus the Facebook Page's username)." },
+        { k: "label", label: "Button text", hint: "Like Chat with us." },
+        { k: "hours", label: "When you reply", hint: "Shown next to the button, like Messages are answered on school days, 8 AM to 5 PM." }] },
+    { key: "photos", group: "Contact & links", label: "Photo storage", kind: "photos",
+      intro: "How much of the site's free photo space is used, and a clean-up for photos no post uses any more.",
+      fromData: () => ({}), toContent: () => ({}), fields: [] },
     /* ---- Council ---- */
     { key: "site", group: "Council", label: "Term & GPOA", kind: "object",
       intro: "The academic year, the term's GPOA, and the council's mission and vision. These appear on the home page, The council page and the footer.",
@@ -118,16 +218,16 @@
         { k: "officers", label: "Executive Board", type: "people" },
         { k: "centralBoard", label: "Central Board", type: "people" }] },
     /* ---- Posts ---- */
-    { key: "posts", group: "Posts", path: "posts", label: "Updates & events", noun: "post", kind: "list", addTop: true,
-      intro: "Projects, announcements and events on the Updates page. Events also appear on the Events page. Each post opens on its own page with its photos.",
+    { key: "posts", group: "Posts", path: "posts", label: "Projects & events", noun: "post", kind: "list", addTop: true,
+      intro: "Projects and events on the Updates page. Events also appear on the Events page, and the next one from today shows as Coming up. Each post opens on its own page with its photos. Announcements have their own section.",
       title: it => it.title, meta: it => [it.type, it.date && it.endDate && it.endDate !== it.date ? `${it.date} to ${it.endDate}` : it.date].filter(Boolean).join(" · "),
       fields: [
-        { k: "type", label: "Type", type: "select", options: ["Project", "Announcement", "Event"], req: 1 },
+        { k: "type", label: "Type", type: "select", options: ["Project", "Event"], req: 1 },
         { k: "title", label: "Title", req: 1 },
-        { k: "date", label: "Date (first day)", type: "date", hint: "For events, the event day. The next event from today shows as Coming up on the Updates page." },
+        { k: "date", label: "Date (first day)", type: "date", hint: "For events and projects, the day it happens or starts. The next event or project from today shows as Coming up on the Updates page." },
         { k: "endDate", label: "Last day (optional)", type: "date", hint: "For posts that run over several days, like Nov 27 to 29 or a week-long project. Leave empty for a single day." },
-        { k: "time", label: "Time (events)", hint: "Optional, like 1:00 PM to 5:00 PM." },
-        { k: "venue", label: "Venue (events)", hint: "Optional, like Tan Yan Kee Student Center or Online via Zoom." },
+        { k: "time", label: "Time (events and projects)", hint: "Optional, like 1:00 PM to 5:00 PM." },
+        { k: "venue", label: "Venue (events and projects)", hint: "Optional, like Tan Yan Kee Student Center or Online via Zoom." },
         { k: "summary", label: "Summary", type: "textarea", req: 1, hint: "Shown on the card." },
         { k: "body", label: "Full story", type: "textarea", rich: 1, rows: 8, hint: "Optional. Shown when the post is opened. Leave a blank line between paragraphs. Use the toolbar for bold, links, lists and videos." },
         { k: "image", label: "Cover photo or pubmat", type: "image", shape: "cover" },
@@ -140,6 +240,42 @@
         { k: "promo", label: "Spotlight line", hint: "Optional short line for the spotlight. Leave empty to use the summary." },
         { k: "imageAlt", label: "Describe the cover photo", hint: "For people using screen readers, like Officers at the Ningning launch in the Plaza Mayor." },
         { k: "gallery", label: "More photos", type: "gallery" },
+        { k: "docs", label: "Documentation links", type: "lines", hint: "Optional. Links to the full documentation on social media, like the Facebook album or the Instagram post. One link per line, up to 4. Each shows as a button on the post with the network's logo." },
+      ] },
+    { key: "announcements", group: "Posts", path: "announcements", label: "Announcements", noun: "announcement", kind: "list", addTop: true,
+      intro: "Announcements on the Updates page, under All and Announcements. Each opens on its own page with its photos. For class suspensions and other official notices, use Advisories.",
+      toContent: v => ({ announcements: (v || []).map(x => Object.assign({}, x, { type: "Announcement" })) }),
+      title: it => it.title, meta: it => it.date || "",
+      fields: [
+        { k: "title", label: "Title", req: 1 },
+        { k: "date", label: "Date", type: "date", hint: "The day it was announced." },
+        { k: "summary", label: "Summary", type: "textarea", req: 1, hint: "Shown on the card." },
+        { k: "body", label: "Full story", type: "textarea", rich: 1, rows: 8, hint: "Optional. Shown when the post is opened. Leave a blank line between paragraphs. Use the toolbar for bold, links, lists and videos." },
+        { k: "image", label: "Cover photo or pubmat", type: "image", shape: "cover" },
+        { k: "video", label: "Video link", hint: "Optional. Paste a YouTube, Facebook, Vimeo or Google Drive video link. It plays inside the post." },
+        { k: "videoTitle", label: "Video title", hint: "Optional, like Beyond the Arch aftermovie." },
+        { k: "videoPlay", label: "How videos open", type: "select", values: [["", "Play on the site"], ["link", "Open in a new tab"]], hint: "Play on the site shows a player inside the post. Open in a new tab shows a Watch button that opens YouTube, Facebook or Drive. Applies to this post's video and any video links in its story." },
+        { k: "ctaUrl", label: "Button link", hint: "Optional https:// link, like a registration form. Shows as a button on the post." },
+        { k: "ctaLabel", label: "Button text", hint: "Like Register, Sign up or Buy tickets. Default: Register." },
+        { k: "featured", label: "Promote in the spotlight", type: "check", hint: "Shows this post in the moving spotlight at the top of the Updates page. Use it for events and projects you're promoting." },
+        { k: "promo", label: "Spotlight line", hint: "Optional short line for the spotlight. Leave empty to use the summary." },
+        { k: "imageAlt", label: "Describe the cover photo", hint: "For people using screen readers, like Officers at the Ningning launch in the Plaza Mayor." },
+        { k: "gallery", label: "More photos", type: "gallery" },
+        { k: "docs", label: "Documentation links", type: "lines", hint: "Optional. Links to the full documentation on social media, like the Facebook album or the Instagram post. One link per line, up to 4. Each shows as a button on the post with the network's logo." },
+      ] },
+    { key: "advisories", group: "Posts", path: "advisories", label: "Advisories", noun: "advisory", kind: "list", addTop: true,
+      intro: "The advisory repository on the Updates page: class suspensions, schedule changes and other official advisories. Newest first; pinned ones stay on top.",
+      title: it => it.title, meta: it => [it.pinned ? "Pinned" : "", it.number, it.category, it.date].filter(Boolean).join(" · "),
+      fields: [
+        { k: "category", label: "Category", type: "select", options: ["General", "Class suspension", "Weather", "Academic", "Schedule change", "Safety", "Elections", "Services"], req: 1 },
+        { k: "title", label: "Title", req: 1, hint: "Like Suspension of classes on December 2 due to Typhoon Ada." },
+        { k: "number", label: "Advisory number (optional)", hint: "Like CSC Advisory No. 12, s. 2026–2027." },
+        { k: "date", label: "Date issued", type: "date", req: 1 },
+        { k: "summary", label: "Summary", type: "textarea", req: 1, hint: "One or two sentences: what changed, when, and who it affects." },
+        { k: "url", label: "Link to the full advisory", type: "url", hint: "Optional https:// link, like the Facebook post or a Google Drive PDF." },
+        { k: "image", label: "Pubmat (optional)", type: "image", shape: "cover" },
+        { k: "imageAlt", label: "Describe the pubmat", hint: "For screen readers, like Advisory card announcing online classes." },
+        { k: "pinned", label: "Pin to the top", type: "check", hint: "Keeps this advisory first in the list, for ones still in effect." },
       ] },
     { key: "writings", group: "Posts", path: "writings", label: "Latest writing", noun: "piece", kind: "list", addTop: true,
       intro: "Statements, articles, essays and open letters on the Latest page. The newest also appears on the home page.",
@@ -156,13 +292,14 @@
         { k: "id", label: "Web address", hint: "The end of the link, like ningning-statement. Filled in from the title if left empty." },
       ] },
     { key: "latest", group: "Posts", path: "latest", label: "Home stories", noun: "story", kind: "list",
-      intro: "The cards under “In the loop, on campus” on the home page. Each links to an official post.",
+      intro: "The cards under “In the loop, on campus” on the home page. Each one leads to a page of this site or to another website.",
       title: it => it.title, meta: it => it.tag,
       fields: [
         { k: "tag", label: "Label", req: 1, hint: "A short topic, like Student welfare." },
         { k: "title", label: "Headline", req: 1 },
         { k: "text", label: "Short text", type: "textarea" },
-        { k: "url", label: "Link", type: "url", hint: "The official post (https://…)." }] },
+        { k: "url", label: "Where it goes", type: "url", req: 1, hint: "A page of this site like #grievance, #updates or #tiger-trace, or a full https:// link to another website (opens in a new tab)." },
+        { k: "linkText", label: "Button text", hint: "Like Go to the Grievance desk. Leave empty for Learn more." }] },
     { key: "tigerTrace", group: "Posts", path: "tigerTrace", label: "Tiger Trace", noun: "issue", kind: "list", addTop: true,
       intro: "One issue per month. The newest month shows as the latest issue.",
       title: it => it.title, meta: it => [it.issue ? "No. " + it.issue : "", it.month].filter(Boolean).join(" · "),
@@ -188,6 +325,17 @@
         { k: "url", label: "Link", type: "url", hint: "A Google Drive, Docs, Sheets, Canva or other https:// link. Leave empty to show Link coming soon." },
         { k: "access", label: "Who can see it", type: "select", values: [["", "All CSC members"], ["opro", "OPRO members (all OPRO committees)"], ["staff", "Admin, Marketing and Communications access only"]] }] },
     /* ---- Services ---- */
+    { key: "ujrf", group: "Members hub", label: "UJRF & Orbit", kind: "object",
+      intro: "The Unified Job Request Form section of the Members hub: its links, hours, steps and checklist.",
+      fromData: (X = D) => { const U = X.ujrf || {}; return { formUrl: U.formUrl && U.formUrl !== "#" ? U.formUrl : "", orbitUrl: U.orbitUrl && U.orbitUrl !== "#" ? U.orbitUrl : "", guidelinesUrl: U.guidelinesUrl && U.guidelinesUrl !== "#" ? U.guidelinesUrl : "", hours: U.hours || "", steps: clone(U.steps || []), checklist: clone(U.checklist || []) }; },
+      toContent: v => ({ "ujrf.formUrl": String(v.formUrl || "").trim() || "#", "ujrf.orbitUrl": String(v.orbitUrl || "").trim() || "#", "ujrf.guidelinesUrl": String(v.guidelinesUrl || "").trim() || "#", "ujrf.hours": v.hours || "", "ujrf.steps": v.steps || [], "ujrf.checklist": v.checklist || [] }),
+      fields: [
+        { k: "formUrl", label: "UJRF form link", type: "url", hint: "The Google Form members submit." },
+        { k: "orbitUrl", label: "CSC Orbit link", type: "url", hint: "The tracking sheet." },
+        { k: "guidelinesUrl", label: "Guidelines link", type: "url", hint: "Optional." },
+        { k: "hours", label: "Processing hours", hint: "Like Requests are processed 7 AM to 7 PM, Monday to Saturday." },
+        { k: "steps", label: "Steps", type: "steps" },
+        { k: "checklist", label: "Checklist", type: "lines", hint: "One item per line." }] },
     { key: "faqs", group: "Services", path: "faqs", label: "FAQs", noun: "question", kind: "grouped", groupNoun: "group",
       intro: "Questions are shown in groups on the FAQs page.", title: it => it.q, meta: () => "",
       fields: [
@@ -202,13 +350,41 @@
         { k: "text", label: "Description", type: "textarea" },
         { k: "type", label: "File type", type: "select", options: ["PDF", "DOCX", "XLSX", "PPTX", "Image", "Form", "Link", "File"] },
         { k: "url", label: "Link", type: "url", hint: "https://… (Google Drive works), or a page like #faqs." }] },
-    { key: "grievance", group: "Services", label: "Desk forms", kind: "object",
-      intro: "The Google Forms that the Grievance desk and the Lost and Found desk open.",
-      fromData: (X = D) => ({ grievanceForm: (X.studentServices || {}).grievanceForm || "", lostFoundForm: (X.studentServices || {}).lostFoundForm || "" }),
-      toContent: v => ({ "studentServices.grievanceForm": String(v.grievanceForm || "").trim(), "studentServices.lostFoundForm": String(v.lostFoundForm || "").trim() }),
+    { key: "grievance", group: "Services", label: "Desks & emails", kind: "object",
+      intro: "The Grievance desk, the Lost and Found desk and HR reports: the forms they open and the emails that receive them.",
+      fromData: (X = D) => { const SS = X.studentServices || {}, H = X.hr || {}; return { grievanceForm: SS.grievanceForm || "", redtagForm: SS.redtagForm || "", lostFoundForm: SS.lostFoundForm || "", grievanceEmail: SS.grievanceEmail || "", lostFoundEmail: SS.lostFoundEmail || "", lostFoundIntro: SS.lostFoundIntro || "", hrEmail: H.email || "", hrIntro: H.intro || "" }; },
+      toContent: v => ({ "studentServices.grievanceForm": String(v.grievanceForm || "").trim(), "studentServices.lostFoundForm": String(v.lostFoundForm || "").trim(),
+        "studentServices.grievanceEmail": String(v.grievanceEmail || "").trim(), "studentServices.redtagForm": String(v.redtagForm || "").trim(), "studentServices.lostFoundEmail": String(v.lostFoundEmail || "").trim(), "studentServices.lostFoundIntro": v.lostFoundIntro || "",
+        "hr.email": String(v.hrEmail || "").trim(), "hr.intro": v.hrIntro || "" }),
       fields: [
+        { k: "grievanceEmail", label: "Grievance desk email", type: "email", hint: "Receives grievances sent through the site's own form. Red-tagging reports go to the main email in Contact details." },
+        { k: "redtagForm", label: "Red-tagging report form link", hint: "Optional Google Form, starting with https://. Leave empty to use the site's own confidential form." },
+        { k: "lostFoundEmail", label: "Lost and found email", type: "email", hint: "Receives lost and found reports sent through the site's own form." },
+        { k: "lostFoundIntro", label: "Lost and found intro", type: "textarea", rows: 2 },
+        { k: "hrEmail", label: "HR reports email", type: "email", hint: "Receives the reports members file under Requests & reports." },
+        { k: "hrIntro", label: "Requests & reports intro", type: "textarea", rows: 2 },
         { k: "grievanceForm", label: "Grievance form link", hint: "The committee's Google Form, starting with https://. Leave empty to use the site's own request form instead." },
         { k: "lostFoundForm", label: "Lost and found form link", hint: "Opened by both I lost an item and I found an item. Leave empty to use the site's own request form instead." }] },
+    { key: "services", group: "Services", path: "serviceBoxes", label: "Service boxes", noun: "box", kind: "list",
+      intro: "The boxes on the Student Services page. Add one for a new service, link it to a page of the site or to another site, and drag or use the arrows to change the order. They're numbered in this order.",
+      title: it => it.title, meta: it => [it.featured ? "Highlighted" : "", it.link].filter(Boolean).join(" · "),
+      fields: [
+        { k: "title", label: "Title", req: 1, hint: "Like Grievance desk." },
+        { k: "text", label: "Short description", type: "textarea", rows: 2, req: 1 },
+        { k: "link", label: "Where it goes", type: "url", req: 1, hint: "A page of this site like #grievance or #faqs, or a full https:// link to another site (opens in a new tab)." },
+        { k: "featured", label: "Highlight this box", type: "check", hint: "Makes it the big navy box. Best for one box only." }] },
+    { key: "calls", group: "Services", path: "calls", label: "Partner & sponsor calls", noun: "call", kind: "list",
+      intro: "The partnership and sponsorship calls on the Partners page, with their pubmats and contact persons.",
+      title: it => it.title, meta: it => it.email,
+      fields: [
+        { k: "title", label: "Title", req: 1, hint: "Like Be one of our partners!" },
+        { k: "tag", label: "Label", hint: "Like Partnerships · Office of the Vice President." },
+        { k: "pitch", label: "Message", type: "textarea", rows: 3 },
+        { k: "email", label: "Email", type: "email", req: 1 },
+        { k: "image", label: "Pubmat", type: "image", shape: "flyer" },
+        { k: "imageAlt", label: "Describe the pubmat", hint: "For screen readers." },
+        { k: "contacts", label: "Contact persons", type: "contacts" },
+        { k: "id", label: "Web address", hint: "The end of the link, like partners. Filled in from the title if left empty." }] },
     { key: "found", group: "Services", path: "studentServices.foundItems", label: "Lost & found", noun: "found item", kind: "list", addTop: true,
       intro: "Items waiting to be claimed, shown on the Lost and found page. Leave out details only the owner should know.",
       title: it => it.item, meta: it => it.date,
@@ -235,6 +411,9 @@
       case "number": { const n = Number(v); return Number.isFinite(n) && n > 0 ? Math.round(n) : (v === "" || v === undefined ? "" : ""); }
       case "lines": case "paras": return (Array.isArray(v) ? v : []).slice(0, 60).map(x => str(x)).filter(x => x.trim());
       case "people": return (Array.isArray(v) ? v : []).slice(0, 80).filter(p => p && typeof p === "object").map(p => ({ role: str(p.role, 200), name: str(p.name, 200) }));
+      case "emails": return (Array.isArray(v) ? v : []).slice(0, 20).filter(p => p && typeof p === "object").map(p => ({ label: str(p.label, 120) || "Main", email: str(p.email, 200).trim() })).filter(p => p.email);
+      case "steps": return (Array.isArray(v) ? v : []).slice(0, 20).filter(p => p && typeof p === "object").map(p => ({ title: str(p.title, 200), text: str(p.text, 1000) })).filter(p => p.title || p.text);
+      case "contacts": return (Array.isArray(v) ? v : []).slice(0, 12).filter(p => p && typeof p === "object").map(p => { const o = { name: str(p.name, 200), role: str(p.role, 200), email: str(p.email, 200).trim() }; if (p.phone) o.phone = str(p.phone, 40); return o; }).filter(p => p.name);
       case "committees": return (Array.isArray(v) ? v : []).slice(0, 30).filter(c => c && typeof c === "object").map(c => ({
         name: str(c.name, 200),
         members: (Array.isArray(c.members) ? c.members : []).slice(0, 80).filter(m => m && typeof m === "object").map(m => ({ name: str(m.name, 200), role: str(m.role, 120) }))
@@ -257,6 +436,7 @@
   const ACC_KEYS = ["members", "admins", "marketing", "comms", "office", "owners"];
   const STAFF_KEYS = ["admins", "marketing", "comms"];
   const cleanValue = (L, v) => {
+    if (L.kind === "photos") return null;
     if (L.kind === "access") {
       if (!v || typeof v !== "object") return null;
       const o = {};
@@ -354,6 +534,9 @@
       case "textarea": return wrap(`${f.rich ? rtBar(id) : ""}<textarea ${common} rows="${f.rows || 4}"${f.rich ? ' class="is-rich"' : ""}>${esc(v)}</textarea>`, true);
       case "lines": return wrap(`<textarea ${common} rows="4">${esc((v || []).join("\n"))}</textarea>`, true);
       case "paras": return wrap(`<textarea ${common} rows="8">${esc((v || []).join("\n\n"))}</textarea>`, true);
+      case "emails": return wrap(`<textarea ${common} rows="3" spellcheck="false" placeholder="Main: ustcsc.office@gmail.com">${esc((v || []).map(p => `${p.label}: ${p.email}`).join("\n"))}</textarea><small class="admin-hint">One email per line, written as Label: email, like Main: ustcsc.officeofthesecretary@gmail.com.</small>`, true);
+      case "steps": return wrap(`<textarea ${common} rows="6" placeholder="Submit the UJRF: One form per project…">${esc((v || []).map(p => `${p.title}: ${p.text}`).join("\n"))}</textarea><small class="admin-hint">One step per line, written as Step name: what happens.</small>`, true);
+      case "contacts": return wrap(`<textarea ${common} rows="4" spellcheck="false" placeholder="Juan Dela Cruz | Director for Partnerships | juan.delacruz@ust.edu.ph">${esc((v || []).map(p => [p.name, p.role, p.email, p.phone].filter((x, i) => i < 3 || x).join(" | ")).join("\n"))}</textarea><small class="admin-hint">One person per line: Name | Position | email. A phone number can go last, after another |.</small>`, true);
       case "people": return wrap(`<textarea ${common} rows="5" placeholder="President: Juan Dela Cruz">${esc((v || []).map(p => `${p.role}: ${p.name}`).join("\n"))}</textarea><small class="admin-hint">One person per line, written as Position: Name.</small>`, true);
       case "select": if (f.values) return wrap(`<select ${common}>${f.values.map(([val, lab]) => `<option value="${esc(val)}"${val === (v || "") ? " selected" : ""}>${esc(lab)}</option>`).join("")}</select>`);
         return wrap(`<select ${common}>${f.options.map(o => `<option${o === v ? " selected" : ""}>${esc(o)}</option>`).join("")}${v && !f.options.includes(v) ? `<option selected>${esc(v)}</option>` : ""}</select>`);
@@ -369,7 +552,7 @@
               <button type="button" class="btn btn-ghost btn-sm" data-act="pick" data-pick="${id}-file">${u ? "Replace photo" : "Upload photo"}</button>
               <input type="file" accept="image/*" id="${id}-file" data-upload="image" data-shape="${f.shape || "cover"}" data-f="${esc(f.k)}" data-at="${at}" hidden>
               ${v ? `<button type="button" class="admin-mini admin-danger" data-act="imgclear" data-f="${esc(f.k)}" data-at="${at}">Remove photo</button>` : ""}
-              <small class="admin-hint">JPG or PNG, under ${PHOTO_MAX_MB} MB.</small>
+              <small class="admin-hint">JPG or PNG, under ${PHOTO_MAX_MB} MB. ${savedAs(f.shape)}</small>
               <details class="admin-linkbox"><summary>Use a link instead</summary>
                 <input type="url" ${common} inputmode="url" placeholder="https://" value="${esc(/^(data:|fsimg:)/.test(v || "") ? "" : v || "")}" data-imglink="1" aria-labelledby="${id}-l">
               </details>
@@ -389,7 +572,7 @@
               </figcaption></figure>`).join("") || '<p class="admin-empty">No extra photos yet.</p>'}</div>
           <button type="button" class="btn btn-ghost btn-sm" data-act="pick" data-pick="${id}-file"${list.length >= GALLERY_MAX ? " disabled" : ""}>+ Add photos</button>
           <input type="file" accept="image/*" multiple id="${id}-file" data-upload="gallery" data-f="${esc(f.k)}" data-at="${at}" hidden>
-          <small class="admin-hint">Up to ${GALLERY_MAX} more photos, so 5 in all with the main photo, each under ${PHOTO_MAX_MB} MB. They show under the story, and open larger when tapped.</small>
+          <small class="admin-hint">Up to ${GALLERY_MAX} more photos, so 5 in all with the main photo, each under ${PHOTO_MAX_MB} MB. ${savedAs("cover")} They show under the story, and open larger when tapped.</small>
         </div>`;
       }
       case "committees": {
@@ -407,8 +590,8 @@
         </div>`;
       }
       default: {
-        const t = { date: "date", month: "month", number: "number", url: "url" }[f.type] || "text";
-        return wrap(`<input type="${t}" ${common} value="${esc(v)}"${t === "number" ? ' min="1" step="1" inputmode="numeric"' : ""}${t === "url" ? ' inputmode="url" placeholder="https://"' : ""}>`);
+        const t = { date: "date", month: "month", number: "number", url: "url", email: "email" }[f.type] || "text";
+        return wrap(`<input type="${t}" ${common} value="${esc(v)}"${t === "number" ? ' min="1" step="1" inputmode="numeric"' : ""}${t === "url" ? ' inputmode="url" placeholder="https://"' : ""}${t === "email" ? ' spellcheck="false" autocomplete="off"' : ""}>`);
       }
     }
   };
@@ -418,7 +601,7 @@
     const thumbF = L.fields.find(f => f.type === "image"), thumb = thumbF && imgSrc(getK(it, thumbF.k) || "");
     return `
       <details class="admin-item" data-open-key="${openKey}"${openKeys.has(openKey) ? " open" : ""}>
-        <summary>${thumb ? `<img class="admin-item-thumb${thumbF.shape === "portrait" ? " is-portrait" : ""}" src="${esc(thumb)}" alt="">` : ""}<span class="admin-item-title">${esc(t)}</span>${m ? `<span class="admin-item-meta">${esc(m)}</span>` : ""}</summary>
+        <summary>${thumb ? `<img class="admin-item-thumb${thumbF.shape === "portrait" ? " is-portrait" : ""}" src="${esc(thumb)}" alt="">` : ""}<span class="admin-item-text"><span class="admin-item-title">${esc(t)}</span>${m ? `<span class="admin-item-meta">${esc(m)}</span>` : ""}</span></summary>
         ${fieldsHtml(L, it, at)}
         <div class="admin-item-actions">
           <button type="button" class="admin-mini" data-act="up" data-at="${at}"${idx === 0 ? " disabled" : ""}>Move up</button>
@@ -510,22 +693,71 @@
         </div>
         <div id="pp-body">${peopleHtml()}</div>
       </section>`;
-  const tabsHtml = () => GROUPS.filter(g => LISTS.some(l => l.group === g && canList(l))).map(g => `
-    <div class="admin-tabgroup" role="group" aria-label="${esc(g)}">
-      <span class="admin-tablabel">${esc(g)}</span>
+  // menu names and icons for each group (the group keys themselves decide who sees them)
+  const GROUP_NAME = { Access: "People & access", Home: "Home page", "Contact & links": "Contact & links", Council: "The Council page", Posts: "Posts & updates", "Members hub": "Members hub", Services: "Student services" };
+  const GI = d => `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="${d}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  const GROUP_ICON = {
+    Access: GI("M16 19v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 17.5V19M10 10.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6M20 19v-1.5a3.5 3.5 0 0 0-2.5-3.35M15.5 4.6a3 3 0 0 1 0 5.8"),
+    Home: GI("M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z"),
+    "Contact & links": GI("M4 6h16v12H4zM4 7l8 6 8-6"),
+    Council: GI("M4 20h16M6 20v-8M10 20v-8M14 20v-8M18 20v-8M3 9.5 12 4l9 5.5z"),
+    Posts: GI("M6 4h9l4 4v12H6zM14.5 4v4.5H19M9 12.5h7M9 16h7"),
+    "Members hub": GI("M12 3.5 19 6v5.5c0 4.3-3 7.6-7 9-4-1.4-7-4.7-7-9V6z"),
+    Services: GI("M5 5h6v6H5zM13 5h6v6h-6zM5 13h6v6H5zM13 13h6v6h-6z")
+  };
+  const gName = g => GROUP_NAME[g] || g;
+  let menuQ = "";
+  const tabsHtml = () => {
+    const groups = GROUPS.filter(g => LISTS.some(l => l.group === g && canList(l)));
+    const many = LISTS.filter(canList).length > 8;
+    return `<label class="admin-jump"><span>Section</span><select id="admin-jump" aria-label="Section to edit">${groups.map(g => `<optgroup label="${esc(gName(g))}">${LISTS.filter(l => l.group === g && canList(l)).map(l => `<option value="${l.key}"${l.key === active ? " selected" : ""}>${esc(l.label)}${isDirty(l.key) ? " •" : ""}</option>`).join("")}</optgroup>`).join("")}</select></label>`
+      + (many ? `<label class="admin-menufind"><span class="sr-only">Find a section</span><input type="search" id="admin-menufind" placeholder="Find a section…" value="${esc(menuQ)}" autocomplete="off"></label>` : "")
+      + groups.map(g => `
+    <div class="admin-tabgroup" role="group" aria-label="${esc(gName(g))}">
+      <span class="admin-tablabel">${GROUP_ICON[g] || ""}<span>${esc(gName(g))}</span></span>
       ${LISTS.filter(l => l.group === g && canList(l)).map(l => `<button type="button" class="chip${l.key === active ? " is-active" : ""}" aria-pressed="${l.key === active}" data-tab="${l.key}">${esc(l.label)}${isDirty(l.key) ? '<span class="admin-dot" aria-label=" (unsaved)"></span>' : ""}</button>`).join("")}
-    </div>`).join("");
+    </div>`).join("") + `<p class="admin-menunone" id="admin-menunone" hidden>No section matches.</p>`;
+  };
+  const filterMenu = () => {
+    const q = menuQ.trim().toLowerCase(); let any = 0;
+    $$(".admin-tabgroup", tabsEl).forEach(gr => {
+      const groupHit = q && gr.getAttribute("aria-label").toLowerCase().includes(q);
+      let n = 0;
+      $$("[data-tab]", gr).forEach(b => { const hit = !q || groupHit || b.textContent.toLowerCase().includes(q); b.hidden = !hit; if (hit) n++; });
+      gr.hidden = !n; any += n;
+    });
+    const none = $("#admin-menunone"); if (none) none.hidden = !!any;
+  };
+  document.addEventListener("input", e => { if (e.target.id === "admin-menufind") { menuQ = e.target.value; filterMenu(); } });
+  // where each section shows on the site (opens in a new tab so unsaved work stays here)
+  const VIEW_ON_SITE = { home: "#home", contact: "#directory", social: "#home", offices: "#directory", lsc: "#directory", site: "#council", officers: "#council", centralBoard: "#council", adviser: "#council", pastCouncils: "#council",
+    posts: "#updates", announcements: "#updates", writings: "#latest", advisories: "#updates", latest: "#home", tigerTrace: "#tiger-trace", processes: "#members", ujrf: "#members", faqs: "#faqs", downloads: "#downloads", grievance: "#services", services: "#services", calls: "#partners", found: "#lost-found" };
+  const findQ = {};
+  const applyFind = () => {
+    const inp = $("#admin-find"); if (!inp) return;
+    const q = inp.value.trim().toLowerCase(); findQ[active] = inp.value;
+    let shown = 0;
+    $$(".admin-list > .admin-item", editorEl).forEach(d => { const hit = !q || d.querySelector("summary").textContent.toLowerCase().includes(q) || d.open; d.hidden = !hit; if (hit) shown++; });
+    let none = $("#admin-find-none");
+    if (!none) { none = document.createElement("p"); none.id = "admin-find-none"; none.className = "admin-empty"; inp.parentElement.after(none); }
+    none.hidden = !(q && !shown); none.textContent = `Nothing matches “${inp.value.trim()}”.`;
+  };
+  document.addEventListener("input", e => { if (e.target.id === "admin-find") applyFind(); });
   const renderEditor = () => {
     if (!canList(byKey[active])) { const first = LISTS.find(canList); if (!first) { tabsEl.innerHTML = ""; editorEl.innerHTML = '<p class="admin-empty">Your account has no Admin tabs.</p>'; return; } active = first.key; }
     const L = byKey[active], val = work[active];
-    tabsEl.innerHTML = tabsHtml();
-    const info = shared[active] && shared[active].updatedAt
+    const hadFocus = document.activeElement && document.activeElement.id === "admin-menufind";
+    tabsEl.innerHTML = tabsHtml(); filterMenu();
+    if (hadFocus) { const f = $("#admin-menufind"); f.focus(); f.setSelectionRange(f.value.length, f.value.length); }
+    const info = L.kind === "photos" ? "" : shared[active] && shared[active].updatedAt
       ? `<p class="note admin-saved" data-saved-by="${esc(shared[active].updatedBy || "")}">Last saved ${esc(when(shared[active].updatedAt))}<span class="admin-by"></span>.</p>`
       : `<p class="note">Showing the content built into the site files. Nothing has been saved here yet.</p>`;
     let body;
     if (L.kind === "access") {
       ensureRoster();
       body = accessHtml(val);
+    } else if (L.kind === "photos") {
+      body = photosHtml();
     } else if (L.kind === "object") {
       body = `<div class="admin-object">${fieldsHtml(L, val, "o")}</div>` + (L.key === "site" && isFullNow() ? newTermHtml() : "");
     } else if (L.kind === "list") {
@@ -546,7 +778,10 @@
           <button type="button" class="btn btn-ghost btn-sm" data-act="add" data-at="g${gi}">+ Add ${L.noun}</button>
         </section>`).join("") + `<button type="button" class="btn btn-primary btn-sm admin-add" data-act="gadd">+ Add ${L.groupNoun}</button>`;
     }
-    editorEl.innerHTML = `<div class="admin-intro"><h2>${esc(L.label)}</h2><p>${esc(L.intro)}</p>${info}</div>${body}`;
+    const view = VIEW_ON_SITE[L.key];
+    const find = L.kind === "list" && val.length > 6 ? `<label class="admin-find"><span class="sr-only">Find in ${esc(L.label)}</span><input type="search" id="admin-find" placeholder="Find in ${esc(L.label.toLowerCase())}…" value="${esc(findQ[L.key] || "")}" autocomplete="off"></label>` : "";
+    editorEl.innerHTML = `<div class="admin-intro"><div class="admin-intro-top"><h2>${esc(L.label)}</h2>${view ? `<a class="admin-view" href="${view}" target="_blank" rel="noopener">See it on the site ↗</a>` : ""}</div><p>${esc(L.intro)}</p>${info}</div>${find}${body}`;
+    applyFind();
     fillNames();
     refreshBar();
   };
@@ -584,6 +819,9 @@
       case "lines": return raw.split("\n").map(s => s.trim()).filter(Boolean);
       case "paras": return raw.split(/\n\s*\n/).map(s => s.trim()).filter(Boolean);
       case "people": return raw.split("\n").map(s => s.trim()).filter(Boolean).map(s => { const i = s.indexOf(":"); return i > -1 ? { role: s.slice(0, i).trim(), name: s.slice(i + 1).trim() } : { role: "", name: s }; });
+      case "emails": return raw.split("\n").map(s => s.trim()).filter(Boolean).map(s => { const m = /^(.*?):\s*(\S+@\S+)$/.exec(s); return m ? { label: m[1].trim() || "Main", email: m[2].trim() } : { label: "Main", email: s.replace(/^.*?:\s*/, "").trim() }; });
+      case "steps": return raw.split("\n").map(s => s.trim()).filter(Boolean).map(s => { const i = s.indexOf(":"); return i > -1 ? { title: s.slice(0, i).trim(), text: s.slice(i + 1).trim() } : { title: s, text: "" }; });
+      case "contacts": return raw.split("\n").map(s => s.trim()).filter(Boolean).map(s => { const [name, role, email, phone] = s.split("|").map(x => (x || "").trim()); const o = { name: name || "", role: role || "", email: email || "" }; if (phone) o.phone = phone; return o; });
       case "number": return raw === "" ? "" : Math.round(Number(raw));
       default: return raw;
     }
@@ -704,6 +942,7 @@
     const b = e.target.closest("[data-act]"); if (!b) return;
     const L = byKey[active], act = b.dataset.act, at = b.dataset.at || "";
     const val = work[active];
+    if (act.startsWith("ps-")) return;   // photo storage: handled below
     if (act.startsWith("acc-")) { accessAction(act, b); return; }
     if (act.startsWith("pp-")) { peopleAction(act, b); return; }
     if (act === "pick") { const inp = document.getElementById(b.dataset.pick); if (inp) inp.click(); return; }
@@ -750,7 +989,12 @@
   tabsEl.addEventListener("click", e => {
     const b = e.target.closest("[data-tab]"); if (!b) return;
     active = b.dataset.tab; openKeys = new Set(); renderEditor();
-    editorEl.scrollIntoView({ block: "start", behavior: "smooth" });
+    if (matchMedia("(max-width: 1099px)").matches) editorEl.scrollIntoView({ block: "start", behavior: "smooth" });
+    else scrollTo({ top: Math.min(scrollY, $("#admin-app").getBoundingClientRect().top + scrollY - 90), behavior: "smooth" });
+  });
+  tabsEl.addEventListener("change", e => {
+    if (e.target.id !== "admin-jump") return;
+    active = e.target.value; openKeys = new Set(); renderEditor();
   });
 
   /* ================= people list: names, offices, positions ================= */
@@ -1112,14 +1356,16 @@
         const target = 4 / 5;
         if (w / h > target) { const nw = h * target; sx = (w - nw) / 2; w = nw; } else { const nh = w / target; sy = (h - nh) * 0.12; h = nh; }
       }
-      const live = !!assets;
-      const max = shape === "portrait" ? (live ? 900 : 600) : shape === "flyer" ? (live ? 2000 : 1300) : (live ? 1600 : 1100);
+      const live = !!assets, db = live && dbPhotos();
+      // database photos (free plan) are sized to last for years: about 60–90 KB portraits,
+      // 150–250 KB wide photos and 300–450 KB flyers (big enough to read the small print)
+      const max = shape === "portrait" ? (db ? 720 : live ? 900 : 600) : shape === "flyer" ? (db ? 1800 : live ? 2000 : 1300) : (db ? 1400 : live ? 1600 : 1100);
       const s = Math.min(1, max / Math.max(w, h));
       const c = document.createElement("canvas"); c.width = Math.round(w * s); c.height = Math.round(h * s);
       const ctx = c.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height);
       ctx.drawImage(im, sx, sy, w, h, 0, 0, c.width, c.height);
       URL.revokeObjectURL(url);
-      c.toBlob(b => b ? resolve(b) : reject(new Error("encode")), "image/jpeg", live ? 0.85 : 0.78);
+      c.toBlob(b => b ? resolve(b) : reject(new Error("encode")), "image/jpeg", db ? (shape === "flyer" ? 0.8 : 0.78) : live ? 0.85 : 0.78);
     };
     im.onerror = () => { URL.revokeObjectURL(url); reject(new Error("read")); };
     im.src = url;
@@ -1153,6 +1399,8 @@
       : code === "quota_or_state" ? "The site's photo storage is full. Remove photos that are no longer used, then try again."
       : code === "too_large" ? `That photo is ${err.size ? mb(err.size) + " MB" : "too large"}. Use one under ${PHOTO_MAX_MB} MB.`
       : code === "rate_limited" ? "Too many uploads at once. Wait a moment, then try again."
+      : code === "unavailable" ? "The upload is taking too long. Check your internet connection, then try again."
+      : code === "permission_denied" ? "The site didn't accept the photo. Log out and sign in again. If it keeps happening, check that the newest database rules are published in Firebase."
       : "That photo couldn't be added. Try another file.";
   };
   editorEl.addEventListener("change", async e => {
@@ -1250,6 +1498,7 @@
   /* ================= checking before saving ================= */
   const problems = (L, val) => {
     const out = [];
+    const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (L.kind === "access") return out;   // checked as each address is added
     const check = (it, at) => L.fields.forEach(f => {
       const v = getK(it, f.k);
@@ -1259,7 +1508,12 @@
       else if (f.type === "image" && !okImg(String(v || "").trim())) out.push({ at, f: f.k, msg: "Use a photo link starting with https://, or upload a photo." });
       else if (f.type === "month" && v && !/^\d{4}-\d{2}$/.test(v)) out.push({ at, f: f.k, msg: "Pick a month." });
       else if (f.type === "date" && v && !/^\d{4}-\d{2}-\d{2}$/.test(v)) out.push({ at, f: f.k, msg: "Pick a date." });
-      else if ((f.k === "video" || f.k === "ctaUrl" || f.k === "grievanceForm" || f.k === "lostFoundForm") && v && !/^https:\/\/\S+$/i.test(String(v).trim())) out.push({ at, f: f.k, msg: "Paste a full link starting with https://." });
+      else if ((f.type === "email" || f.k === "main") && v && !EMAIL_RE.test(String(v).trim())) out.push({ at, f: f.k, msg: "That doesn't look like an email address." });
+      else if (f.k === "docs" && Array.isArray(v) && v.some(x => !/^https:\/\/\S+$/i.test(String(x).trim()))) out.push({ at, f: f.k, msg: "Each line needs a full link starting with https://." });
+      else if (f.k === "docs" && Array.isArray(v) && v.length > 4) out.push({ at, f: f.k, msg: "Up to 4 documentation links." });
+      else if (f.type === "emails" && Array.isArray(v) && v.some(x => !EMAIL_RE.test(x.email))) out.push({ at, f: f.k, msg: "One of these isn't an email. Write each line as Label: email." });
+      else if (f.type === "contacts" && Array.isArray(v) && v.some(x => x.email && !EMAIL_RE.test(x.email))) out.push({ at, f: f.k, msg: "Check the emails: write each line as Name | Position | email." });
+      else if ((f.k === "video" || f.k === "ctaUrl" || f.k === "grievanceForm" || f.k === "lostFoundForm" || f.k === "redtagForm") && v && !/^https:\/\/\S+$/i.test(String(v).trim())) out.push({ at, f: f.k, msg: "Paste a full link starting with https://." });
     });
     if (L.kind === "object") check(val, "o");
     else if (L.kind === "list") val.forEach((it, i) => check(it, `${i}`));
@@ -1275,7 +1529,7 @@
       const seen = {};
       val.forEach((t, i) => { if (t.month) { if (seen[t.month] !== undefined) out.push({ at: `${i}`, f: "month", msg: "Another issue already uses this month. Tiger Trace is one issue per month." }); seen[t.month] = i; } });
     }
-    if (L.key === "writings") {
+    if (L.key === "writings" || L.key === "calls") {
       const seen = {};
       val.forEach((w, i) => {
         if (!w.id) w.id = slugify(w.title);

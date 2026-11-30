@@ -64,7 +64,7 @@ service cloud.firestore {
     // Owners and Admin: everything (only owners can add or remove owners).
     function canSave(key) {
       return isAdmin()
-        || (key in ['posts', 'writings', 'advisories', 'latest', 'tigerTrace'] && (isMarketing() || isComms()))
+        || (key in ['posts', 'announcements', 'writings', 'advisories', 'latest', 'tigerTrace'] && (isMarketing() || isComms()))
         || (key in ['faqs', 'downloads', 'grievance', 'found', 'calls', 'services'] && isComms());
     }
 
@@ -78,9 +78,9 @@ service cloud.firestore {
     match /data/site/content/{key} {
       allow read: if true;
       allow create, update: if key in ['access', 'home', 'site', 'officers', 'centralBoard', 'adviser',
-            'pastCouncils', 'posts', 'writings', 'advisories', 'latest', 'tigerTrace', 'processes',
+            'pastCouncils', 'posts', 'announcements', 'writings', 'advisories', 'latest', 'tigerTrace', 'processes',
             'faqs', 'downloads', 'grievance', 'found', 'calls', 'services',
-            'contact', 'social', 'offices', 'lsc', 'ujrf']
+            'contact', 'social', 'offices', 'lsc', 'ujrf', 'chat']
         && request.resource.data.keys().hasOnly(['value', 'updatedAt', 'updatedBy'])
         && canSave(key)
         && (key != 'access' || isOwner() || ownersKept());
