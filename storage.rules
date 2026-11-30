@@ -1,0 +1,77 @@
+rules_version = '2';
+// UST CSC Website — who may upload photos (Cloud Storage for Firebase).
+// Paste this whole file into Firebase console → Storage → Rules, then Publish.
+// When asked, allow Storage to read Firestore: it checks the same role lists.
+service firebase.storage {
+  match /b/{bucket}/o {
+    // ---- who is signed in ----
+    function signedIn() {
+      return request.auth != null && request.auth.token.email != null
+        && request.auth.token.email_verified == true;
+    }
+    function me() { return hashing.sha256(request.auth.token.email.lower()).toHexString().lower(); }
+    function atUst() { return request.auth.token.email.lower().matches('.*@ust[.]edu[.]ph$'); }
+
+    // ---- the role lists: Admin's "Members access" once saved, these until then ----
+    // (the same SHA-256 lists as js/data.js; only the hashes, never the emails)
+    function startOwners() { return [
+        'fb81bb657415de81bdc091d5cb9523ce9ba21f882c95724dc917ad8976c74ee5',
+        '2ebdd213b385057bd3971cd23fc20fbe0c6404bb142660e6b1cf7becb9f53702'
+      ]; }
+    function startAdmins() { return [
+        'b9440fad199ba1e47229f4b7c915c23ddf36027b2d183ad0831bc8d13169c887',
+        'b30aabfc1e98c47eafc8a276a976c31d35bde974a73c25b6af9b1199d37d0e9d',
+        '0757cb1802ab472a3b2c2af10c3166778e669bb472951a3d43b88a47bd2cca2b'
+      ]; }
+    function startMarketing() { return [
+        '7556b0d8c2a2509c0c149f082e66f067bb5533e3274159cfe5da95cb13300147',
+        '1b321004fbe2150b36534ba3d2db42b4f7db85bca0e15514128d18ea82ab575b',
+        'd493d3782c6961ce86471087691cadbc2e80e26945f45f94ca9c909c3aa04573',
+        '1ccfc3658e39d18b6556485385a7b3c48446fbac7eb8dee730bd69c72906c208',
+        'ed0150a117024f6bb87c9f86070abc65477c19fbec5bac1269de109cb1dc9b9e',
+        'cbc64b1dc95689d46c1ebca99af6efcdbde1882da29d6f4453dd30ba43bae71d',
+        '4d5f9981d4495f3acab3d68b8f0a06e7d11fcbf7a01577f0dd230e0dc9dd82b4',
+        '8f8b90d344c30d697643f786c3771982d7143efcfa9ad7571e4073eb01460035',
+        '5ab3aa82e780393af275cfef2aa8528cecde70d4660de2171f03928358d844fe',
+        'f9920bb551eb677e1e7fc3480fde87d186117d9c3bd278f573000668b6e1f8db',
+        '28a6cdb95038edb084c4c3e010e9906e9972b33937187cfdf7ebc85c848b012e',
+        '8106cc970de01600ef8fd7b3d1d6e5fe6f6d1816edbe5f77da24b6b8ac8816eb',
+        'ec7d8493e21d714694efcf5b3b5ef78e359894028d3fbe3c1ea26ba8d9335460'
+      ]; }
+    function startComms() { return [
+        'bc7860bcc252863069978134482c9dfd09dd824f6ab2074dd74fcc2a89abb09a',
+        '96e65dba8e647aa17cc321f07ae40f2e790b9480a47e37507cfb5d4487ce6c90',
+        '59c7ca5987d3a4c3d3d8e2a5741d6390fba81f59ef60f8b434a8f6eddbd1a22f',
+        '475b116dd8f8b9e33f8c9aa2c3eb6e61aaed1458651e4bb6a80e652d09aa53ac',
+        '8984bb8b247820689af00948b6e4482c9b9462c0e872115108c655c25eb6c63d',
+        '5ff6947b7de36a88e6cf9810c732d108b2e97aa55adec60d97f88f430eda7671',
+        '8191ed8a308e5368c042a256689e76cc0c5ecfce9efa2d32da01d2bb55ca9042',
+        '986b5d8b2eb28987715f44b12e875540457e8b04d85fcb1df296b9deb3ba5ce3',
+        '6887ed0a2afc7542e01f9b0518dfa72e74db8127992424316c896fe0c2dc3592',
+        '592eb2f6d9b3130727095a253a73359f608b5df6f9baf3ea5fc8fbdafe723670',
+        '32e323a72b1ab0acb1cdfd5e64ccd7165b6eb0c55e66a0e57713a58ab7706462'
+      ]; }
+
+    function accPath() { return /databases/(default)/documents/data/site/content/access; }
+    function list(name, start) {
+      return firestore.exists(accPath()) ? firestore.get(accPath()).data.value[name] : start;
+    }
+    function isStaff() {
+      return signedIn() && (me() in list('owners', startOwners())
+        || (atUst() && (me() in list('admins', startAdmins())
+          || me() in list('marketing', startMarketing())
+          || me() in list('comms', startComms()))));
+    }
+
+    match /uploads/{file} {
+      allow read: if true;
+      allow create: if isStaff()
+        && request.resource.size < 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+      allow update, delete: if false;
+    }
+    match /{path=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -1996,6 +1996,48 @@ textarea.is-rich { border-top-left-radius: 0; border-top-right-radius: 0; }
 .setup-public { display: none; }
 #hub-preview[hidden] + .setup-public, #admin-preview[hidden] + .setup-public { display: block; }
 
+/* ---------- menu: links across the top on computers and iPads, three lines on phones ---------- */
+@media (min-width: 761px) {
+  .site-header .nav-toggle { display: none; }
+  .site-header .header-inner { flex-wrap: wrap; justify-content: flex-start; column-gap: .5rem; row-gap: 0; }
+  .site-header .brand, .site-header .search-btn, .site-header .lang-btn, .site-header .members-btn { order: 0; }
+  .site-header .site-nav {
+    display: flex; position: static; flex-direction: row; align-items: center; flex-wrap: nowrap;
+    width: auto; margin: 0; padding: 0; gap: .1rem; background: none; box-shadow: none; border: 0; border-radius: 0;
+  }
+  .site-header .site-nav a { min-height: 40px; padding: .45rem .6rem; font-size: .88rem; border-radius: 8px; }
+  .site-header .site-nav a.is-current { border-radius: 0; box-shadow: inset 0 -3px 0 var(--sky); }
+  .site-header .site-nav .lang-menu { display: none; }
+  .site-header .lang-btn { display: inline-flex; margin-left: .4rem; }
+  .site-header .search-btn { margin-left: auto; width: 40px; height: 40px; }
+  .site-header .lang-btn + .members-btn { margin-left: .4rem; }
+}
+/* big screens: one row (logo, links, search, language, Members) */
+@media (min-width: 1281px) {
+  .site-header .site-nav { margin-left: auto; }
+  .site-header .search-btn { margin-left: .75rem; }
+}
+@media (min-width: 1281px) and (max-width: 1440px) {
+  .site-header .site-nav a { padding: .42rem .45rem; font-size: .84rem; }
+  .site-header .brand-text small { display: none; }
+}
+/* iPads and small laptops: links get their own row under the logo */
+@media (min-width: 761px) and (max-width: 1280px) {
+  .site-header .brand-text { display: flex; }
+  .site-header .site-nav {
+    order: 10; flex: 1 0 100%; justify-content: safe center; overflow-x: auto; scrollbar-width: none;
+    margin-top: .55rem; padding-top: .35rem; border-top: 1px solid var(--line);
+  }
+  .site-header .site-nav::-webkit-scrollbar { display: none; }
+  .site-header .header-inner { padding-bottom: .2rem; }
+}
+@media (min-width: 761px) and (max-width: 900px) {
+  .site-header .site-nav a { padding: .45rem .5rem; font-size: .84rem; }
+}
+
+/* social icons: same circle, same icon size for every network */
+.site-footer .social a svg { width: 20px; height: 20px; display: block; }
+
 </style>
 </head>
 <body>
@@ -2261,6 +2303,7 @@ textarea.is-rich { border-top-left-radius: 0; border-top-right-radius: 0; }
         </div>
       </div>
       <div class="wrap section">
+        <h2 class="sr-only">Events</h2>
         <div class="card-grid" id="events-list"></div>
         <div class="empty-state" id="events-empty" hidden>
           <strong>No upcoming events posted yet.</strong>
@@ -2975,17 +3018,63 @@ window.CSC_DATA = {
   // Downloads page (public). url: a Google Drive share link set to "Anyone with the link"
   // (or a file in assets/). Leave url "" to show "Coming soon".
   downloads: [
-    { group: "Governance", items: [
-      { title: "CSC Constitution", text: "The 2003 Student Government Constitution of the University of Santo Tomas. Opens with a UST Google account.", type: "PDF", url: "https://drive.google.com/file/d/1EszWUtBLJrfc7ifuU-rIcOcm2qGTwzrY/view" },
-      { title: "UST CSC Central Board Internal Rules", text: "The Central Board's rules of procedure, adopted in 2022. Opens with a UST Google account.", type: "PDF", url: "https://drive.google.com/file/d/1Jjr6XWb2n1LooTp5enhm3m5qutoLzb3Z/view" },
-      { title: "UST Student Handbook (Revised 2026)", text: "The University's policies, rules and regulations for students.", type: "PDF", url: "https://www.ust.edu.ph/wp-content/uploads/2026/08/UST-Student-Handbook-Revised-2026.pdf" },
-      { title: "UST STRAW Guidebook", text: "The guidebook for student grievances. Opens with a UST Google account.", type: "PDF", url: "https://drive.google.com/file/d/1JgHiFemLzZ6KPRvwX5gnQ-FZohsxctaQ/view" },
-      { title: "USEC", text: "From the UST CSC downloadables page.", type: "Page", url: "https://sites.google.com/ust.edu.ph/ust-csc/downloadables#h.zb1qqf2dp2k8" },
-      { title: "Magna Carta for Students", text: "The rights and welfare of every Thomasian student.", type: "PDF", url: "" }
-    ] },
-    { group: "Reports", items: [
-      { title: "Tiger Trace issues", text: "The council's monthly transparency series.", type: "Page", url: "#tiger-trace" }
-    ] }
+    {
+      "group": "Governance",
+      "items": [
+        {
+          "title": "CSC Constitution",
+          "type": "PDF",
+          "url": "https://drive.google.com/file/d/1EszWUtBLJrfc7ifuU-rIcOcm2qGTwzrY/view",
+          "text": "The 2003 Student Government Constitution of the University of Santo Tomas. Opens with a UST Google account."
+        },
+        {
+          "title": "UST CSC Central Board Internal Rules",
+          "type": "PDF",
+          "url": "https://drive.google.com/file/d/1Jjr6XWb2n1LooTp5enhm3m5qutoLzb3Z/view",
+          "text": "The Central Board's rules of procedure, adopted in 2022. Opens with a UST Google account."
+        },
+        {
+          "title": "Magna Carta for Students",
+          "type": "PDF",
+          "url": "",
+          "text": "The rights and welfare of every Thomasian student."
+        }
+      ]
+    },
+    {
+      "group": "Forms and guides",
+      "items": [
+        {
+          "title": "UST Student Handbook (Revised 2026)",
+          "type": "PDF",
+          "url": "https://www.ust.edu.ph/wp-content/uploads/2026/08/UST-Student-Handbook-Revised-2026.pdf",
+          "text": "The University's policies, rules and regulations for students."
+        },
+        {
+          "title": "UST STRAW Guidebook",
+          "type": "PDF",
+          "url": "https://drive.google.com/file/d/1JgHiFemLzZ6KPRvwX5gnQ-FZohsxctaQ/view",
+          "text": "The guidebook for student grievances. Opens with a UST Google account."
+        },
+        {
+          "title": "USEC",
+          "type": "Page",
+          "url": "https://sites.google.com/ust.edu.ph/ust-csc/downloadables#h.zb1qqf2dp2k8",
+          "text": "From the UST CSC downloadables page."
+        }
+      ]
+    },
+    {
+      "group": "Reports",
+      "items": [
+        {
+          "title": "Tiger Trace issues",
+          "type": "Page",
+          "url": "#tiger-trace",
+          "text": "The council's monthly transparency series."
+        }
+      ]
+    }
   ],
 
   // Partnerships and sponsorships — shown on the Contact page
@@ -3359,7 +3448,18 @@ window.CSC_DATA = {
 
   // Projects & News — newest first. type: "Project" | "Announcement" | "Event"
   // Optional: image (cover photo), gallery (list of photos), body (full text; blank line = new paragraph).
-  posts: [],
+  posts: [
+    {
+      "type": "Event",
+      "title": "Beyond the Arch",
+      "date": "2026-11-27",
+      "summary": "Where learning goes beyond the classroom through workshops and activities that bring your interests into play. Thomasians explored a new hobby, pick up a skill, and connect with fellow Thomasians!",
+      "body": "Beyond the Arch is a student welfare project of the UST Central Student Council, created for the whole Thomasian community. It grows from the belief that the Thomasian experience goes beyond academics: every student is more than their grades, deadlines, and responsibilities.\n\nThe project gives students from every college, faculty, and institute a space to pause, recharge, and rediscover the joy of doing something just for themselves. Through creative and restorative activities, Beyond the Arch encourages Thomasians to express themselves, connect with one another, and put their well-being first in the middle of a demanding university life.\n\nWith Beyond the Arch, the CSC affirms its commitment to serving the student body both inside the classroom and beyond it. It cares for each student's mind, heart, and overall well-being, because a Thomasian who is cared for is a Thomasian who can truly thrive.",
+      "image": "",
+      "imageAlt": "",
+      "gallery": []
+    }
+  ],
 
   // Home page "The latest" cards (links go to Facebook)
   latest: [
@@ -3371,7 +3471,19 @@ window.CSC_DATA = {
   // Latest — writing by the council: statements, articles, essays, open letters,
   // literary pieces. Newest first. body: full text, blank line = new paragraph.
   // id: short web address for the piece (letters, numbers and dashes).
-  writings: [],
+  writings: [
+    {
+      "id": "statement-against-pax-silica",
+      "kind": "Statement",
+      "title": "Statement Against Pax Silica",
+      "date": "2026-11-25",
+      "author": "UST Central Student Council Executive Board",
+      "summary": "",
+      "body": "",
+      "image": "",
+      "imageAlt": ""
+    }
+  ],
 
   // Tiger Trace — monthly series, one issue per month. Newest first.
   // month: "YYYY-MM". file: link to the issue (PDF in assets/ or a Google Drive link).
@@ -3380,6 +3492,16 @@ window.CSC_DATA = {
   // Members hub — internal processes. Point each url at a file or folder in
   // Google Drive shared ONLY with CSC members (UST accounts). The site lists
   // the links; Google's sharing settings are what keep the content private.
+  // Live saves on the GitHub Pages site (Firebase). Not a password: Firebase web
+  // configs are public by design. Who may save is set by firestore.rules.
+  firebase: {
+    apiKey: "AIzaSyAwmuarb4Q2XddOV9l7a4jzpcOtDLlAbeA",
+    authDomain: "csc-website-d5907.firebaseapp.com",
+    projectId: "csc-website-d5907",
+    storageBucket: "csc-website-d5907.firebasestorage.app",
+    messagingSenderId: "734383736192",
+    appId: "1:734383736192:web:c2416e1d4125a3b1a1ed65"
+  },
   members: {
     // Sign-in for the Members hub.
     //  googleClientId: create one at console.cloud.google.com → APIs & Services →
@@ -3762,6 +3884,8 @@ window.CSC_DATA = {
         "32e323a72b1ab0acb1cdfd5e64ccd7165b6eb0c55e66a0e57713a58ab7706462"
       ],
       allowOpro: true,
+      // largest photo file Admin accepts, in MB (photos are shrunk before saving)
+      photoMaxMb: 10,
       sessionHours: 8
     },
     processes: [
@@ -3909,13 +4033,11 @@ window.CSC_SETUP_OK = () => !!(window.claude && typeof window.claude.use === "fu
 window.CSC_FIL = {
   // header, menu, search
   "Central Student Council": "Central Student Council",
-  "Home": "Tahanan",
   "Student Services": "Serbisyo",
   "Updates": "Balita",
   "Latest": "Pinakabago",
   "Events": "Kaganapan",
   "Downloads": "Download",
-  "FAQs": "Tanong",
   "The Council": "Konseho",
   "Search the site": "Maghanap sa site",
   "Close": "Isara",
@@ -4121,7 +4243,10 @@ window.CSC_FIL = {
   const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
   const daysUntil = iso => { const [y, m, d] = String(iso).split("-").map(Number); const t = new Date(); t.setHours(0, 0, 0, 0); return Math.round((new Date(y, m - 1, d) - t) / 864e5); };
   const ASSETS = window.CSC_ASSETS || {};
-  const src = u => ASSETS[u] || safeUrl(u);
+  // photos kept in the site's database on GitHub Pages ("fsimg:…") load a moment later
+  const src = u => ASSETS[u] || (/^fsimg:[a-z0-9]{6,40}$/i.test(String(u || "")) ? (window.CSC_IMG ? window.CSC_IMG(u) : "") : safeUrl(u));
+  const GALLERY_MAX = 4;   // plus the main photo: 5 photos per story
+  const gal = it => ((it && it.gallery) || []).slice(0, GALLERY_MAX);
   const dp = path => ` data-path="${path}"`;
   const sampleTag = () => "";   // sample entries were removed; kept so older saved items still render
 
@@ -4150,13 +4275,18 @@ window.CSC_FIL = {
   renderBinds();
 
   /* ---------- social links ---------- */
-  // round icon buttons; any other network falls back to its first letter
+  // round icon buttons with each network's own mark (from Simple Icons, CC0), one size and colour;
+  // any other network falls back to its first letter
+  const I = d => `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path fill="currentColor" d="${d}"/></svg>`;
   const SOCIAL_ICONS = {
-    instagram: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17.3" cy="6.7" r="1.2" fill="currentColor"/></svg>',
-    x: '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 4l16 16M20 4L4 20" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>',
-    facebook: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M13.5 21v-7.5h2.6l.4-3h-3V8.6c0-.9.3-1.5 1.5-1.5h1.6V4.4c-.3 0-1.2-.1-2.3-.1-2.3 0-3.8 1.4-3.8 3.9v2.3H8v3h2.5V21h3z"/></svg>',
-    threads: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M16.8 11.2c-.3-2.6-2-3.9-4.6-3.9-2 0-3.5.9-4.2 2.4M12.5 12c3.2 0 4.9 1.3 4.9 3.2 0 2.1-2 3.6-5 3.6-3.9 0-6.4-2.6-6.4-6.8S8.4 5 12.3 5c3.4 0 5.6 1.8 6.4 4.8M15.7 12.6c-.2 2.3-1.5 3.6-3.4 3.6-1.5 0-2.5-.8-2.5-2 0-1.5 1.5-2.3 3.6-2.3 1.2 0 2.5.2 3.6.7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>'
+    facebook: I("M9.101 23.691v-7.98H6.627v-3.667h2.474v-1.58c0-4.085 1.848-5.978 5.858-5.978.401 0 .955.042 1.468.103a8.68 8.68 0 0 1 1.141.195v3.325a8.623 8.623 0 0 0-.653-.036 26.805 26.805 0 0 0-.733-.009c-.707 0-1.259.096-1.675.309a1.686 1.686 0 0 0-.679.622c-.258.42-.374.995-.374 1.752v1.297h3.919l-.386 2.103-.287 1.564h-3.246v8.245C19.396 23.238 24 18.179 24 12.044c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.628 3.874 10.35 9.101 11.647Z"),
+    instagram: I("M7.0301.084c-1.2768.0602-2.1487.264-2.911.5634-.7888.3075-1.4575.72-2.1228 1.3877-.6652.6677-1.075 1.3368-1.3802 2.127-.2954.7638-.4956 1.6365-.552 2.914-.0564 1.2775-.0689 1.6882-.0626 4.947.0062 3.2586.0206 3.6671.0825 4.9473.061 1.2765.264 2.1482.5635 2.9107.308.7889.72 1.4573 1.388 2.1228.6679.6655 1.3365 1.0743 2.1285 1.38.7632.295 1.6361.4961 2.9134.552 1.2773.056 1.6884.069 4.9462.0627 3.2578-.0062 3.668-.0207 4.9478-.0814 1.28-.0607 2.147-.2652 2.9098-.5633.7889-.3086 1.4578-.72 2.1228-1.3881.665-.6682 1.0745-1.3378 1.3795-2.1284.2957-.7632.4966-1.636.552-2.9124.056-1.2809.0692-1.6898.063-4.948-.0063-3.2583-.021-3.6668-.0817-4.9465-.0607-1.2797-.264-2.1487-.5633-2.9117-.3084-.7889-.72-1.4568-1.3876-2.1228C21.2982 1.33 20.628.9208 19.8378.6165 19.074.321 18.2017.1197 16.9244.0645 15.6471.0093 15.236-.005 11.977.0014 8.718.0076 8.31.0215 7.0301.0839m.1402 21.6932c-1.17-.0509-1.8053-.2453-2.2287-.408-.5606-.216-.96-.4771-1.3819-.895-.422-.4178-.6811-.8186-.9-1.378-.1644-.4234-.3624-1.058-.4171-2.228-.0595-1.2645-.072-1.6442-.079-4.848-.007-3.2037.0053-3.583.0607-4.848.05-1.169.2456-1.805.408-2.2282.216-.5613.4762-.96.895-1.3816.4188-.4217.8184-.6814 1.3783-.9003.423-.1651 1.0575-.3614 2.227-.4171 1.2655-.06 1.6447-.072 4.848-.079 3.2033-.007 3.5835.005 4.8495.0608 1.169.0508 1.8053.2445 2.228.408.5608.216.96.4754 1.3816.895.4217.4194.6816.8176.9005 1.3787.1653.4217.3617 1.056.4169 2.2263.0602 1.2655.0739 1.645.0796 4.848.0058 3.203-.0055 3.5834-.061 4.848-.051 1.17-.245 1.8055-.408 2.2294-.216.5604-.4763.96-.8954 1.3814-.419.4215-.8181.6811-1.3783.9-.4224.1649-1.0577.3617-2.2262.4174-1.2656.0595-1.6448.072-4.8493.079-3.2045.007-3.5825-.006-4.848-.0608M16.953 5.5864A1.44 1.44 0 1 0 18.39 4.144a1.44 1.44 0 0 0-1.437 1.4424M5.8385 12.012c.0067 3.4032 2.7706 6.1557 6.173 6.1493 3.4026-.0065 6.157-2.7701 6.1506-6.1733-.0065-3.4032-2.771-6.1565-6.174-6.1498-3.403.0067-6.156 2.771-6.1496 6.1738M8 12.0077a4 4 0 1 1 4.008 3.9921A3.9996 3.9996 0 0 1 8 12.0077"),
+    x: I("M14.234 10.162 22.977 0h-2.072l-7.591 8.824L7.251 0H.258l9.168 13.343L.258 24H2.33l8.016-9.318L16.749 24h6.993zm-2.837 3.299-.929-1.329L3.076 1.56h3.182l5.965 8.532.929 1.329 7.754 11.09h-3.182z"),
+    threads: I("M18.263 11.097c-.03-3.486-1.92-5.586-5.111-5.586-2.13 0-3.922.963-4.863 2.499l2.062 1.438c.535-.843 1.272-1.543 2.628-1.543 1.528 0 2.318.85 2.544 2.431a15 15 0 0 0-2.236-.173c-4.125 0-6.068 1.867-6.068 4.336s1.943 3.99 4.804 3.99c3.139 0 5.013-2.115 5.781-4.735.798.361 1.348 1.204 1.348 2.47 0 3.387-3.907 5.232-7.22 5.232-4.885 0-8.077-3.207-8.077-8.424 0-6.392 4.223-10.487 9.9-10.487 3.808 0 5.69 1.671 6.97 3.914l2.108-1.475C21.44 2.078 18.331 0 13.663 0 6.227 0 1.168 5.277 1.168 12.934c0 7 4.953 11.066 10.856 11.066 4.878 0 9.809-2.846 9.809-7.716 0-2.545-1.46-4.231-3.569-5.187m-6.33 4.855c-1.077 0-2.026-.512-2.026-1.453 0-1.483 1.822-1.934 3.606-1.934.678 0 1.34.045 1.927.173-.422 1.927-1.671 3.215-3.508 3.214Z"),
+    tiktok: I("M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z"),
+    youtube: I("M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z")
   };
+  SOCIAL_ICONS.twitter = SOCIAL_ICONS.x;
   $("#social-links").innerHTML = (D.social || []).map((s, i) => {
     const key = String(s.name || "").toLowerCase().replace(/[^a-z]/g, "");
     const icon = SOCIAL_ICONS[key] || `<span aria-hidden="true">${esc(String(s.name || "?").slice(0, 1))}</span>`;
@@ -4322,7 +4452,7 @@ window.CSC_FIL = {
   let postIds = idsFor(D.posts);
   const postCard = p => { const k = D.posts.indexOf(p), id = postIds[k]; const img = artImg(p.image, p.imageAlt || "", "card-photo"); return `
     <article class="card card-link-wrap">
-      ${img ? `<div class="card-art card-art-photo">${img}${(p.gallery || []).length ? `<span class="card-count">${(p.gallery || []).length + 1} photos</span>` : ""}${p.video ? '<span class="card-video" aria-label="Has a video">▶ Video</span>' : ""}</div>` : (p.video ? '<div class="art-frame card-art card-art-video"><span>▶</span><small>Video</small></div>' : '<div class="art-frame card-art"><span>${esc(p.type || "Update")}</span><small>UST Central Student Council</small></div>')}
+      ${img ? `<div class="card-art card-art-photo">${img}${gal(p).length ? `<span class="card-count">${gal(p).length + 1} photos</span>` : ""}${p.video ? '<span class="card-video" aria-label="Has a video">▶ Video</span>' : ""}</div>` : (p.video ? '<div class="art-frame card-art card-art-video"><span>▶</span><small>Video</small></div>' : '<div class="art-frame card-art"><span>${esc(p.type || "Update")}</span><small>UST Central Student Council</small></div>')}
       <div class="card-body">
         <p class="card-meta"><span class="tag">${esc(p.type)}</span> ${sampleTag(p)} ${p.date ? `<time datetime="${esc(p.date)}">${esc(fmtDate(p.date))}</time>` : ""}</p>
         <h3><a class="card-link" href="#updates/${esc(id)}"${dp(`posts.${k}.title`)}>${esc(p.title)}</a></h3>
@@ -4619,12 +4749,12 @@ window.CSC_FIL = {
         <p class="eyebrow">${esc(opts.kind)} ${sampleTag(it)}</p>
         <h2 class="reader-title">${esc(it.title)}</h2>
         <p class="reader-meta">${[it.author ? esc(it.author) : "", it.date ? `<time datetime="${esc(it.date)}">${esc(fmtDate(it.date))}</time>` : ""].filter(Boolean).join(" · ")}</p>
-        ${cover ? `<figure class="reader-cover"><button type="button" class="reader-cover-btn" data-photo="${esc(cover)}" aria-label="Open the photo${(it.gallery || []).length ? "s" : ""} larger"><img src="${esc(cover)}" alt="${esc(it.imageAlt || "")}" decoding="async"></button></figure>` : ""}
+        ${cover ? `<figure class="reader-cover"><button type="button" class="reader-cover-btn" data-photo="${esc(cover)}" aria-label="Open the photo${gal(it).length ? "s" : ""} larger"><img src="${esc(cover)}" alt="${esc(it.imageAlt || "")}" decoding="async"></button></figure>` : ""}
         ${it.type === "Event" && (it.time || it.venue) ? `<p class="reader-when">${[it.date ? esc(fmtDate(it.date)) : "", it.time ? esc(it.time) : "", it.venue ? esc(it.venue) : ""].filter(Boolean).join(" · ")}</p>` : ""}
         ${videoHtml(it.video, it.videoTitle || "", "reader-video", it.videoPlay !== "link")}
         <div class="reader-body">${richText(it.body, { play: it.videoPlay !== "link" }) || paras(plainText(it.summary))}</div>
         ${safeUrl(it.ctaUrl) && /^https:/i.test(it.ctaUrl) ? `<p class="reader-cta"><a class="btn btn-primary" href="${esc(it.ctaUrl)}" target="_blank" rel="noopener">${esc(it.ctaLabel || "Register")} ↗</a></p>` : ""}
-        ${galleryHtml(it.image, it.gallery, it.title)}
+        ${galleryHtml(it.image, gal(it), it.title)}
         <div class="reader-actions">
           <button type="button" class="btn btn-ghost btn-sm reader-copy">Copy link</button>
           <a class="btn btn-primary btn-sm" href="${opts.back}">${esc(opts.backLabel)}</a>
@@ -5004,9 +5134,10 @@ window.CSC_FIL = {
   const pfRemote = async () => {
     if (pfDbTried) return pfDb && pfUid;
     pfDbTried = true;
-    if (!(window.claude && typeof window.claude.use === "function")) return false;
+    const host = window.claude && typeof window.claude.use === "function" ? window.claude : window.CSC_FIRE;
+    if (!host) return false;
     try {
-      const [db, user] = await Promise.all([window.claude.use("db"), window.claude.use("user")]);
+      const [db, user] = await Promise.all([host.use("db"), host.use("user")]);
       if (!db || !user) return false;
       const id = await user.id(); if (!id) return false;
       pfDb = db; pfUid = id; return true;
@@ -5302,6 +5433,7 @@ window.CSC_FIL = {
         loginMsg(`${email} isn't on the CSC members list yet. Email ${helpA.textContent} to be added.`); return;
       }
       setSession({ email, name: claims.name || "", picture: String(claims.picture || ""), exp: Date.now() + (AUTH.sessionHours || 8) * 3600e3 });
+      if (window.CSC_FIRE) window.CSC_FIRE.signIn(resp.credential);   // live saves and profiles on the site's own address
       loginMsg(""); renderHub();
     } catch (err) { loginMsg("Sign-in didn't complete. Please try again."); }
   };
@@ -6221,8 +6353,12 @@ document.addEventListener("click", e => { const a = e.target.closest && e.target
   const setK = (o, k, v) => { const ps = k.split("."); let x = o; ps.slice(0, -1).forEach(p => { if (!x[p] || typeof x[p] !== "object") x[p] = {}; x = x[p]; }); x[ps.at(-1)] = v; };
   const slugify = s => String(s || "").toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60);
   const ASSETS = window.CSC_ASSETS || {};
-  const okImg = u => !u || /^\/_blob\/[A-Za-z0-9_-]+$/.test(u) || /^https:\/\/\S+$/i.test(u) || /^assets\/\S+$/i.test(u) || /^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(u);
-  const imgSrc = u => ASSETS[u] || (okImg(u) ? u : "");
+  const okImg = u => !u || /^\/_blob\/[A-Za-z0-9_-]+$/.test(u) || /^fsimg:[a-z0-9]{6,40}$/i.test(u) || /^https:\/\/\S+$/i.test(u) || /^assets\/\S+$/i.test(u) || /^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(u);
+  const GALLERY_MAX = 4;   // plus the main photo: 5 photos per story
+  const PHOTO_MAX_MB = (() => { const n = Number(((D.members || {}).admin || {}).photoMaxMb); return Number.isFinite(n) && n > 0 ? n : 10; })();
+  const mb = n => (n / 1048576).toFixed(n < 10485760 ? 1 : 0).replace(/\.0$/, "");
+  document.addEventListener("csc-img", () => { document.querySelectorAll("img[data-fsimg]").forEach(im => { const u = window.CSC_IMG ? window.CSC_IMG(im.dataset.fsimg) : ""; if (u && im.getAttribute("src") !== u) im.src = u; }); });
+  const imgSrc = u => ASSETS[u] || (/^fsimg:/i.test(u || "") ? (window.CSC_IMG ? window.CSC_IMG(u) : "") : okImg(u) ? u : "");
   const okUrl = u => !u || /^https:\/\/\S+$/i.test(u) || /^#[a-z0-9/-]+$/i.test(u) || /^assets\/\S+$/i.test(u);
 
   /* ================= what can be edited ================= */
@@ -6430,7 +6566,7 @@ document.addEventListener("click", e => { const a = e.target.closest && e.target
         name: str(c.name, 200),
         members: (Array.isArray(c.members) ? c.members : []).slice(0, 80).filter(m => m && typeof m === "object").map(m => ({ name: str(m.name, 200), role: str(m.role, 120) }))
       }));
-      case "gallery": return (Array.isArray(v) ? v : []).slice(0, 16).map(x => str(x, 3000000)).filter(okImg);
+      case "gallery": return (Array.isArray(v) ? v : []).slice(0, GALLERY_MAX).map(x => str(x, 3000000)).filter(okImg);
       case "image": { const u = str(v, 3000000); return okImg(u) ? u : ""; }
       default: return str(v);
     }
@@ -6555,13 +6691,14 @@ document.addEventListener("click", e => { const a = e.target.closest && e.target
         return `<div class="admin-field is-wide admin-image">
           <span class="admin-label" id="${id}-l">${esc(f.label)}</span>
           <div class="admin-image-row">
-            <div class="admin-thumb${f.shape === "portrait" ? " is-portrait" : ""}">${u ? `<img src="${esc(u)}" alt="">` : "<span>No photo</span>"}</div>
+            <div class="admin-thumb${f.shape === "portrait" ? " is-portrait" : ""}">${u ? `<img src="${esc(u)}"${/^fsimg:/i.test(v || "") ? ` data-fsimg="${esc(v)}"` : ""} alt="">` : "<span>No photo</span>"}</div>
             <div class="admin-image-actions">
               <button type="button" class="btn btn-ghost btn-sm" data-act="pick" data-pick="${id}-file">${u ? "Replace photo" : "Upload photo"}</button>
               <input type="file" accept="image/*" id="${id}-file" data-upload="image" data-shape="${f.shape || "cover"}" data-f="${esc(f.k)}" data-at="${at}" hidden>
               ${v ? `<button type="button" class="admin-mini admin-danger" data-act="imgclear" data-f="${esc(f.k)}" data-at="${at}">Remove photo</button>` : ""}
+              <small class="admin-hint">JPG or PNG, under ${PHOTO_MAX_MB} MB.</small>
               <details class="admin-linkbox"><summary>Use a link instead</summary>
-                <input type="url" ${common} inputmode="url" placeholder="https://" value="${esc(/^data:/.test(v || "") ? "" : v || "")}" data-imglink="1" aria-labelledby="${id}-l">
+                <input type="url" ${common} inputmode="url" placeholder="https://" value="${esc(/^(data:|fsimg:)/.test(v || "") ? "" : v || "")}" data-imglink="1" aria-labelledby="${id}-l">
               </details>
             </div>
           </div>${tail(id, f)}</div>`;
@@ -6571,15 +6708,15 @@ document.addEventListener("click", e => { const a = e.target.closest && e.target
         return `<div class="admin-field is-wide admin-gallery">
           <span class="admin-label">${esc(f.label)}</span>
           <div class="admin-gallery-grid">${list.map((u, gi) => `
-            <figure class="admin-gthumb"><img src="${esc(imgSrc(u))}" alt="Photo ${gi + 1}">
+            <figure class="admin-gthumb"><img src="${esc(imgSrc(u))}"${/^fsimg:/i.test(u) ? ` data-fsimg="${esc(u)}"` : ""} alt="Photo ${gi + 1}">
               <figcaption>
                 <button type="button" class="admin-mini" data-act="phleft" data-gi="${gi}" data-f="${esc(f.k)}" data-at="${at}" aria-label="Move photo ${gi + 1} earlier"${gi === 0 ? " disabled" : ""}>←</button>
                 <button type="button" class="admin-mini" data-act="phright" data-gi="${gi}" data-f="${esc(f.k)}" data-at="${at}" aria-label="Move photo ${gi + 1} later"${gi === list.length - 1 ? " disabled" : ""}>→</button>
                 <button type="button" class="admin-mini admin-danger" data-act="phdel" data-gi="${gi}" data-f="${esc(f.k)}" data-at="${at}" aria-label="Remove photo ${gi + 1}">×</button>
               </figcaption></figure>`).join("") || '<p class="admin-empty">No extra photos yet.</p>'}</div>
-          <button type="button" class="btn btn-ghost btn-sm" data-act="pick" data-pick="${id}-file"${list.length >= 16 ? " disabled" : ""}>+ Add photos</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-act="pick" data-pick="${id}-file"${list.length >= GALLERY_MAX ? " disabled" : ""}>+ Add photos</button>
           <input type="file" accept="image/*" multiple id="${id}-file" data-upload="gallery" data-f="${esc(f.k)}" data-at="${at}" hidden>
-          <small class="admin-hint">Up to 16 photos. They show under the story, and open larger when tapped.</small>
+          <small class="admin-hint">Up to ${GALLERY_MAX} more photos, so 5 in all with the main photo, each under ${PHOTO_MAX_MB} MB. They show under the story, and open larger when tapped.</small>
         </div>`;
       }
       case "committees": {
@@ -7311,10 +7448,15 @@ document.addEventListener("click", e => { const a = e.target.closest && e.target
   const toDataUrl = blob => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(blob); });
   const storePhoto = async (file, shape) => {
     if (!/^image\//.test(file.type || "")) throw Object.assign(new Error("type"), { code: "type" });
+    if (file.size > PHOTO_MAX_MB * 1048576) throw Object.assign(new Error("big"), { code: "too_large", size: file.size });
     const blob = await resize(file, shape);
     if (assets) {
       const r = await assets.upload(blob, { type: "image/jpeg" });
-      return "/_blob/" + r.id;
+      if (r && r.url) return r.url;            // Firebase Storage
+      if (r && r.id) return "/_blob/" + r.id;  // the Claude version
+      // no photo storage here: keep a smaller copy inside the content
+      const keep = assets; assets = null;
+      try { return toDataUrl(await resize(file, shape)); } finally { assets = keep; }
     }
     return toDataUrl(blob);
   };
@@ -7322,13 +7464,18 @@ document.addEventListener("click", e => { const a = e.target.closest && e.target
     const code = err && err.code;
     return code === "type" ? "That file isn't a photo. Use a JPG or PNG."
       : code === "quota_or_state" ? "The site's photo storage is full. Remove photos that are no longer used, then try again."
-      : code === "too_large" ? "That photo is too large."
+      : code === "too_large" ? `That photo is ${err.size ? mb(err.size) + " MB" : "too large"}. Use one under ${PHOTO_MAX_MB} MB.`
       : code === "rate_limited" ? "Too many uploads at once. Wait a moment, then try again."
       : "That photo couldn't be added. Try another file.";
   };
   editorEl.addEventListener("change", async e => {
     const inp = e.target.closest('input[type=file][data-upload="image"], input[type=file][data-upload="gallery"]'); if (!inp || !inp.files.length) return;
-    const key = active, at = inp.dataset.at, k = inp.dataset.f, files = [...inp.files];
+    const key = active, at = inp.dataset.at, k = inp.dataset.f;
+    let capNote = "", files = [...inp.files];
+    if (inp.dataset.upload === "gallery") {
+      const big = files.filter(f => f.size > PHOTO_MAX_MB * 1048576);
+      if (big.length && big.length < files.length) { files = files.filter(f => !big.includes(f)); capNote = `${big.length} photo${big.length === 1 ? " was" : "s were"} over ${PHOTO_MAX_MB} MB and left out.`; }
+    }
     busy++; refreshBar(); setStatus(files.length > 1 ? `Adding ${files.length} photos…` : "Adding photo…", "ok");
     try {
       if (inp.dataset.upload === "image") {
@@ -7336,10 +7483,12 @@ document.addEventListener("click", e => { const a = e.target.closest && e.target
         if (key === active) setK(objAt(at), k, u);
       } else {
         const obj = objAt(at), list = getK(obj, k) || [];
-        for (const f of files.slice(0, 16 - list.length)) list.push(await storePhoto(f, "cover"));
+        if (files.length > GALLERY_MAX - list.length) capNote = (capNote ? capNote + " " : "") + `Only ${GALLERY_MAX} extra photos fit (5 with the main photo), so ${Math.max(0, GALLERY_MAX - list.length)} of the ${files.length} were added.`;
+        for (const f of files.slice(0, Math.max(0, GALLERY_MAX - list.length))) list.push(await storePhoto(f, "cover"));
         setK(obj, k, list);
       }
-      setStatus(assets ? "Photo added. Save to publish it." : "Photo added. Save to keep it.", "ok");
+      if (capNote) setStatus(capNote + " Save to keep them.", "warn");
+      else setStatus(assets ? "Photo added. Save to publish it." : "Photo added. Save to keep it.", "ok");
     } catch (err) { setStatus(photoError(err), "warn"); }
     finally { busy--; if (key === active) rerender(); else refreshBar(); }
   });
@@ -7448,7 +7597,7 @@ document.addEventListener("click", e => { const a = e.target.closest && e.target
         const rec = { value, updatedAt: Date.now() };
         if (me) rec.updatedBy = me;
         if (mode === "live") {
-          if (JSON.stringify(rec).length > 250000) throw Object.assign(new Error("big"), { code: "too_big", list: L.label });
+          if (JSON.stringify(rec).length > (window.CSC_FIRE && !window.claude ? 900000 : 250000)) throw Object.assign(new Error("big"), { code: "too_big", list: L.label });
           await colRef.doc(k).set(rec);   // one write per list, one at a time
         }
         shared[k] = rec;
@@ -7470,6 +7619,7 @@ document.addEventListener("click", e => { const a = e.target.closest && e.target
       const code = err && err.code;
       if (code === "too_big") setStatus(`${err.list} is too large to save. Photos stored inside it are the usual cause: re-upload them while signed in to the artifact as an Editor, or remove some.`, "warn");
       else if (code === "invalid_argument" && !done.length) { canWrite = false; setStatus("This account can view the site but not save to it. Ask the site's owner to share it with you as an Editor, or download data.js below instead.", "warn"); }
+      else if (code === "permission_denied") setStatus(`Couldn't save${done.length ? " everything (saved: " + done.join(", ") + ")" : ""}: the site didn't accept your sign-in for saving. Log out, sign in again, then save. If it keeps happening, ask an owner to check your access.`, "warn");
       else if (code === "quota_exceeded") setStatus("The site's storage is full. Remove some old items, then save again.", "warn");
       else setStatus(`Couldn't save${done.length ? " everything (saved: " + done.join(", ") + ")" : ""}. Check your connection and try again.`, "warn");
       if (done.length) { cacheShared(); applyToSite(); }
@@ -7591,6 +7741,7 @@ document.addEventListener("click", e => { const a = e.target.closest && e.target
         return;
       }
       setAdmin({ email, name: claims.name || "", role, exp: Date.now() + (ADM.sessionHours || 8) * 3600e3 });
+      if (window.CSC_FIRE) window.CSC_FIRE.signIn(resp.credential);   // lets Admin save on the site's own address
       say(""); refreshGate(); announce();
     } catch (err) { say("Sign-in didn't complete. Please try again."); }
   };
@@ -7670,11 +7821,12 @@ document.addEventListener("click", e => { const a = e.target.closest && e.target
 
   /* ================= live shared content (every visitor) ================= */
   const goLive = async () => {
-    if (!(window.claude && typeof window.claude.use === "function")) { paintStatus(); return; }
+    const host = window.claude && typeof window.claude.use === "function" ? window.claude : window.CSC_FIRE;   // the Claude version, or Firebase on the site's own address
+    if (!host) { paintStatus(); return; }
     mode = "connecting"; paintStatus();
-    try { db = await window.claude.use("db"); } catch (err) { db = null; }
-    try { user = await window.claude.use("user"); } catch (err) { user = null; }
-    try { assets = await window.claude.use("assets"); } catch (err) { assets = null; }
+    try { db = await host.use("db"); } catch (err) { db = null; }
+    try { user = await host.use("user"); } catch (err) { user = null; }
+    try { assets = await host.use("assets"); } catch (err) { assets = null; }
     if (!db) { mode = "local"; assets = null; paintStatus(); refreshBar(); return; }
     mode = "live";
     try { canWrite = user && typeof user.canEdit === "function" ? await user.canEdit() : null; } catch (err) { canWrite = null; }

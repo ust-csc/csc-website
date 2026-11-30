@@ -131,6 +131,22 @@ Nothing is stored on the website: the sender's own email account sends each requ
 3. Settings → Pages → Source: "Deploy from a branch", branch `main`, folder `/ (root)`.
 4. The site appears at `https://<organization>.github.io/<repository>/`.
 
+## Live saves on GitHub Pages (Firebase)
+
+On the site's own address, Admin saves go to Firebase (project `csc-website-d5907`,
+set in `js/data.js` → `firebase`). `js/fire.js` connects it; the Claude version ignores it.
+
+- Visitors read the content with one small request; Firebase itself (`js/vendor/`)
+  loads only for signed-in members.
+- `firestore.rules` and `storage.rules` decide who may save. Paste each into the
+  Firebase console (Firestore → Rules, Storage → Rules) and Publish. They contain only
+  the SHA-256 role lists, never emails. Once someone saves "Members access" in Admin,
+  the rules follow that list.
+- The Google Client ID must be safelisted in Firebase: Authentication → Sign-in
+  method → Google → "Safelist client IDs from external projects".
+- Photos: with the Blaze plan and Storage switched on, uploads go to Storage. Without
+  it, a smaller copy is kept inside the content (fine for a few photos, not big galleries).
+
 ## Single-file version
 
 `python3 build.py` writes `dist/index.html` with the CSS and JS inlined, for sharing as one file.

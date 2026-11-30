@@ -140,17 +140,63 @@ window.CSC_DATA = {
   // Downloads page (public). url: a Google Drive share link set to "Anyone with the link"
   // (or a file in assets/). Leave url "" to show "Coming soon".
   downloads: [
-    { group: "Governance", items: [
-      { title: "CSC Constitution", text: "The 2003 Student Government Constitution of the University of Santo Tomas. Opens with a UST Google account.", type: "PDF", url: "https://drive.google.com/file/d/1EszWUtBLJrfc7ifuU-rIcOcm2qGTwzrY/view" },
-      { title: "UST CSC Central Board Internal Rules", text: "The Central Board's rules of procedure, adopted in 2022. Opens with a UST Google account.", type: "PDF", url: "https://drive.google.com/file/d/1Jjr6XWb2n1LooTp5enhm3m5qutoLzb3Z/view" },
-      { title: "UST Student Handbook (Revised 2026)", text: "The University's policies, rules and regulations for students.", type: "PDF", url: "https://www.ust.edu.ph/wp-content/uploads/2026/08/UST-Student-Handbook-Revised-2026.pdf" },
-      { title: "UST STRAW Guidebook", text: "The guidebook for student grievances. Opens with a UST Google account.", type: "PDF", url: "https://drive.google.com/file/d/1JgHiFemLzZ6KPRvwX5gnQ-FZohsxctaQ/view" },
-      { title: "USEC", text: "From the UST CSC downloadables page.", type: "Page", url: "https://sites.google.com/ust.edu.ph/ust-csc/downloadables#h.zb1qqf2dp2k8" },
-      { title: "Magna Carta for Students", text: "The rights and welfare of every Thomasian student.", type: "PDF", url: "" }
-    ] },
-    { group: "Reports", items: [
-      { title: "Tiger Trace issues", text: "The council's monthly transparency series.", type: "Page", url: "#tiger-trace" }
-    ] }
+    {
+      "group": "Governance",
+      "items": [
+        {
+          "title": "CSC Constitution",
+          "type": "PDF",
+          "url": "https://drive.google.com/file/d/1EszWUtBLJrfc7ifuU-rIcOcm2qGTwzrY/view",
+          "text": "The 2003 Student Government Constitution of the University of Santo Tomas. Opens with a UST Google account."
+        },
+        {
+          "title": "UST CSC Central Board Internal Rules",
+          "type": "PDF",
+          "url": "https://drive.google.com/file/d/1Jjr6XWb2n1LooTp5enhm3m5qutoLzb3Z/view",
+          "text": "The Central Board's rules of procedure, adopted in 2022. Opens with a UST Google account."
+        },
+        {
+          "title": "Magna Carta for Students",
+          "type": "PDF",
+          "url": "",
+          "text": "The rights and welfare of every Thomasian student."
+        }
+      ]
+    },
+    {
+      "group": "Forms and guides",
+      "items": [
+        {
+          "title": "UST Student Handbook (Revised 2026)",
+          "type": "PDF",
+          "url": "https://www.ust.edu.ph/wp-content/uploads/2026/08/UST-Student-Handbook-Revised-2026.pdf",
+          "text": "The University's policies, rules and regulations for students."
+        },
+        {
+          "title": "UST STRAW Guidebook",
+          "type": "PDF",
+          "url": "https://drive.google.com/file/d/1JgHiFemLzZ6KPRvwX5gnQ-FZohsxctaQ/view",
+          "text": "The guidebook for student grievances. Opens with a UST Google account."
+        },
+        {
+          "title": "USEC",
+          "type": "Page",
+          "url": "https://sites.google.com/ust.edu.ph/ust-csc/downloadables#h.zb1qqf2dp2k8",
+          "text": "From the UST CSC downloadables page."
+        }
+      ]
+    },
+    {
+      "group": "Reports",
+      "items": [
+        {
+          "title": "Tiger Trace issues",
+          "type": "Page",
+          "url": "#tiger-trace",
+          "text": "The council's monthly transparency series."
+        }
+      ]
+    }
   ],
 
   // Partnerships and sponsorships — shown on the Contact page
@@ -524,7 +570,18 @@ window.CSC_DATA = {
 
   // Projects & News — newest first. type: "Project" | "Announcement" | "Event"
   // Optional: image (cover photo), gallery (list of photos), body (full text; blank line = new paragraph).
-  posts: [],
+  posts: [
+    {
+      "type": "Event",
+      "title": "Beyond the Arch",
+      "date": "2026-11-27",
+      "summary": "Where learning goes beyond the classroom through workshops and activities that bring your interests into play. Thomasians explored a new hobby, pick up a skill, and connect with fellow Thomasians!",
+      "body": "Beyond the Arch is a student welfare project of the UST Central Student Council, created for the whole Thomasian community. It grows from the belief that the Thomasian experience goes beyond academics: every student is more than their grades, deadlines, and responsibilities.\n\nThe project gives students from every college, faculty, and institute a space to pause, recharge, and rediscover the joy of doing something just for themselves. Through creative and restorative activities, Beyond the Arch encourages Thomasians to express themselves, connect with one another, and put their well-being first in the middle of a demanding university life.\n\nWith Beyond the Arch, the CSC affirms its commitment to serving the student body both inside the classroom and beyond it. It cares for each student's mind, heart, and overall well-being, because a Thomasian who is cared for is a Thomasian who can truly thrive.",
+      "image": "",
+      "imageAlt": "",
+      "gallery": []
+    }
+  ],
 
   // Home page "The latest" cards (links go to Facebook)
   latest: [
@@ -536,7 +593,19 @@ window.CSC_DATA = {
   // Latest — writing by the council: statements, articles, essays, open letters,
   // literary pieces. Newest first. body: full text, blank line = new paragraph.
   // id: short web address for the piece (letters, numbers and dashes).
-  writings: [],
+  writings: [
+    {
+      "id": "statement-against-pax-silica",
+      "kind": "Statement",
+      "title": "Statement Against Pax Silica",
+      "date": "2026-11-25",
+      "author": "UST Central Student Council Executive Board",
+      "summary": "",
+      "body": "",
+      "image": "",
+      "imageAlt": ""
+    }
+  ],
 
   // Tiger Trace — monthly series, one issue per month. Newest first.
   // month: "YYYY-MM". file: link to the issue (PDF in assets/ or a Google Drive link).
@@ -545,6 +614,16 @@ window.CSC_DATA = {
   // Members hub — internal processes. Point each url at a file or folder in
   // Google Drive shared ONLY with CSC members (UST accounts). The site lists
   // the links; Google's sharing settings are what keep the content private.
+  // Live saves on the GitHub Pages site (Firebase). Not a password: Firebase web
+  // configs are public by design. Who may save is set by firestore.rules.
+  firebase: {
+    apiKey: "AIzaSyAwmuarb4Q2XddOV9l7a4jzpcOtDLlAbeA",
+    authDomain: "csc-website-d5907.firebaseapp.com",
+    projectId: "csc-website-d5907",
+    storageBucket: "csc-website-d5907.firebasestorage.app",
+    messagingSenderId: "734383736192",
+    appId: "1:734383736192:web:c2416e1d4125a3b1a1ed65"
+  },
   members: {
     // Sign-in for the Members hub.
     //  googleClientId: create one at console.cloud.google.com → APIs & Services →
@@ -927,6 +1006,8 @@ window.CSC_DATA = {
         "32e323a72b1ab0acb1cdfd5e64ccd7165b6eb0c55e66a0e57713a58ab7706462"
       ],
       allowOpro: true,
+      // largest photo file Admin accepts, in MB (photos are shrunk before saving)
+      photoMaxMb: 10,
       sessionHours: 8
     },
     processes: [

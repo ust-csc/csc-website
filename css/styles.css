@@ -1979,3 +1979,45 @@ textarea.is-rich { border-top-left-radius: 0; border-top-right-radius: 0; }
 .privacy-li a, .privacy-note a { display: inline-block; padding: .55rem 0; }
 .setup-public { display: none; }
 #hub-preview[hidden] + .setup-public, #admin-preview[hidden] + .setup-public { display: block; }
+
+/* ---------- menu: links across the top on computers and iPads, three lines on phones ---------- */
+@media (min-width: 761px) {
+  .site-header .nav-toggle { display: none; }
+  .site-header .header-inner { flex-wrap: wrap; justify-content: flex-start; column-gap: .5rem; row-gap: 0; }
+  .site-header .brand, .site-header .search-btn, .site-header .lang-btn, .site-header .members-btn { order: 0; }
+  .site-header .site-nav {
+    display: flex; position: static; flex-direction: row; align-items: center; flex-wrap: nowrap;
+    width: auto; margin: 0; padding: 0; gap: .1rem; background: none; box-shadow: none; border: 0; border-radius: 0;
+  }
+  .site-header .site-nav a { min-height: 40px; padding: .45rem .6rem; font-size: .88rem; border-radius: 8px; }
+  .site-header .site-nav a.is-current { border-radius: 0; box-shadow: inset 0 -3px 0 var(--sky); }
+  .site-header .site-nav .lang-menu { display: none; }
+  .site-header .lang-btn { display: inline-flex; margin-left: .4rem; }
+  .site-header .search-btn { margin-left: auto; width: 40px; height: 40px; }
+  .site-header .lang-btn + .members-btn { margin-left: .4rem; }
+}
+/* big screens: one row (logo, links, search, language, Members) */
+@media (min-width: 1281px) {
+  .site-header .site-nav { margin-left: auto; }
+  .site-header .search-btn { margin-left: .75rem; }
+}
+@media (min-width: 1281px) and (max-width: 1440px) {
+  .site-header .site-nav a { padding: .42rem .45rem; font-size: .84rem; }
+  .site-header .brand-text small { display: none; }
+}
+/* iPads and small laptops: links get their own row under the logo */
+@media (min-width: 761px) and (max-width: 1280px) {
+  .site-header .brand-text { display: flex; }
+  .site-header .site-nav {
+    order: 10; flex: 1 0 100%; justify-content: safe center; overflow-x: auto; scrollbar-width: none;
+    margin-top: .55rem; padding-top: .35rem; border-top: 1px solid var(--line);
+  }
+  .site-header .site-nav::-webkit-scrollbar { display: none; }
+  .site-header .header-inner { padding-bottom: .2rem; }
+}
+@media (min-width: 761px) and (max-width: 900px) {
+  .site-header .site-nav a { padding: .45rem .5rem; font-size: .84rem; }
+}
+
+/* social icons: same circle, same icon size for every network */
+.site-footer .social a svg { width: 20px; height: 20px; display: block; }

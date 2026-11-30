@@ -44,6 +44,9 @@ for name in ("edit-pre.js", "fil.js", "main.js", "edit.js", "admin.js"):
     js = (root / "js" / name).read_text(encoding="utf-8")
     html = html.replace(f'<script src="js/{name}"></script>', script(js))
 
+# the Claude version keeps its own storage, so the Firebase connector stays out
+html = html.replace('  <script src="js/fire.js"></script>\n', "")
+
 out = root / "dist"
 out.mkdir(exist_ok=True)
 (out / "index.html").write_text(html, encoding="utf-8")

@@ -6,13 +6,11 @@
 window.CSC_FIL = {
   // header, menu, search
   "Central Student Council": "Central Student Council",
-  "Home": "Tahanan",
   "Student Services": "Serbisyo",
   "Updates": "Balita",
   "Latest": "Pinakabago",
   "Events": "Kaganapan",
   "Downloads": "Download",
-  "FAQs": "Tanong",
   "The Council": "Konseho",
   "Search the site": "Maghanap sa site",
   "Close": "Isara",

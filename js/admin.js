@@ -25,8 +25,12 @@
   const setK = (o, k, v) => { const ps = k.split("."); let x = o; ps.slice(0, -1).forEach(p => { if (!x[p] || typeof x[p] !== "object") x[p] = {}; x = x[p]; }); x[ps.at(-1)] = v; };
   const slugify = s => String(s || "").toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60);
   const ASSETS = window.CSC_ASSETS || {};
-  const okImg = u => !u || /^\/_blob\/[A-Za-z0-9_-]+$/.test(u) || /^https:\/\/\S+$/i.test(u) || /^assets\/\S+$/i.test(u) || /^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(u);
-  const imgSrc = u => ASSETS[u] || (okImg(u) ? u : "");
+  const okImg = u => !u || /^\/_blob\/[A-Za-z0-9_-]+$/.test(u) || /^fsimg:[a-z0-9]{6,40}$/i.test(u) || /^https:\/\/\S+$/i.test(u) || /^assets\/\S+$/i.test(u) || /^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(u);
+  const GALLERY_MAX = 4;   // plus the main photo: 5 photos per story
+  const PHOTO_MAX_MB = (() => { const n = Number(((D.members || {}).admin || {}).photoMaxMb); return Number.isFinite(n) && n > 0 ? n : 10; })();
+  const mb = n => (n / 1048576).toFixed(n < 10485760 ? 1 : 0).replace(/\.0$/, "");
+  document.addEventListener("csc-img", () => { document.querySelectorAll("img[data-fsimg]").forEach(im => { const u = window.CSC_IMG ? window.CSC_IMG(im.dataset.fsimg) : ""; if (u && im.getAttribute("src") !== u) im.src = u; }); });
+  const imgSrc = u => ASSETS[u] || (/^fsimg:/i.test(u || "") ? (window.CSC_IMG ? window.CSC_IMG(u) : "") : okImg(u) ? u : "");
   const okUrl = u => !u || /^https:\/\/\S+$/i.test(u) || /^#[a-z0-9/-]+$/i.test(u) || /^assets\/\S+$/i.test(u);
 
   /* ================= what can be edited ================= */
@@ -234,7 +238,7 @@
         name: str(c.name, 200),
         members: (Array.isArray(c.members) ? c.members : []).slice(0, 80).filter(m => m && typeof m === "object").map(m => ({ name: str(m.name, 200), role: str(m.role, 120) }))
       }));
-      case "gallery": return (Array.isArray(v) ? v : []).slice(0, 16).map(x => str(x, 3000000)).filter(okImg);
+      case "gallery": return (Array.isArray(v) ? v : []).slice(0, GALLERY_MAX).map(x => str(x, 3000000)).filter(okImg);
       case "image": { const u = str(v, 3000000); return okImg(u) ? u : ""; }
       default: return str(v);
     }
@@ -359,13 +363,14 @@
         return `<div class="admin-field is-wide admin-image">
           <span class="admin-label" id="${id}-l">${esc(f.label)}</span>
           <div class="admin-image-row">
-            <div class="admin-thumb${f.shape === "portrait" ? " is-portrait" : ""}">${u ? `<img src="${esc(u)}" alt="">` : "<span>No photo</span>"}</div>
+            <div class="admin-thumb${f.shape === "portrait" ? " is-portrait" : ""}">${u ? `<img src="${esc(u)}"${/^fsimg:/i.test(v || "") ? ` data-fsimg="${esc(v)}"` : ""} alt="">` : "<span>No photo</span>"}</div>
             <div class="admin-image-actions">
               <button type="button" class="btn btn-ghost btn-sm" data-act="pick" data-pick="${id}-file">${u ? "Replace photo" : "Upload photo"}</button>
               <input type="file" accept="image/*" id="${id}-file" data-upload="image" data-shape="${f.shape || "cover"}" data-f="${esc(f.k)}" data-at="${at}" hidden>
               ${v ? `<button type="button" class="admin-mini admin-danger" data-act="imgclear" data-f="${esc(f.k)}" data-at="${at}">Remove photo</button>` : ""}
+              <small class="admin-hint">JPG or PNG, under ${PHOTO_MAX_MB} MB.</small>
               <details class="admin-linkbox"><summary>Use a link instead</summary>
-                <input type="url" ${common} inputmode="url" placeholder="https://" value="${esc(/^data:/.test(v || "") ? "" : v || "")}" data-imglink="1" aria-labelledby="${id}-l">
+                <input type="url" ${common} inputmode="url" placeholder="https://" value="${esc(/^(data:|fsimg:)/.test(v || "") ? "" : v || "")}" data-imglink="1" aria-labelledby="${id}-l">
               </details>
             </div>
           </div>${tail(id, f)}</div>`;
@@ -375,15 +380,15 @@
         return `<div class="admin-field is-wide admin-gallery">
           <span class="admin-label">${esc(f.label)}</span>
           <div class="admin-gallery-grid">${list.map((u, gi) => `
-            <figure class="admin-gthumb"><img src="${esc(imgSrc(u))}" alt="Photo ${gi + 1}">
+            <figure class="admin-gthumb"><img src="${esc(imgSrc(u))}"${/^fsimg:/i.test(u) ? ` data-fsimg="${esc(u)}"` : ""} alt="Photo ${gi + 1}">
               <figcaption>
                 <button type="button" class="admin-mini" data-act="phleft" data-gi="${gi}" data-f="${esc(f.k)}" data-at="${at}" aria-label="Move photo ${gi + 1} earlier"${gi === 0 ? " disabled" : ""}>←</button>
                 <button type="button" class="admin-mini" data-act="phright" data-gi="${gi}" data-f="${esc(f.k)}" data-at="${at}" aria-label="Move photo ${gi + 1} later"${gi === list.length - 1 ? " disabled" : ""}>→</button>
                 <button type="button" class="admin-mini admin-danger" data-act="phdel" data-gi="${gi}" data-f="${esc(f.k)}" data-at="${at}" aria-label="Remove photo ${gi + 1}">×</button>
               </figcaption></figure>`).join("") || '<p class="admin-empty">No extra photos yet.</p>'}</div>
-          <button type="button" class="btn btn-ghost btn-sm" data-act="pick" data-pick="${id}-file"${list.length >= 16 ? " disabled" : ""}>+ Add photos</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-act="pick" data-pick="${id}-file"${list.length >= GALLERY_MAX ? " disabled" : ""}>+ Add photos</button>
           <input type="file" accept="image/*" multiple id="${id}-file" data-upload="gallery" data-f="${esc(f.k)}" data-at="${at}" hidden>
-          <small class="admin-hint">Up to 16 photos. They show under the story, and open larger when tapped.</small>
+          <small class="admin-hint">Up to ${GALLERY_MAX} more photos, so 5 in all with the main photo, each under ${PHOTO_MAX_MB} MB. They show under the story, and open larger when tapped.</small>
         </div>`;
       }
       case "committees": {
@@ -1115,10 +1120,15 @@
   const toDataUrl = blob => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(blob); });
   const storePhoto = async (file, shape) => {
     if (!/^image\//.test(file.type || "")) throw Object.assign(new Error("type"), { code: "type" });
+    if (file.size > PHOTO_MAX_MB * 1048576) throw Object.assign(new Error("big"), { code: "too_large", size: file.size });
     const blob = await resize(file, shape);
     if (assets) {
       const r = await assets.upload(blob, { type: "image/jpeg" });
-      return "/_blob/" + r.id;
+      if (r && r.url) return r.url;            // Firebase Storage
+      if (r && r.id) return "/_blob/" + r.id;  // the Claude version
+      // no photo storage here: keep a smaller copy inside the content
+      const keep = assets; assets = null;
+      try { return toDataUrl(await resize(file, shape)); } finally { assets = keep; }
     }
     return toDataUrl(blob);
   };
@@ -1126,13 +1136,18 @@
     const code = err && err.code;
     return code === "type" ? "That file isn't a photo. Use a JPG or PNG."
       : code === "quota_or_state" ? "The site's photo storage is full. Remove photos that are no longer used, then try again."
-      : code === "too_large" ? "That photo is too large."
+      : code === "too_large" ? `That photo is ${err.size ? mb(err.size) + " MB" : "too large"}. Use one under ${PHOTO_MAX_MB} MB.`
       : code === "rate_limited" ? "Too many uploads at once. Wait a moment, then try again."
       : "That photo couldn't be added. Try another file.";
   };
   editorEl.addEventListener("change", async e => {
     const inp = e.target.closest('input[type=file][data-upload="image"], input[type=file][data-upload="gallery"]'); if (!inp || !inp.files.length) return;
-    const key = active, at = inp.dataset.at, k = inp.dataset.f, files = [...inp.files];
+    const key = active, at = inp.dataset.at, k = inp.dataset.f;
+    let capNote = "", files = [...inp.files];
+    if (inp.dataset.upload === "gallery") {
+      const big = files.filter(f => f.size > PHOTO_MAX_MB * 1048576);
+      if (big.length && big.length < files.length) { files = files.filter(f => !big.includes(f)); capNote = `${big.length} photo${big.length === 1 ? " was" : "s were"} over ${PHOTO_MAX_MB} MB and left out.`; }
+    }
     busy++; refreshBar(); setStatus(files.length > 1 ? `Adding ${files.length} photos…` : "Adding photo…", "ok");
     try {
       if (inp.dataset.upload === "image") {
@@ -1140,10 +1155,12 @@
         if (key === active) setK(objAt(at), k, u);
       } else {
         const obj = objAt(at), list = getK(obj, k) || [];
-        for (const f of files.slice(0, 16 - list.length)) list.push(await storePhoto(f, "cover"));
+        if (files.length > GALLERY_MAX - list.length) capNote = (capNote ? capNote + " " : "") + `Only ${GALLERY_MAX} extra photos fit (5 with the main photo), so ${Math.max(0, GALLERY_MAX - list.length)} of the ${files.length} were added.`;
+        for (const f of files.slice(0, Math.max(0, GALLERY_MAX - list.length))) list.push(await storePhoto(f, "cover"));
         setK(obj, k, list);
       }
-      setStatus(assets ? "Photo added. Save to publish it." : "Photo added. Save to keep it.", "ok");
+      if (capNote) setStatus(capNote + " Save to keep them.", "warn");
+      else setStatus(assets ? "Photo added. Save to publish it." : "Photo added. Save to keep it.", "ok");
     } catch (err) { setStatus(photoError(err), "warn"); }
     finally { busy--; if (key === active) rerender(); else refreshBar(); }
   });
@@ -1252,7 +1269,7 @@
         const rec = { value, updatedAt: Date.now() };
         if (me) rec.updatedBy = me;
         if (mode === "live") {
-          if (JSON.stringify(rec).length > 250000) throw Object.assign(new Error("big"), { code: "too_big", list: L.label });
+          if (JSON.stringify(rec).length > (window.CSC_FIRE && !window.claude ? 900000 : 250000)) throw Object.assign(new Error("big"), { code: "too_big", list: L.label });
           await colRef.doc(k).set(rec);   // one write per list, one at a time
         }
         shared[k] = rec;
@@ -1274,6 +1291,7 @@
       const code = err && err.code;
       if (code === "too_big") setStatus(`${err.list} is too large to save. Photos stored inside it are the usual cause: re-upload them while signed in to the artifact as an Editor, or remove some.`, "warn");
       else if (code === "invalid_argument" && !done.length) { canWrite = false; setStatus("This account can view the site but not save to it. Ask the site's owner to share it with you as an Editor, or download data.js below instead.", "warn"); }
+      else if (code === "permission_denied") setStatus(`Couldn't save${done.length ? " everything (saved: " + done.join(", ") + ")" : ""}: the site didn't accept your sign-in for saving. Log out, sign in again, then save. If it keeps happening, ask an owner to check your access.`, "warn");
       else if (code === "quota_exceeded") setStatus("The site's storage is full. Remove some old items, then save again.", "warn");
       else setStatus(`Couldn't save${done.length ? " everything (saved: " + done.join(", ") + ")" : ""}. Check your connection and try again.`, "warn");
       if (done.length) { cacheShared(); applyToSite(); }
@@ -1395,6 +1413,7 @@
         return;
       }
       setAdmin({ email, name: claims.name || "", role, exp: Date.now() + (ADM.sessionHours || 8) * 3600e3 });
+      if (window.CSC_FIRE) window.CSC_FIRE.signIn(resp.credential);   // lets Admin save on the site's own address
       say(""); refreshGate(); announce();
     } catch (err) { say("Sign-in didn't complete. Please try again."); }
   };
@@ -1474,11 +1493,12 @@
 
   /* ================= live shared content (every visitor) ================= */
   const goLive = async () => {
-    if (!(window.claude && typeof window.claude.use === "function")) { paintStatus(); return; }
+    const host = window.claude && typeof window.claude.use === "function" ? window.claude : window.CSC_FIRE;   // the Claude version, or Firebase on the site's own address
+    if (!host) { paintStatus(); return; }
     mode = "connecting"; paintStatus();
-    try { db = await window.claude.use("db"); } catch (err) { db = null; }
-    try { user = await window.claude.use("user"); } catch (err) { user = null; }
-    try { assets = await window.claude.use("assets"); } catch (err) { assets = null; }
+    try { db = await host.use("db"); } catch (err) { db = null; }
+    try { user = await host.use("user"); } catch (err) { user = null; }
+    try { assets = await host.use("assets"); } catch (err) { assets = null; }
     if (!db) { mode = "local"; assets = null; paintStatus(); refreshBar(); return; }
     mode = "live";
     try { canWrite = user && typeof user.canEdit === "function" ? await user.canEdit() : null; } catch (err) { canWrite = null; }
