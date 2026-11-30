@@ -60,16 +60,12 @@ service cloud.firestore {
     function isMarketing() { return signedIn() && atUst() && me() in list('marketing', startMarketing()); }
     function isComms() { return signedIn() && atUst() && me() in list('comms', startComms()); }
 
-    // Marketing: posts only. Communications: posts and services. Owners and Admin: everything.
+    // Marketing: posts only. Communications: posts and services.
+    // Admin: everything except Members access. Owners: everything.
     function canSave(key) {
-      return isAdmin()
+      return (key == 'access' ? isOwner() : isAdmin())
         || (key in ['posts', 'writings', 'latest', 'tigerTrace'] && (isMarketing() || isComms()))
         || (key in ['faqs', 'downloads', 'grievance', 'found'] && isComms());
-    }
-    // only an owner can add or remove owners
-    function ownersKept() {
-      return request.resource.data.value.owners
-        == (resource == null ? startOwners() : resource.data.value.owners);
     }
 
     // the site's content: everyone can read it; the right people can save it
@@ -79,8 +75,7 @@ service cloud.firestore {
             'pastCouncils', 'posts', 'writings', 'latest', 'tigerTrace', 'processes',
             'faqs', 'downloads', 'grievance', 'found']
         && request.resource.data.keys().hasOnly(['value', 'updatedAt', 'updatedBy'])
-        && canSave(key)
-        && (key != 'access' || isOwner() || ownersKept());
+        && canSave(key);
       allow delete: if isOwner();
     }
 
@@ -96,9 +91,9 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // the member list with emails: owners and Admin only
+    // the member list with emails: owners only
     match /data/roster {
-      allow read, write: if isAdmin();
+      allow read, write: if isOwner();
     }
 
     // each member's own profile

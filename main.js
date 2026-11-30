@@ -1,0 +1,1902 @@
+/* UST CSC Website — rendering and interactions. Content lives in data.js. */
+(function () {
+  "use strict";
+  const D = window.CSC_DATA;
+  const $ = (sel, root = document) => root.querySelector(sel);
+  const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const fmtDate = iso => {
+    if (!iso || !/^\d{4}-\d{2}-\d{2}/.test(String(iso))) return String(iso || "");
+    const [y, m, d] = String(iso).split("-").map(Number);
+    const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    return `${months[m - 1]} ${d}, ${y}`;
+  };
+  // a post's dates: one day, or a range like "Nov 27–29, 2026"
+  const ISO = /^\d{4}-\d{2}-\d{2}$/;
+  const endOf = p => (p && ISO.test(p.endDate || "") && ISO.test(p.date || "") && p.endDate > p.date ? p.endDate : "");
+  const fmtRange = p => {
+    if (!p || !p.date) return "";
+    const e = endOf(p); if (!e) return fmtDate(p.date);
+    const [y1, m1, d1] = p.date.split("-").map(Number), [y2, m2, d2] = e.split("-").map(Number);
+    const mo = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    if (y1 === y2 && m1 === m2) return `${mo[m1 - 1]} ${d1}–${d2}, ${y1}`;
+    if (y1 === y2) return `${mo[m1 - 1]} ${d1} – ${mo[m2 - 1]} ${d2}, ${y1}`;
+    return `${fmtDate(p.date)} – ${fmtDate(e)}`;
+  };
+  const timeHtml = p => p.date ? `<time datetime="${esc(p.date)}">${esc(fmtRange(p))}</time>` : "";
+  // initials skip titles like Asst. Prof. and anything after a comma (MA, CSASS)
+  const initials = name => { if (name.startsWith("[")) return "?"; const w = name.split(",")[0].split(/\s+/).filter(Boolean); const core = w.filter(x => !/^(asst|assoc|prof|dr|engr|atty|arch|mr|mrs|ms|fr|sr|rev)\.?$/i.test(x)); return (core.length ? core : w).map(x => x[0]).slice(0, 2).join("").toUpperCase() || "?"; };
+  // only allow links that are safe to put in an href
+  const safeUrl = u => {
+    u = String(u || "").trim();
+    if (/^\/_blob\/[A-Za-z0-9_-]+$/.test(u)) return u;
+    if (/^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(u)) return u;
+    return /^(https:\/\/|mailto:|#|assets\/)/i.test(u) ? u : "";
+  };
+  // videos: turn a YouTube, Vimeo, Facebook or Google Drive link into a safe embed address
+  const videoInfo = raw => {
+    const u = String(raw || "").trim(); if (!/^https:\/\//i.test(u)) return null;
+    let url; try { url = new URL(u); } catch (err) { return null; }
+    const host = url.hostname.replace(/^(www\.|m\.)/, "").toLowerCase(), path = url.pathname;
+    const ok = id => /^[A-Za-z0-9_-]{6,20}$/.test(id || "");
+    let id;
+    if (host === "youtu.be") id = path.slice(1).split("/")[0];
+    else if (/(^|\.)youtube\.com$/.test(host)) id = url.searchParams.get("v") || (path.match(/^\/(?:shorts|embed|live)\/([^/?#]+)/) || [])[1];
+    if (ok(id)) return { kind: "YouTube", embed: `https://www.youtube-nocookie.com/embed/${id}?rel=0`, link: u, tall: /\/shorts\//.test(path) };
+    const vm = host === "vimeo.com" && (path.match(/^\/(\d{5,12})/) || [])[1];
+    if (vm) return { kind: "Vimeo", embed: `https://player.vimeo.com/video/${vm}`, link: u };
+    const dv = host === "drive.google.com" && (path.match(/^\/file\/d\/([A-Za-z0-9_-]{10,})/) || [])[1];
+    if (dv) return { kind: "Google Drive", embed: `https://drive.google.com/file/d/${dv}/preview`, link: u };
+    if ((host === "facebook.com" || host === "fb.watch") && (host === "fb.watch" || /\/(videos|reel|watch)\b/.test(path) || url.searchParams.get("v")))
+      return { kind: "Facebook", embed: `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(u)}&show_text=false`, link: u, tall: /\/reel\//.test(path) };
+    return { kind: "", embed: "", link: u };
+  };
+  const videoHtml = (raw, title, cls, play = true) => {
+    const v = videoInfo(raw); if (!v) return "";
+    if (!play) return `<div class="video-block video-linkout ${cls || ""}"><a class="btn btn-primary" href="${esc(v.link)}" target="_blank" rel="noopener">▶ ${title ? esc(title) : "Watch the video"}${v.kind ? ` on ${esc(v.kind)}` : ""} ↗</a></div>`;
+    const label = title ? String(title) : "Video";
+    const open = `<a class="video-open" href="${esc(v.link)}" target="_blank" rel="noopener">Watch${v.kind ? ` on ${esc(v.kind)}` : ""} ↗</a>`;
+    if (!v.embed) return `<div class="video-block ${cls || ""}"><a class="btn btn-primary" href="${esc(v.link)}" target="_blank" rel="noopener">▶ Watch the video ↗</a></div>`;
+    return `<figure class="video-block ${cls || ""}">
+        <div class="video-frame${v.tall ? " is-tall" : ""}"><iframe src="${esc(v.embed)}" title="${esc(label)}" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
+        <figcaption>${title ? `<span>${esc(title)}</span>` : ""}${open}</figcaption>
+      </figure>`;
+  };
+  window.CSC_VIDEO_INFO = videoInfo;
+  /* Formatted text, written in Admin with the text toolbar:
+       **bold**  *italic*  [words](https://link)  plain https:// links
+       ## Heading   - list item   1. numbered item   > quote
+       a line that is only a video link becomes a player (or a Watch button) */
+  const linkTag = (href, label) => {
+    const u = safeUrl(href); if (!u || /^(data:|\/_blob\/|assets\/)/i.test(u)) return esc(label);
+    const ext = /^https:/i.test(u);
+    return `<a href="${esc(u)}"${ext ? ' target="_blank" rel="noopener"' : ""}>${label}${ext ? '<span class="sr-only"> (opens in a new tab)</span>' : ""}</a>`;
+  };
+  const inline = (raw, noLinks) => {
+    const re = noLinks ? /\*\*([^*]+?)\*\*|\*([^*\s][^*]*?)\*/g : /\[([^\]\n]+)\]\(([^)\s]+)\)|\*\*([^*]+?)\*\*|\*([^*\s][^*]*?)\*|(https:\/\/[^\s<>()]+[^\s<>().,;:!?'"])/g;
+    let out = "", last = 0, m;
+    while ((m = re.exec(raw))) {
+      out += esc(raw.slice(last, m.index)); last = re.lastIndex;
+      if (noLinks) out += m[1] != null ? `<strong>${esc(m[1])}</strong>` : `<em>${esc(m[2])}</em>`;
+      else if (m[1] != null) out += linkTag(m[2], inline(m[1], true));
+      else if (m[3] != null) out += `<strong>${inline(m[3], true)}</strong>`;
+      else if (m[4] != null) out += `<em>${esc(m[4])}</em>`;
+      else out += linkTag(m[5], esc(m[5].replace(/^https:\/\/(www\.)?/, "")));
+    }
+    return out + esc(raw.slice(last));
+  };
+  const richText = (text, opts = {}) => String(text || "").replace(/\r/g, "").split(/\n\s*\n/).map(b => b.trim()).filter(Boolean).map(b => {
+    const lines = b.split("\n").map(l => l.trim());
+    if (lines.length === 1 && /^https:\/\/\S+$/.test(b) && videoInfo(b) && videoInfo(b).embed) return videoHtml(b, "", "rich-video", opts.play !== false);
+    if (/^#{2,3}\s/.test(b) && lines.length === 1) return b.startsWith("###") ? `<h4>${inline(b.replace(/^###\s*/, ""))}</h4>` : `<h3>${inline(b.replace(/^##\s*/, ""))}</h3>`;
+    if (lines.every(l => /^[-*•]\s+/.test(l))) return `<ul>${lines.map(l => `<li>${inline(l.replace(/^[-*•]\s+/, ""))}</li>`).join("")}</ul>`;
+    if (lines.every(l => /^\d+[.)]\s+/.test(l))) return `<ol>${lines.map(l => `<li>${inline(l.replace(/^\d+[.)]\s+/, ""))}</li>`).join("")}</ol>`;
+    if (lines.every(l => /^>\s?/.test(l))) return `<blockquote>${lines.map(l => inline(l.replace(/^>\s?/, ""))).join("<br>")}</blockquote>`;
+    return `<p>${lines.map(l => inline(l)).join("<br>")}</p>`;
+  }).join("");
+  // plain text for cards and search (formatting marks removed)
+  const plainText = t => String(t || "").replace(/\[([^\]\n]+)\]\([^)\s]+\)/g, "$1").replace(/\*\*([^*]+)\*\*/g, "$1").replace(/\*([^*\s][^*]*)\*/g, "$1").replace(/^#{2,3}\s*|^[-*•]\s+|^>\s?/gm, "");
+  window.CSC_RICH = richText;
+  const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+  const daysUntil = iso => { const [y, m, d] = String(iso).split("-").map(Number); const t = new Date(); t.setHours(0, 0, 0, 0); return Math.round((new Date(y, m - 1, d) - t) / 864e5); };
+  const ASSETS = window.CSC_ASSETS || {};
+  // photos kept in the site's database on GitHub Pages ("fsimg:…") load a moment later
+  const src = u => ASSETS[u] || (/^fsimg:[a-z0-9]{6,40}$/i.test(String(u || "")) ? (window.CSC_IMG ? window.CSC_IMG(u) : "") : safeUrl(u));
+  const GALLERY_MAX = 4;   // plus the main photo: 5 photos per story
+  const gal = it => ((it && it.gallery) || []).slice(0, GALLERY_MAX);
+  const dp = path => ` data-path="${path}"`;
+  const sampleTag = () => "";   // sample entries were removed; kept so older saved items still render
+
+  /* ---------- simple bindings ---------- */
+  const renderBinds = () => {
+  const binds = {
+    term: D.term,
+    tagline: D.tagline,
+    hashtags: D.hashtags.join("  "),
+    mission: D.about.mission,
+    vision: D.about.vision,
+    ebAbout: D.about.ebAbout || "",
+    cbAbout: D.about.cbAbout || "",
+    gpoaMotto: D.about.gpoa.motto,
+    ustLatin: D.about.ustMotto.latin,
+    ustMeaning: `“${D.about.ustMotto.meaning}”`,
+    ustSource: D.about.ustMotto.source
+  };
+  const bindPath = { term: "term", tagline: "tagline", mission: "about.mission", vision: "about.vision", ebAbout: "about.ebAbout", cbAbout: "about.cbAbout",
+    gpoaMotto: "about.gpoa.motto", ustLatin: "about.ustMotto.latin", ustSource: "about.ustMotto.source" };
+  $$("[data-bind]").forEach(el => {
+    el.textContent = binds[el.dataset.bind] ?? "";
+    if (bindPath[el.dataset.bind]) el.dataset.path = bindPath[el.dataset.bind];
+  });
+  };
+  renderBinds();
+
+  /* ---------- social links ---------- */
+  // round icon buttons with each network's own mark (from Simple Icons, CC0), one size and colour;
+  // any other network falls back to its first letter
+  const I = d => `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path fill="currentColor" d="${d}"/></svg>`;
+  const SOCIAL_ICONS = {
+    facebook: I("M9.101 23.691v-7.98H6.627v-3.667h2.474v-1.58c0-4.085 1.848-5.978 5.858-5.978.401 0 .955.042 1.468.103a8.68 8.68 0 0 1 1.141.195v3.325a8.623 8.623 0 0 0-.653-.036 26.805 26.805 0 0 0-.733-.009c-.707 0-1.259.096-1.675.309a1.686 1.686 0 0 0-.679.622c-.258.42-.374.995-.374 1.752v1.297h3.919l-.386 2.103-.287 1.564h-3.246v8.245C19.396 23.238 24 18.179 24 12.044c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.628 3.874 10.35 9.101 11.647Z"),
+    instagram: I("M7.0301.084c-1.2768.0602-2.1487.264-2.911.5634-.7888.3075-1.4575.72-2.1228 1.3877-.6652.6677-1.075 1.3368-1.3802 2.127-.2954.7638-.4956 1.6365-.552 2.914-.0564 1.2775-.0689 1.6882-.0626 4.947.0062 3.2586.0206 3.6671.0825 4.9473.061 1.2765.264 2.1482.5635 2.9107.308.7889.72 1.4573 1.388 2.1228.6679.6655 1.3365 1.0743 2.1285 1.38.7632.295 1.6361.4961 2.9134.552 1.2773.056 1.6884.069 4.9462.0627 3.2578-.0062 3.668-.0207 4.9478-.0814 1.28-.0607 2.147-.2652 2.9098-.5633.7889-.3086 1.4578-.72 2.1228-1.3881.665-.6682 1.0745-1.3378 1.3795-2.1284.2957-.7632.4966-1.636.552-2.9124.056-1.2809.0692-1.6898.063-4.948-.0063-3.2583-.021-3.6668-.0817-4.9465-.0607-1.2797-.264-2.1487-.5633-2.9117-.3084-.7889-.72-1.4568-1.3876-2.1228C21.2982 1.33 20.628.9208 19.8378.6165 19.074.321 18.2017.1197 16.9244.0645 15.6471.0093 15.236-.005 11.977.0014 8.718.0076 8.31.0215 7.0301.0839m.1402 21.6932c-1.17-.0509-1.8053-.2453-2.2287-.408-.5606-.216-.96-.4771-1.3819-.895-.422-.4178-.6811-.8186-.9-1.378-.1644-.4234-.3624-1.058-.4171-2.228-.0595-1.2645-.072-1.6442-.079-4.848-.007-3.2037.0053-3.583.0607-4.848.05-1.169.2456-1.805.408-2.2282.216-.5613.4762-.96.895-1.3816.4188-.4217.8184-.6814 1.3783-.9003.423-.1651 1.0575-.3614 2.227-.4171 1.2655-.06 1.6447-.072 4.848-.079 3.2033-.007 3.5835.005 4.8495.0608 1.169.0508 1.8053.2445 2.228.408.5608.216.96.4754 1.3816.895.4217.4194.6816.8176.9005 1.3787.1653.4217.3617 1.056.4169 2.2263.0602 1.2655.0739 1.645.0796 4.848.0058 3.203-.0055 3.5834-.061 4.848-.051 1.17-.245 1.8055-.408 2.2294-.216.5604-.4763.96-.8954 1.3814-.419.4215-.8181.6811-1.3783.9-.4224.1649-1.0577.3617-2.2262.4174-1.2656.0595-1.6448.072-4.8493.079-3.2045.007-3.5825-.006-4.848-.0608M16.953 5.5864A1.44 1.44 0 1 0 18.39 4.144a1.44 1.44 0 0 0-1.437 1.4424M5.8385 12.012c.0067 3.4032 2.7706 6.1557 6.173 6.1493 3.4026-.0065 6.157-2.7701 6.1506-6.1733-.0065-3.4032-2.771-6.1565-6.174-6.1498-3.403.0067-6.156 2.771-6.1496 6.1738M8 12.0077a4 4 0 1 1 4.008 3.9921A3.9996 3.9996 0 0 1 8 12.0077"),
+    x: I("M14.234 10.162 22.977 0h-2.072l-7.591 8.824L7.251 0H.258l9.168 13.343L.258 24H2.33l8.016-9.318L16.749 24h6.993zm-2.837 3.299-.929-1.329L3.076 1.56h3.182l5.965 8.532.929 1.329 7.754 11.09h-3.182z"),
+    threads: I("M18.263 11.097c-.03-3.486-1.92-5.586-5.111-5.586-2.13 0-3.922.963-4.863 2.499l2.062 1.438c.535-.843 1.272-1.543 2.628-1.543 1.528 0 2.318.85 2.544 2.431a15 15 0 0 0-2.236-.173c-4.125 0-6.068 1.867-6.068 4.336s1.943 3.99 4.804 3.99c3.139 0 5.013-2.115 5.781-4.735.798.361 1.348 1.204 1.348 2.47 0 3.387-3.907 5.232-7.22 5.232-4.885 0-8.077-3.207-8.077-8.424 0-6.392 4.223-10.487 9.9-10.487 3.808 0 5.69 1.671 6.97 3.914l2.108-1.475C21.44 2.078 18.331 0 13.663 0 6.227 0 1.168 5.277 1.168 12.934c0 7 4.953 11.066 10.856 11.066 4.878 0 9.809-2.846 9.809-7.716 0-2.545-1.46-4.231-3.569-5.187m-6.33 4.855c-1.077 0-2.026-.512-2.026-1.453 0-1.483 1.822-1.934 3.606-1.934.678 0 1.34.045 1.927.173-.422 1.927-1.671 3.215-3.508 3.214Z"),
+    tiktok: I("M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z"),
+    youtube: I("M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z")
+  };
+  SOCIAL_ICONS.twitter = SOCIAL_ICONS.x;
+  $("#social-links").innerHTML = (D.social || []).map((s, i) => {
+    const key = String(s.name || "").toLowerCase().replace(/[^a-z]/g, "");
+    const icon = SOCIAL_ICONS[key] || `<span aria-hidden="true">${esc(String(s.name || "?").slice(0, 1))}</span>`;
+    return `<li><a href="${esc(safeUrl(s.url))}" target="_blank" rel="noopener" aria-label="UST CSC on ${esc(s.name)} (${esc(s.handle)})" title="${esc(s.name)} · ${esc(s.handle)}">${icon}</a></li>`;
+  }).join("");
+
+  /* ---------- mottos ---------- */
+  const renderAbout = () => {
+  const pillars = D.about.gpoa.pillars.map((p, i) => `<li${dp(`about.gpoa.pillars.${i}`)}>${esc(p)}</li>`).join("");
+  $("#pillars").innerHTML = pillars;
+  if ($("#hero-pillars")) $("#hero-pillars").innerHTML = pillars;
+  $("#gpoa-text").innerHTML = D.about.gpoa.paragraphs.map((p, i) => `<p${dp(`about.gpoa.paragraphs.${i}`)}>${esc(p)}</p>`).join("");
+  };
+  renderAbout();
+
+  /* ---------- contact ---------- */
+  const C = D.contact;
+  $("#contact-lead").innerHTML = `<span${dp("contact.lead")}>${esc(C.lead)}</span> <span${dp("contact.location")}>${esc(C.location)}</span>.`;
+  const fe = $("#footer-email");
+  fe.textContent = C.main; fe.href = "mailto:" + C.main; fe.dataset.path = "contact.main";
+  const fl = $("#footer-location");
+  fl.textContent = C.location; fl.dataset.path = "contact.location";
+  fl.href = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(C.location);
+  fl.setAttribute("aria-label", C.location + " (opens Google Maps)");
+  fe.setAttribute("aria-label", C.main + " (click to copy)");
+  $("#directory").innerHTML = C.offices.map((o, i) => `
+    <li class="dir-office-card">
+      <h2 class="dir-office"${dp(`contact.offices.${i}.office`)}>${esc(o.office)}</h2>
+      <ul class="dir-lines">
+        ${o.lines.map((l, j) => `
+        <li>
+          <span class="dir-label"${dp(`contact.offices.${i}.lines.${j}.label`)}>${esc(l.label)}</span>
+          <a class="dir-email" href="mailto:${esc(l.email)}"${dp(`contact.offices.${i}.lines.${j}.email`)}>${esc(l.email).replace("@", "<wbr>@")}</a>
+          <button type="button" class="copy" data-email="${esc(l.email)}" aria-label="Copy ${esc(o.office)} ${esc(l.label)} email">Copy</button>
+        </li>`).join("")}
+      </ul>
+    </li>`).join("");
+  const lsc = D.lscDirectory || [];
+  $("#lsc-list").innerHTML = lsc.map(c => `
+    <li><span class="lsc-name">${esc(c.name)}</span>
+      <a class="dir-email" href="mailto:${esc(c.email)}">${esc(c.email).replace("@", "<wbr>@")}</a>
+      <button type="button" class="copy" data-email="${esc(c.email)}" aria-label="Copy the ${esc(c.name)} student council email">Copy</button></li>`).join("");
+  ["#lsc-head", "#lsc-list"].forEach(x => { $(x).hidden = !lsc.length; });
+  $(".lsc-lead").hidden = !lsc.length;
+  /* ---------- FAQs ---------- */
+  const renderFaqs = () => {
+  $("#faq-groups").innerHTML = D.faqs.map((g, gi) => `
+    <section class="faq-group">
+      <h2 class="h-sub"${dp(`faqs.${gi}.group`)}>${esc(g.group)}</h2>
+      ${g.items.map((it, ii) => {
+        const p = `faqs.${gi}.items.${ii}`;
+        const link = it.link && it.link.startsWith("#") ? `<a class="faq-link" href="${esc(it.link)}">${esc(it.linkText || "Learn more")} →</a>` : "";
+        return `
+        <details class="faq" data-q="${esc((it.q + " " + plainText(it.a)).toLowerCase())}">
+          <summary><span${dp(`${p}.q`)}>${esc(it.q)}</span><span class="faq-icon" aria-hidden="true"></span></summary>
+          <div class="faq-a rich">${richText(it.a)}${link}</div>
+        </details>`;
+      }).join("")}
+    </section>`).join("");
+  };
+  renderFaqs();
+  $("#faq-search").addEventListener("input", () => {
+    const q = $("#faq-search").value.trim().toLowerCase();
+    let shown = 0;
+    $$(".faq").forEach(f => { const on = !q || f.dataset.q.includes(q); f.hidden = !on; if (on) { shown++; if (q) f.open = true; } else f.open = false; });
+    if (!q) $$(".faq").forEach(f => { f.open = false; });
+    $$(".faq-group").forEach(g => { g.hidden = !g.querySelector(".faq:not([hidden])"); });
+    $("#faq-empty").hidden = shown > 0;
+  });
+
+  /* ---------- downloads ---------- */
+  const renderDownloads = () => {
+  $("#dl-groups").innerHTML = D.downloads.map((g, gi) => `
+    <section class="dl-group">
+      <h2 class="h-sub"${dp(`downloads.${gi}.group`)}>${esc(g.group)}</h2>
+      <ul class="dl-list">
+        ${g.items.map((it, ii) => {
+          const p = `downloads.${gi}.items.${ii}`;
+          const url = it.url || "";
+          const internal = url.startsWith("#");
+          const safe = internal || /^https:\/\//.test(url) || /^assets\//.test(url);
+          const btn = !url || !safe
+            ? '<span class="dl-soon">Coming soon</span>'
+            : internal
+              ? `<a class="btn btn-ghost btn-sm" href="${esc(url)}">Open →</a>`
+              : `<a class="btn btn-primary btn-sm" href="${esc(url)}" target="_blank" rel="noopener">Download ↓</a>`;
+          return `
+          <li class="dl-item" data-q="${esc((it.title + " " + it.text + " " + g.group).toLowerCase())}">
+            <span class="dl-type"${dp(`${p}.type`)}>${esc(it.type || "File")}</span>
+            <span class="dl-body"><strong${dp(`${p}.title`)}>${esc(it.title)}</strong><span${dp(`${p}.text`)}>${esc(it.text)}</span></span>
+            ${btn}
+          </li>`;
+        }).join("")}
+      </ul>
+    </section>`).join("");
+  };
+  renderDownloads();
+  $("#dl-search").addEventListener("input", () => {
+    const q = $("#dl-search").value.trim().toLowerCase();
+    let shown = 0;
+    $$(".dl-item").forEach(li => { const on = !q || li.dataset.q.includes(q); li.hidden = !on; if (on) shown++; });
+    $$(".dl-group").forEach(g => { g.hidden = !g.querySelector(".dl-item:not([hidden])"); });
+    $("#dl-empty").hidden = shown > 0;
+  });
+
+  /* ---------- partnerships & sponsorships ---------- */
+  const renderCalls = () => {
+  $("#calls").innerHTML = D.calls.map((k, i) => `
+    <article class="partners${i % 2 ? " flip" : ""}" id="call-${esc(k.id)}">
+      <div class="partners-copy">
+        <p class="eyebrow"${dp(`calls.${i}.tag`)}>${esc(k.tag)}</p>
+        <h2${dp(`calls.${i}.title`)}>${esc(k.title)}</h2>
+        <p class="lead"${dp(`calls.${i}.pitch`)} data-placeholder="Add a short pitch">${esc(k.pitch || "")}</p>
+        <div class="partners-email">
+          <a href="mailto:${esc(k.email)}"${dp(`calls.${i}.email`)}>${esc(k.email)}</a>
+          <button type="button" class="copy" data-email="${esc(k.email)}" aria-label="Copy ${esc(k.email)}">Copy</button>
+        </div>
+        <h3 class="h-sub">Contact persons</h3>
+        <ul class="partner-contacts">
+          ${k.contacts.map((c, j) => `
+          <li>
+            <strong${dp(`calls.${i}.contacts.${j}.name`)}>${esc(c.name)}</strong>
+            <span class="role"${dp(`calls.${i}.contacts.${j}.role`)}>${esc(c.role)}</span>
+            <span class="pc-row">
+              <span class="pc-lines">
+                <a href="mailto:${esc(c.email)}"${dp(`calls.${i}.contacts.${j}.email`)}>${esc(c.email).replace("@", "<wbr>@")}</a>
+                ${c.phone ? `<span class="pc-phone"${dp(`calls.${i}.contacts.${j}.phone`)}>${esc(c.phone)}</span>` : ""}
+              </span>
+              <button type="button" class="copy" data-email="${esc(c.email)}" aria-label="Copy ${esc(c.name)} email">Copy</button>
+            </span>
+          </li>`).join("")}
+        </ul>
+      </div>
+      <figure class="partners-art"><img src="${esc(src(k.image))}" alt="${esc(k.imageAlt)}" data-img="calls.${i}.image"></figure>
+    </article>`).join("");
+  };
+  renderCalls();
+
+  /* copy buttons anywhere on the page */
+  document.addEventListener("click", async e => {
+    const btn = e.target.closest(".copy");
+    if (!btn) return;
+    try { await navigator.clipboard.writeText(btn.dataset.email); btn.textContent = "Copied"; }
+    catch (err) { btn.textContent = "Select it"; }
+    setTimeout(() => { btn.textContent = "Copy"; }, 1600);
+  });
+
+  /* ---------- posts ---------- */
+  // stable web addresses for posts and writing: #updates/<id>, #latest/<id>
+  const slugify = s => String(s || "").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60);
+  const idsFor = list => {
+    const seen = {};
+    return list.map(it => {
+      let id = slugify(it.id) || slugify(it.title) || "item";
+      if (seen[id]) { let n = 2; while (seen[`${id}-${n}`]) n++; id = `${id}-${n}`; }
+      seen[id] = true; return id;
+    });
+  };
+  const artImg = (url, alt, cls) => {
+    const u = src(url);
+    return u ? `<img class="${cls}" src="${esc(u)}" alt="${esc(alt || "")}" loading="lazy" decoding="async">` : "";
+  };
+  let postIds = idsFor(D.posts);
+  const postCard = p => { const k = D.posts.indexOf(p), id = postIds[k]; const img = artImg(p.image, p.imageAlt || "", "card-photo"); return `
+    <article class="card card-link-wrap">
+      ${img ? `<div class="card-art card-art-photo">${img}${gal(p).length ? `<span class="card-count">${gal(p).length + 1} photos</span>` : ""}${p.video ? '<span class="card-video" aria-label="Has a video">▶ Video</span>' : ""}</div>` : (p.video ? '<div class="art-frame card-art card-art-video"><span>▶</span><small>Video</small></div>' : `<div class="art-frame card-art"><span>${esc(p.type || "Update")}</span><small>UST Central Student Council</small></div>`)}
+      <div class="card-body">
+        <p class="card-meta"><span class="tag">${esc(p.type)}</span> ${sampleTag(p)} ${timeHtml(p)}</p>
+        <h3><a class="card-link" href="#updates/${esc(id)}"${dp(`posts.${k}.title`)}>${esc(p.title)}</a></h3>
+        <p${dp(`posts.${k}.summary`)}>${esc(plainText(p.summary))}</p>
+      </div>
+    </article>`; };
+  const renderLatest = () => {
+  postIds = idsFor(D.posts);
+  $("#home-stories").innerHTML = D.latest.map((l, i) => `
+    <a class="latest" href="${esc(safeUrl(l.url) || "#updates")}" target="_blank" rel="noopener">
+      <span class="latest-tag"${dp(`latest.${i}.tag`)}>${esc(l.tag)}</span>
+      <strong${dp(`latest.${i}.title`)}>${esc(l.title)}</strong>
+      <span class="latest-text"${dp(`latest.${i}.text`)}>${esc(l.text)}</span>
+      <span class="latest-go">Read official posts on Facebook ↗</span>
+    </a>`).join("");
+  const events = D.posts.filter(p => p.type === "Event");
+  $("#events-list").innerHTML = events.map(postCard).join("");
+  $("#events-empty").hidden = events.length > 0;
+  };
+  renderLatest();
+
+  // "Coming up": the next event from today on
+  const renderUpcoming = () => {
+    const el = $("#upcoming"); if (!el) return;
+    const t = todayIso();
+    const next = D.posts.map((p, k) => [p, k]).filter(([p]) => p && p.type === "Event" && /^\d{4}-\d{2}-\d{2}$/.test(p.date || "") && (endOf(p) || p.date) >= t)
+      .sort((a, b) => a[0].date.localeCompare(b[0].date));
+    if (!next.length) { el.hidden = true; el.innerHTML = ""; return; }
+    const [p, k] = next[0], id = postIds[k], n = daysUntil(p.date);
+    const [y, m, d] = p.date.split("-").map(Number);
+    const mon = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"][m - 1];
+    const e = endOf(p), on = e && p.date <= t;   // a multi-day event already under way
+    const when = on ? (e === t ? "Last day today" : "Happening now") : n === 0 ? "Today" : n === 1 ? "Tomorrow" : `In ${n} days`;
+    const [, m2, d2] = (e || p.date).split("-").map(Number);
+    const dayTxt = e ? `${d}–${d2}` : String(d);
+    const monTxt = e && m2 !== m ? `${mon}–${["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"][m2 - 1]}` : mon;
+    const cover = src(p.image);
+    el.hidden = false;
+    el.innerHTML = `
+      <p class="eyebrow">Coming up</p>
+      <article class="upcoming-card">
+        <div class="upc-date${e ? " is-range" : ""}" aria-hidden="true"><span>${monTxt}</span><strong>${esc(dayTxt)}</strong><small>${y}</small></div>
+        <div class="upc-body">
+          <p class="upc-when"><span class="upc-pill">${esc(when)}</span>${[p.time, p.venue].filter(Boolean).map(esc).join(" · ")}</p>
+          <h2 class="upc-title"><a href="#updates/${esc(id)}"${dp(`posts.${k}.title`)}>${esc(p.title)}</a></h2>
+          <p class="upc-sum"${dp(`posts.${k}.summary`)}>${esc(plainText(p.summary))}</p>
+          <p class="upc-actions">
+            <a class="btn btn-primary btn-sm" href="#updates/${esc(id)}">See details</a>
+            ${safeUrl(p.ctaUrl) && /^https:/i.test(p.ctaUrl) ? `<a class="btn btn-ghost btn-sm" href="${esc(p.ctaUrl)}" target="_blank" rel="noopener">${esc(p.ctaLabel || "Register")} ↗</a>` : ""}
+          </p>
+          <p class="sr-only">${esc(fmtRange(p))}</p>
+        </div>
+        ${cover ? `<div class="upc-art"><img src="${esc(cover)}" alt="${esc(p.imageAlt || "")}" loading="lazy" decoding="async"></div>` : ""}
+      </article>
+      ${next.length > 1 ? `<p class="upc-more">Also coming up: ${next.slice(1, 4).map(([q, j]) => `<a href="#updates/${esc(postIds[j])}">${esc(q.title)}</a> <span class="muted">(${esc(fmtRange(q))})</span>`).join(", ")}</p>` : ""}`;
+  };
+  // "In the spotlight": a moving promo slider for posts ticked "Promote in the spotlight"
+  let spotTimer = null, spotAt = 0, spotPaused = false;
+  const spotCalm = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const renderSpotlight = () => {
+    const el = $("#spotlight"); if (!el) return;
+    clearInterval(spotTimer); spotTimer = null;
+    const items = D.posts.map((p, k) => [p, k]).filter(([p]) => p && p.featured);
+    if (!items.length) { el.hidden = true; el.innerHTML = ""; return; }
+    el.hidden = false; spotAt = Math.min(spotAt, items.length - 1);
+    el.innerHTML = `
+      <div class="spot-track" id="spot-track" aria-live="off">
+        ${items.map(([p, k], i) => { const c = src(p.image), id = postIds[k]; return `
+          <article class="spot-slide${i === spotAt ? " is-on" : ""}" role="group" aria-roledescription="slide" aria-label="${i + 1} of ${items.length}" ${i === spotAt ? "" : 'aria-hidden="true" inert'}>
+            ${c ? `<img class="spot-bg" src="${esc(c)}" alt="" decoding="async">` : '<div class="spot-bg spot-bg-plain"></div>'}
+            <div class="spot-veil" aria-hidden="true"></div>
+            <div class="spot-copy">
+              <p class="spot-tag"><span>${esc(p.type)}</span>${p.date ? ` · ${esc(fmtRange(p))}` : ""}${p.video ? " · ▶ Video" : ""}</p>
+              <h2 class="spot-title">${esc(p.title)}</h2>
+              <p class="spot-sum">${esc(plainText(p.promo || p.summary))}</p>
+              <p class="spot-actions"><a class="btn btn-gold" href="#updates/${esc(id)}">${p.video ? "Watch and read more" : "Learn more"}</a>
+              ${safeUrl(p.ctaUrl) && /^https:/i.test(p.ctaUrl) ? `<a class="btn btn-ghost-light" href="${esc(p.ctaUrl)}" target="_blank" rel="noopener">${esc(p.ctaLabel || "Register")} ↗</a>` : ""}</p>
+            </div>
+          </article>`; }).join("")}
+      </div>
+      ${items.length > 1 ? `
+      <div class="spot-ui">
+        <button type="button" class="spot-btn" data-spot="prev" aria-label="Previous">‹</button>
+        <div class="spot-dots">${items.map((_, i) => `<button type="button" class="spot-dot${i === spotAt ? " is-on" : ""}" data-spot-go="${i}" aria-label="Show ${i + 1} of ${items.length}"${i === spotAt ? ' aria-current="true"' : ""}></button>`).join("")}</div>
+        <button type="button" class="spot-btn" data-spot="next" aria-label="Next">›</button>
+        <button type="button" class="spot-btn spot-pause" data-spot="pause" aria-label="Pause the slides">❚❚</button>
+      </div>` : ""}`;
+    const show = i => {
+      const slides = $$("#spotlight .spot-slide"), dots = $$("#spotlight .spot-dot"); if (!slides.length) return;
+      spotAt = (i + slides.length) % slides.length;
+      slides.forEach((s2, j) => { const on = j === spotAt; s2.classList.toggle("is-on", on); if (on) { s2.removeAttribute("aria-hidden"); s2.removeAttribute("inert"); } else { s2.setAttribute("aria-hidden", "true"); s2.setAttribute("inert", ""); } });
+      dots.forEach((d2, j) => { d2.classList.toggle("is-on", j === spotAt); if (j === spotAt) d2.setAttribute("aria-current", "true"); else d2.removeAttribute("aria-current"); });
+    };
+    const start = () => { clearInterval(spotTimer); spotTimer = null; if (items.length > 1 && !spotPaused && !spotCalm.matches) spotTimer = setInterval(() => show(spotAt + 1), 6000); };
+    el.onclick = e => {
+      const b = e.target.closest("[data-spot],[data-spot-go]"); if (!b) return;
+      if (b.dataset.spotGo != null) { show(+b.dataset.spotGo); start(); return; }
+      const a = b.dataset.spot;
+      if (a === "prev") show(spotAt - 1); else if (a === "next") show(spotAt + 1);
+      else if (a === "pause") { spotPaused = !spotPaused; b.textContent = spotPaused ? "▶" : "❚❚"; b.setAttribute("aria-label", spotPaused ? "Play the slides" : "Pause the slides"); }
+      start();
+    };
+    el.onmouseenter = () => { clearInterval(spotTimer); spotTimer = null; };
+    el.onmouseleave = start; el.onfocusin = el.onmouseenter; el.onfocusout = start;
+    let x0 = null;
+    el.ontouchstart = e => { x0 = e.touches[0].clientX; };
+    el.ontouchend = e => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 40) { show(spotAt + (dx < 0 ? 1 : -1)); start(); } x0 = null; };
+    if (spotCalm.matches && items.length > 1) { const pb = el.querySelector(".spot-pause"); if (pb) pb.hidden = true; }
+    start();
+  };
+  const renderNews = filter => {
+    postIds = idsFor(D.posts);
+    renderUpcoming(); renderSpotlight();
+    const list = D.posts.filter(p => filter === "All" || p.type === filter);
+    $("#all-news").innerHTML = list.map(postCard).join("");
+    $("#news-empty").hidden = list.length > 0;
+  };
+  const newsChips = $$('.filters[aria-label="Filter posts"] .chip');
+  newsChips.forEach(b => b.setAttribute("aria-pressed", String(b.classList.contains("is-active"))));
+  newsChips.forEach(btn => btn.addEventListener("click", () => {
+    newsChips.forEach(b => { const on = b === btn; b.classList.toggle("is-active", on); b.setAttribute("aria-pressed", String(on)); });
+    newsFilter = btn.dataset.filter; renderNews(newsFilter);
+  }));
+  let newsFilter = "All";
+  renderNews("All");
+
+  /* ---------- people ---------- */
+  const photoEl = (p, cls, path) => p.photo
+    ? `<img src="${esc(src(p.photo))}" alt="${esc(p.name)}, ${esc(p.role)}" class="${cls}" decoding="async"${path ? ` data-img="${path}.photo"` : ""}>`
+    : `<span class="${cls} photo-empty" aria-hidden="true"${path ? ` data-img="${path}.photo"` : ""}>${esc(initials(p.name))}</span>`;
+  const personCard = (p, i, key) => {
+    const base = `${key}.${i}`;
+    const caption = `
+        <span class="role"${dp(`${base}.role`)}>${esc(p.role)}</span>${p.oic ? '<span class="oic-tag">Officer-in-Charge</span>' : ""}
+        <strong${dp(`${base}.name`)}>${esc(p.name)}</strong>`;
+    const also = p.oic && p.oicOther && String(p.otherRole || "").trim() ? `<span class="person-note">Also the <span${dp(`${base}.otherRole`)}>${esc(p.otherRole)}</span></span>` : "";
+    if (!p.office) {
+      const note = p.note ? `<span class="person-note"${dp(`${base}.note`)}>${esc(p.note)}</span>` : "";
+      return `<figure class="person">${photoEl(p, "photo", base)}<figcaption>${caption}${also}${note}</figcaption></figure>`;
+    }
+    const dir = p.directory || { coordinators: [], committees: [] };
+    const n = dir.coordinators.length + dir.committees.reduce((s, c) => s + c.members.length, 0);
+    return `
+    <button type="button" class="person person-link" data-officer="${i}" aria-haspopup="dialog">
+      ${photoEl(p, "photo", base)}
+      <span class="figcap">${caption}
+        ${also}
+        ${p.note ? `<span class="person-note"${dp(`${base}.note`)}>${esc(p.note)}</span>` : ""}
+        <span class="team-cta">${n ? `View office (${n})` : "View office"} <span aria-hidden="true">→</span></span>
+      </span>
+    </button>`;
+  };
+  // the Executive Board sits in two rows: the first three officers, then the rest
+  // entries ticked "Hide this position" in Admin stay out; the original index keeps edit paths right
+  const people = (id, key) => {
+    const el = $(id); if (!el) return;
+    const shown = (D[key] || []).map((p, i) => [p, i]).filter(([p]) => p && !p.hidden);
+    el.innerHTML = shown.map(([p, i], n) => personCard(p, i, key) + (key === "officers" && n === 2 && shown.length > 3 ? '<span class="people-break" aria-hidden="true"></span>' : "")).join("");
+  };
+  const renderCouncilPhoto = () => {
+    const u = src(D.councilPhoto || ""), img = $("#council-photo");
+    $("#council-head").classList.toggle("has-photo", !!u);
+    img.hidden = !u;
+    if (u) { img.src = u; img.alt = D.councilPhotoAlt || ""; img.dataset.img = "councilPhoto"; } else img.removeAttribute("src");
+    const fill = $("#council-photo-fill"); if (fill) fill.style.backgroundImage = u ? `url("${u.replace(/"/g, "%22")}")` : "";
+  };
+  const renderPeople = () => {
+    renderCouncilPhoto();
+    people("#adviser", "adviser");
+    people("#officers", "officers");
+    people("#central-board", "centralBoard");
+    renderPast();
+  };
+  /* past councils (archived by Admin → Start a new term) */
+  const renderPast = () => {
+    const list = (D.pastCouncils || []).filter(c => c && c.term);
+    $("#past-wrap").hidden = !list.length;
+    const rows = arr => (arr || []).filter(p => p && (p.name || p.role)).map(p => `<li><span class="role">${esc(p.role || "")}</span><strong>${esc(p.name || "")}</strong></li>`).join("");
+    $("#past-councils").innerHTML = list.map(c => `
+      <details class="past">
+        <summary><strong>${esc(c.term)}</strong>${c.motto ? `<span class="muted">${esc(c.motto)}</span>` : ""}</summary>
+        <div class="past-body">
+          ${(c.adviser || []).length ? `<div><h3 class="h-sub">Adviser</h3><ul class="past-people">${rows(c.adviser)}</ul></div>` : ""}
+          ${(c.officers || []).length ? `<div><h3 class="h-sub">Executive Board</h3><ul class="past-people">${rows(c.officers)}</ul></div>` : ""}
+          ${(c.centralBoard || []).length ? `<div><h3 class="h-sub">Central Board</h3><ul class="past-people">${rows(c.centralBoard)}</ul></div>` : ""}
+        </div>
+      </details>`).join("");
+  };
+  renderPeople();
+
+  /* ---------- office team panel ---------- */
+  const overlay = $("#team-overlay");
+  let lastFocus = null;
+  const personRow = (name, role, path, rolePath) => `
+        <li class="dir-person${role === "Director" ? " is-director" : ""}" data-name="${esc(name.toLowerCase())}">
+          <span class="dir-avatar" aria-hidden="true">${esc(initials(name))}</span>
+          <span class="dir-who"><strong${dp(path)}>${esc(name)}</strong>${role ? `<span class="role"${rolePath ? dp(rolePath) : ""}>${esc(role)}</span>` : ""}</span>
+        </li>`;
+  const officeBlock = (o, i, withHead) => {
+    const dir = o.directory || { coordinators: [], committees: [] };
+    const base = `officers.${i}.directory`;
+    return `
+      <section class="dir-office-block" data-office="${i}">
+        ${withHead ? `<h3 class="dir-office-title">${esc(o.office)} <span class="muted">· ${esc(o.name)}</span></h3>` : ""}
+        ${dir.coordinators.length ? `
+        <h4 class="dir-group">Coordinators</h4>
+        <ul class="dir-people">${dir.coordinators.map((c, j) => personRow(c, "Coordinator", `${base}.coordinators.${j}`)).join("")}</ul>` : ""}
+        ${dir.committees.map((c, k) => `
+        <h4 class="dir-group"${dp(`${base}.committees.${k}.name`)}>${esc(c.name)}</h4>
+        <ul class="dir-people">${c.members.length ? c.members.map((p, j) => personRow(p.name, p.role, `${base}.committees.${k}.members.${j}.name`, `${base}.committees.${k}.members.${j}.role`)).join("") : '<li class="dir-none">No director listed</li>'}</ul>`).join("")}
+      </section>`;
+  };
+  // a board block for the full directory: the Executive Board, Central Board or adviser themselves
+  const roleText = p => (p.role || "") + (p.oic ? " (OIC)" + (p.oicOther && p.otherRole ? ` · also ${p.otherRole}` : "") : "");
+  const boardBlock = (title, key) => {
+    const rows = (D[key] || []).map((p, i) => [p, i]).filter(([p]) => p && !p.hidden && p.name);
+    if (!rows.length) return "";
+    return `
+      <section class="dir-office-block dir-board" data-board="${key}">
+        <h3 class="dir-office-title">${esc(title)}</h3>
+        <ul class="dir-people">${rows.map(([p, i]) => personRow(p.name, roleText(p) + (key !== "officers" && p.note ? ` · ${p.note}` : ""), `${key}.${i}.name`)).join("")}</ul>
+      </section>`;
+  };
+  const filterDir = () => {
+    const q = $("#team-search").value.trim().toLowerCase();
+    let shown = 0;
+    $$("#team-list .dir-person").forEach(li => { const on = !q || li.dataset.name.includes(q); li.hidden = !on; if (on) shown++; });
+    $$("#team-list .dir-people").forEach(ul => {
+      const any = !q || ul.querySelector(".dir-person:not([hidden])");
+      ul.hidden = !any; if (ul.previousElementSibling) ul.previousElementSibling.hidden = !any;
+    });
+    $$("#team-list .dir-office-block").forEach(sec => { sec.hidden = !!q && !sec.querySelector(".dir-person:not([hidden])"); });
+    const offH = $("#team-list .dir-section-h");
+    if (offH) offH.hidden = !$$("#team-list .dir-office-block[data-office]").some(sec => !sec.hidden);
+    $("#team-empty").hidden = shown > 0;
+  };
+  const openTeam = i => {
+    const all = i === -1;
+    const o = all ? null : D.officers[i];
+    if (!all && !o) return;
+    overlay.dataset.officer = i;
+    $("#team-head").innerHTML = all ? `
+      <img src="${esc(($(".logo") && $(".logo").getAttribute("src")) || "assets/csc-logo.png")}" alt="" class="team-photo team-logo">
+      <div>
+        <p class="eyebrow">A.Y. ${esc(D.term.replace(/^A\.Y\.\s*/, ""))}</p>
+        <h2 id="team-title">Council Directory</h2>
+        <p class="muted">The Executive Board, Central Board, adviser, and every office's coordinators and committee directors.</p>
+      </div>` : `
+      ${photoEl(o, "team-photo", `officers.${i}`)}
+      <div>
+        <p class="eyebrow"${dp(`officers.${i}.office`)}>${esc(o.office)}</p>
+        <h2 id="team-title"${dp(`officers.${i}.name`)}>${esc(o.name)}</h2>
+        <p class="muted"><span${dp(`officers.${i}.role`)}>${esc(o.role)}</span>${o.oic ? " · Officer-in-Charge" + (o.oicOther && o.otherRole ? ` (also the ${esc(o.otherRole)})` : "") : ""}</p>
+      </div>`;
+    $("#team-list").innerHTML = all
+      ? boardBlock("Executive Board", "officers") + boardBlock("Central Board", "centralBoard") + boardBlock(((D.adviser || []).filter(p => p && !p.hidden).length > 1 ? "Advisers" : "Adviser"), "adviser")
+        + `<h3 class="dir-section-h">Offices</h3>` + D.officers.map((x, k) => [x, k]).filter(([x]) => x && !x.hidden && x.office).map(([x, k]) => officeBlock(x, k, true)).join("")
+      : officeBlock(o, i, false);
+    const total = $$("#team-list .dir-person").length;
+    $("#team-search").value = "";
+    $("#team-search").placeholder = `Search ${total} names`;
+    $("#team-empty").hidden = total > 0;
+    if (!total) $("#team-empty").textContent = "Coordinators and directors for this office will be posted soon.";
+    lastFocus = document.activeElement;
+    overlay.hidden = false;
+    document.body.classList.add("no-scroll");
+    $("#team-close").focus();
+  };
+  const closeTeam = () => {
+    overlay.hidden = true;
+    document.body.classList.remove("no-scroll");
+    if (lastFocus) lastFocus.focus();
+  };
+  $("#officers").addEventListener("click", e => {
+    const card = e.target.closest("[data-officer]");
+    if (card && !document.body.classList.contains("is-editing")) openTeam(Number(card.dataset.officer));
+  });
+  $("#team-close").addEventListener("click", closeTeam);
+  $("#team-search").addEventListener("input", filterDir);
+  $("#open-directory").addEventListener("click", () => openTeam(-1));
+
+  /* ---------- reading view (posts and Latest writing) ---------- */
+  const paras = text => String(text || "").split(/\n\s*\n/).map(s => s.trim()).filter(Boolean)
+    .map(s => `<p>${esc(s).replace(/\n/g, "<br>")}</p>`).join("");
+  const galleryHtml = (cover, gallery, title) => {
+    const shots = [cover, ...(gallery || [])].filter(u => src(u));
+    if (shots.length < 2) return "";
+    return `<div class="reader-gallery" aria-label="Photos">${shots.map((u, i) => `
+      <button type="button" class="reader-shot" data-photo="${esc(src(u))}" aria-label="Open photo ${i + 1} of ${shots.length}">
+        <img src="${esc(src(u))}" alt="" loading="lazy" decoding="async">
+      </button>`).join("")}</div>`;
+  };
+  const readerHtml = (it, opts) => {
+    const cover = src(it.image);
+    return `
+      <article class="reader" data-gallery data-title="${esc(it.title)}">
+        <a class="reader-back" href="${opts.back}">← ${esc(opts.backLabel)}</a>
+        <p class="eyebrow">${esc(opts.kind)} ${sampleTag(it)}</p>
+        <h2 class="reader-title">${esc(it.title)}</h2>
+        <p class="reader-meta">${[it.author ? esc(it.author) : "", timeHtml(it)].filter(Boolean).join(" · ")}</p>
+        ${cover ? `<figure class="reader-cover"><button type="button" class="reader-cover-btn" data-photo="${esc(cover)}" aria-label="Open the photo${gal(it).length ? "s" : ""} larger"><img src="${esc(cover)}" alt="${esc(it.imageAlt || "")}" decoding="async"></button></figure>` : ""}
+        ${it.type === "Event" && (it.time || it.venue) ? `<p class="reader-when">${[it.date ? esc(fmtRange(it)) : "", it.time ? esc(it.time) : "", it.venue ? esc(it.venue) : ""].filter(Boolean).join(" · ")}</p>` : ""}
+        ${videoHtml(it.video, it.videoTitle || "", "reader-video", it.videoPlay !== "link")}
+        <div class="reader-body">${richText(it.body, { play: it.videoPlay !== "link" }) || paras(plainText(it.summary))}</div>
+        ${safeUrl(it.ctaUrl) && /^https:/i.test(it.ctaUrl) ? `<p class="reader-cta"><a class="btn btn-primary" href="${esc(it.ctaUrl)}" target="_blank" rel="noopener">${esc(it.ctaLabel || "Register")} ↗</a></p>` : ""}
+        ${galleryHtml(it.image, gal(it), it.title)}
+        <div class="reader-actions">
+          <button type="button" class="btn btn-ghost btn-sm reader-copy">Copy link</button>
+          <a class="btn btn-primary btn-sm" href="${opts.back}">${esc(opts.backLabel)}</a>
+        </div>
+      </article>`;
+  };
+  document.addEventListener("click", async e => {
+    const b = e.target.closest(".reader-copy"); if (!b) return;
+    try { await navigator.clipboard.writeText(location.href); b.textContent = "Link copied"; } catch (err) { b.textContent = "Copy the address bar"; }
+    setTimeout(() => { b.textContent = "Copy link"; }, 1800);
+  });
+  // photo viewer: every photo in the same story is one set, with previous / next,
+  // arrow keys, swiping on phones, and a counter
+  const lb = $("#lightbox"); let lbLast = null, set = [], at = 0, setTitle = "";
+  const lbImg = $("#lightbox-img");
+  const showAt = i => {
+    if (!set.length) return;
+    at = (i + set.length) % set.length;
+    lbImg.classList.remove("lb-in"); void lbImg.offsetWidth;
+    lbImg.src = set[at]; lbImg.alt = `${setTitle ? setTitle + ", " : ""}photo ${at + 1} of ${set.length}`;
+    lbImg.classList.add("lb-in");
+    const many = set.length > 1;
+    $("#lightbox-prev").hidden = !many; $("#lightbox-next").hidden = !many;
+    $("#lightbox-count").textContent = many ? `${at + 1} / ${set.length}` : "";
+    $("#lightbox-cap").textContent = setTitle;
+    $("#lightbox-live").textContent = many ? `Photo ${at + 1} of ${set.length}` : "";
+    [1, -1].forEach(d => { if (many) { const pre = new Image(); pre.src = set[(at + d + set.length) % set.length]; } });   // ready before the tap
+  };
+  const openPhoto = el => {
+    const group = el.closest("[data-gallery]");
+    const urls = group ? $$("[data-photo]", group).map(x => x.dataset.photo) : [el.dataset.photo];
+    set = [...new Set(urls)];
+    setTitle = group ? group.dataset.title || "" : (el.dataset.cap || "");
+    lbLast = document.activeElement;
+    lb.hidden = false; document.body.classList.add("no-scroll");
+    showAt(Math.max(0, set.indexOf(el.dataset.photo)));
+    (set.length > 1 ? $("#lightbox-next") : $("#lightbox-close")).focus();
+  };
+  const closePhoto = () => { lb.hidden = true; lbImg.removeAttribute("src"); document.body.classList.remove("no-scroll"); set = []; if (lbLast) lbLast.focus(); };
+  document.addEventListener("click", e => { const s = e.target.closest("[data-photo]"); if (s && !lb.contains(s)) openPhoto(s); });
+  $("#lightbox-close").addEventListener("click", closePhoto);
+  $("#lightbox-prev").addEventListener("click", () => showAt(at - 1));
+  $("#lightbox-next").addEventListener("click", () => showAt(at + 1));
+  lb.addEventListener("click", e => { if (e.target === lb || e.target.id === "lightbox-stage") closePhoto(); });
+  document.addEventListener("keydown", e => {
+    if (lb.hidden) return;
+    if (e.key === "Escape") { e.preventDefault(); closePhoto(); }
+    else if (e.key === "ArrowRight") { e.preventDefault(); showAt(at + 1); }
+    else if (e.key === "ArrowLeft") { e.preventDefault(); showAt(at - 1); }
+    else if (e.key === "Tab") {   // keep focus inside the viewer
+      const f = ["#lightbox-close", "#lightbox-prev", "#lightbox-next"].map(s => $(s)).filter(b => !b.hidden);
+      const k = f.indexOf(document.activeElement);
+      e.preventDefault(); f[(k + (e.shiftKey ? -1 : 1) + f.length) % f.length].focus();
+    }
+  });
+  // swipe left / right on touch screens
+  let sx = null, sy = 0;
+  lbImg.addEventListener("pointerdown", e => { if (e.pointerType !== "mouse") { sx = e.clientX; sy = e.clientY; } });
+  lbImg.addEventListener("pointerup", e => {
+    if (sx === null) return;
+    const dx = e.clientX - sx, dy = e.clientY - sy; sx = null;
+    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.3 && set.length > 1) showAt(at + (dx < 0 ? 1 : -1));
+  });
+  lbImg.addEventListener("pointercancel", () => { sx = null; });
+
+  const openPostReader = sub => {
+    const k = postIds.indexOf(sub), p = D.posts[k];
+    const on = !!(sub && p);
+    $("#post-reader").hidden = !on; $("#news-index").hidden = on; $("#news-feature").hidden = on;
+    $("#post-reader").innerHTML = on ? readerHtml(p, { kind: p.type, back: "#updates", backLabel: "All updates" }) : "";
+    return on;
+  };
+
+  /* ---------- Latest: writing by the council ---------- */
+  let writingIds = [], writingKind = "All";
+  const writingCard = (w, k, big) => {
+    const img = artImg(w.image, w.imageAlt || "", "card-photo");
+    return `
+    <article class="card writing-card${big ? " writing-feature" : ""}${img ? "" : " no-photo"}">
+      ${img ? `<div class="card-art card-art-photo">${img}</div>` : `<div class="writing-mark" aria-hidden="true"><span>“</span></div>`}
+      <div class="card-body">
+        <p class="card-meta"><span class="tag">${esc(w.kind || "Writing")}</span> ${sampleTag(w)} ${w.date ? `<time datetime="${esc(w.date)}">${esc(fmtDate(w.date))}</time>` : ""}</p>
+        <h3><a class="card-link" href="#latest/${esc(writingIds[k])}">${esc(w.title)}</a></h3>
+        <p>${esc(w.summary || "")}</p>
+        ${w.author ? `<p class="writing-by">${esc(w.author)}</p>` : ""}
+      </div>
+    </article>`;
+  };
+  const sortedWritings = () => (D.writings || []).map((w, k) => ({ w, k })).sort((a, b) => String(b.w.date || "").localeCompare(String(a.w.date || "")));
+  const renderWritings = () => {
+    writingIds = idsFor(D.writings || []);
+    const all = sortedWritings();
+    const kinds = [...new Set(all.map(x => x.w.kind).filter(Boolean))];
+    if (writingKind !== "All" && !kinds.includes(writingKind)) writingKind = "All";
+    $("#writing-kinds").innerHTML = kinds.length > 1 ? ["All", ...kinds].map(k => `<button type="button" class="chip${k === writingKind ? " is-active" : ""}" aria-pressed="${k === writingKind}" data-kind="${esc(k)}">${esc(k)}</button>`).join("") : "";
+    const list = all.filter(x => writingKind === "All" || x.w.kind === writingKind);
+    const [first, ...rest] = list;
+    $("#writings-feature").innerHTML = first ? writingCard(first.w, first.k, true) : "";
+    $("#writings-list").innerHTML = rest.map(x => writingCard(x.w, x.k)).join("");
+    $("#writings-empty").hidden = list.length > 0;
+    const top = all.slice(0, 3);
+    $("#home-writings-wrap").hidden = !top.length;
+    $("#home-writings").innerHTML = top.map(x => writingCard(x.w, x.k)).join("");
+  };
+  $("#writing-kinds").addEventListener("click", e => {
+    const b = e.target.closest("[data-kind]"); if (!b) return;
+    writingKind = b.dataset.kind; renderWritings();
+  });
+  renderWritings();
+  const openWritingReader = sub => {
+    const k = writingIds.indexOf(sub), w = (D.writings || [])[k];
+    const on = !!(sub && w);
+    $("#writing-reader").hidden = !on; $("#writings-index").hidden = on;
+    $("#writing-reader").innerHTML = on ? readerHtml(w, { kind: w.kind || "Writing", back: "#latest", backLabel: "All writing" }) : "";
+    return on;
+  };
+
+  overlay.addEventListener("click", e => { if (e.target === overlay) closeTeam(); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && !overlay.hidden) closeTeam(); });
+
+  /* ---------- Tiger Trace (monthly series) ---------- */
+  const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  const monthName = ym => { const [y, mo] = String(ym || "").split("-").map(Number); return y && mo ? `${MONTHS[mo - 1]} ${y}` : ""; };
+  let issues = [];
+  const hasFlyer = t => !!(src(t.front) || src(t.back));
+  const issueLink = t => {
+    const k = D.tigerTrace.indexOf(t);
+    const view = hasFlyer(t) ? `<button type="button" class="btn btn-primary btn-sm" data-flyer="${k}">View the flyer</button>` : "";
+    const file = !t.noFile && safeUrl(t.file) ? `<a class="btn btn-ghost btn-sm" href="${esc(safeUrl(t.file))}" target="_blank" rel="noopener">Full issue ↗</a>` : "";
+    if (view || file) return `<span class="trace-actions">${view}${file}</span>`;
+    return t.noFile ? "" : `<span class="trace-soon">Coming soon</span>`;
+  };
+  // flyer viewer: the printed flyer's front and back, flipped like the real page
+  const flyerDlg = () => {
+    let d = $("#flyer-viewer"); if (d) return d;
+    d = document.createElement("div"); d.id = "flyer-viewer"; d.className = "flyer-viewer"; d.hidden = true;
+    d.setAttribute("role", "dialog"); d.setAttribute("aria-modal", "true"); d.setAttribute("aria-labelledby", "flyer-title");
+    document.body.appendChild(d); return d;
+  };
+  let flyerLast = null;
+  const openFlyer = (k, side) => {
+    const t = D.tigerTrace[k]; if (!t) return;
+    const f = src(t.front), b = src(t.back), d = flyerDlg();
+    flyerLast = document.activeElement;
+    const alt = t.flyerAlt || `Tiger Trace No. ${t.issue}: ${t.title}`;
+    const face = (u, which) => u ? `<img src="${esc(u)}" alt="${esc(alt)}, ${which}" decoding="async">` : `<div class="flyer-none">No ${which} page uploaded</div>`;
+    d.innerHTML = `
+      <div class="flyer-backdrop" data-flyer-close></div>
+      <div class="flyer-panel">
+        <header class="flyer-head">
+          <div><p class="eyebrow">Tiger Trace · No. ${esc(String(t.issue))} · ${esc(monthName(t.month))}</p><h2 id="flyer-title">${esc(t.title)}</h2></div>
+          <button type="button" class="flyer-x" data-flyer-close aria-label="Close">×</button>
+        </header>
+        <div class="flyer-stage">
+          <div class="flyer-card${side === "back" ? " is-back" : ""}" id="flyer-card">
+            <div class="flyer-face flyer-front">${face(f, "front")}</div>
+            <div class="flyer-face flyer-backface">${face(b, "back")}</div>
+          </div>
+        </div>
+        <div class="flyer-ui">
+          <div class="flyer-sides" role="group" aria-label="Page">
+            <button type="button" class="chip" data-flyer-side="front">Front</button>
+            <button type="button" class="chip" data-flyer-side="back">Back</button>
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" data-flyer-flip>Flip the flyer ↻</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="flyer-full" data-flyer-zoom>Open full size ⤢</button>
+          ${!t.noFile && safeUrl(t.file) ? `<a class="btn btn-ghost btn-sm" href="${esc(safeUrl(t.file))}" target="_blank" rel="noopener">Full issue ↗</a>` : ""}
+        </div>
+        <p class="flyer-tip muted">Tap the flyer or press ← → to flip.</p>
+        <div class="flyer-zoom" id="flyer-zoom" hidden>
+          <div class="flyer-zoom-bar">
+            <button type="button" class="btn btn-ghost btn-sm" data-zoom="exit">← Back to the flyer</button>
+            <span class="flyer-zoom-tools">
+              <button type="button" class="zoom-btn" data-zoom="out" aria-label="Zoom out">−</button>
+              <span class="zoom-level" id="zoom-level" aria-live="polite">100%</span>
+              <button type="button" class="zoom-btn" data-zoom="in" aria-label="Zoom in">+</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-zoom="fit">Fit width</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-zoom="side">Show the back</button>
+            </span>
+          </div>
+          <div class="flyer-zoom-scroll" id="flyer-zoom-scroll" tabindex="0" aria-label="Full-size flyer. Drag or scroll to move around."><img id="flyer-zoom-img" alt=""></div>
+        </div>
+      </div>`;
+    const card = $("#flyer-card");
+    const setSide = s => {
+      card.classList.toggle("is-back", s === "back");
+      $$("#flyer-viewer [data-flyer-side]").forEach(c => { const on = c.dataset.flyerSide === s; c.classList.toggle("is-active", on); c.setAttribute("aria-pressed", String(on)); });
+      const u = s === "back" ? b : f; const full = $("#flyer-full"); full.hidden = !u;
+      card.querySelector(".flyer-front").setAttribute("aria-hidden", String(s === "back"));
+      card.querySelector(".flyer-backface").setAttribute("aria-hidden", String(s !== "back"));
+    };
+    setSide(side === "back" || !f ? "back" : "front");
+    // full-size view: the page at real size, zoomable, dragged or scrolled around
+    let zoom = 1, zSide = "front";
+    const zEl = $("#flyer-zoom"), zImg = $("#flyer-zoom-img"), zBox = $("#flyer-zoom-scroll");
+    const applyZoom = () => { zImg.style.width = Math.round(zoom * 100) + "%"; $("#zoom-level").textContent = Math.round(zoom * 100) + "%"; };
+    const openZoom = side => {
+      zSide = side; const u = side === "back" ? b : f; if (!u) return;
+      zImg.src = u; zImg.alt = `${alt}, ${side}`;
+      const other = side === "back" ? f : b, sb = zEl.querySelector('[data-zoom="side"]');
+      sb.hidden = !other; sb.textContent = side === "back" ? "Show the front" : "Show the back";
+      zoom = 1; applyZoom(); zEl.hidden = false; d.classList.add("is-zoom"); zBox.scrollTop = 0; zBox.scrollLeft = 0; zBox.focus();
+    };
+    const closeZoom = () => { zEl.hidden = true; d.classList.remove("is-zoom"); zImg.removeAttribute("src"); const x = $("#flyer-full"); if (x) x.focus(); };
+    d._closeZoom = closeZoom;
+    let drag = null;
+    zBox.onpointerdown = e => { if (e.pointerType === "touch") return; drag = { x: e.clientX, y: e.clientY, l: zBox.scrollLeft, t: zBox.scrollTop }; zBox.setPointerCapture(e.pointerId); zBox.classList.add("is-drag"); };
+    zBox.onpointermove = e => { if (!drag) return; zBox.scrollLeft = drag.l - (e.clientX - drag.x); zBox.scrollTop = drag.t - (e.clientY - drag.y); };
+    zBox.onpointerup = zBox.onpointercancel = () => { drag = null; zBox.classList.remove("is-drag"); };
+    zBox.ondblclick = () => { zoom = zoom >= 2 ? 1 : 2; applyZoom(); };
+    d.onclick = e => {
+      if (e.target.closest("[data-flyer-zoom]")) return openZoom(card.classList.contains("is-back") ? "back" : "front");
+      const z = e.target.closest("[data-zoom]");
+      if (z) {
+        const a = z.dataset.zoom;
+        if (a === "exit") return closeZoom();
+        if (a === "in") zoom = Math.min(4, +(zoom + .5).toFixed(2));
+        else if (a === "out") zoom = Math.max(1, +(zoom - .5).toFixed(2));
+        else if (a === "fit") zoom = 1;
+        else if (a === "side") return openZoom(zSide === "back" ? "front" : "back");
+        return applyZoom();
+      }
+      if (e.target.closest("#flyer-zoom")) return;
+      if (e.target.closest("[data-flyer-close]")) return closeFlyer();
+      const sd = e.target.closest("[data-flyer-side]"); if (sd) return setSide(sd.dataset.flyerSide);
+      if (e.target.closest("[data-flyer-flip]") || e.target.closest("#flyer-card")) setSide(card.classList.contains("is-back") ? "front" : "back");
+    };
+    d.hidden = false; document.body.classList.add("flyer-open");
+    setTimeout(() => { const x = d.querySelector("[data-flyer-flip]"); if (x) x.focus(); }, 30);
+  };
+  const closeFlyer = () => { const d = $("#flyer-viewer"); if (!d || d.hidden) return; d.hidden = true; d.innerHTML = ""; document.body.classList.remove("flyer-open"); if (flyerLast && flyerLast.focus) flyerLast.focus(); };
+  document.addEventListener("keydown", e => {
+    const d = $("#flyer-viewer"); if (!d || d.hidden) return;
+    if (e.key === "Escape") { e.preventDefault(); if (d.classList.contains("is-zoom") && d._closeZoom) d._closeZoom(); else closeFlyer(); }
+    else if (d.classList.contains("is-zoom") && (e.key === "+" || e.key === "=" || e.key === "-")) { e.preventDefault(); const z = d.querySelector(`[data-zoom="${e.key === "-" ? "out" : "in"}"]`); if (z) z.click(); }
+    else if (d.classList.contains("is-zoom") && (e.key === "ArrowLeft" || e.key === "ArrowRight")) { /* arrows move around the zoomed page */ }
+    else if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); const c = $("#flyer-card"); if (c) { const back = !c.classList.contains("is-back"); const btn = d.querySelector(`[data-flyer-side="${back ? "back" : "front"}"]`); if (btn) btn.click(); } }
+    else if (e.key === "Tab") { const f = [...d.querySelectorAll("button, a[href]:not([hidden])")].filter(x => x.offsetParent); if (!f.length) return; const first = f[0], last = f[f.length - 1]; if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); } else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); } }
+  });
+  document.addEventListener("click", e => {
+    const b = e.target.closest("[data-flyer]"); if (b) { e.preventDefault(); openFlyer(+b.dataset.flyer); return; }
+    const row = e.target.closest(".trace-issue[data-flyer-row], .trace-hero[data-flyer-row]");
+    if (row && !e.target.closest("a, button")) openFlyer(+row.dataset.flyerRow);
+  });
+  const renderTraceHead = () => {
+  issues = D.tigerTrace.filter(t => t && t.month).slice().sort((x, y) => String(y.month).localeCompare(String(x.month)));
+  $("#trace-latest").innerHTML = "";
+  if (issues.length) {
+    const t = issues[0], k = D.tigerTrace.indexOf(t);
+    $("#trace-latest").innerHTML = `
+      <article class="trace-hero${hasFlyer(t) ? " has-flyer" : ""}"${hasFlyer(t) ? ` data-flyer-row="${k}"` : ""}>
+        ${src(t.front) ? `<img class="trace-hero-thumb" src="${esc(src(t.front))}" alt="" loading="lazy" decoding="async">` : ""}
+        <div class="trace-num"><span>Issue</span><strong>${esc(String(t.issue))}</strong></div>
+        <div class="trace-hero-copy">
+          <p class="eyebrow">Latest issue · ${esc(monthName(t.month))} ${sampleTag(t)}</p>
+          <h2${dp(`tigerTrace.${k}.title`)}>${esc(t.title)}</h2>
+          <p${dp(`tigerTrace.${k}.summary`)}>${esc(t.summary)}</p>
+          ${issueLink(t)}
+        </div>
+      </article>`;
+  }
+  const years = [...new Set(issues.map(t => t.month.slice(0, 4)))];
+  $("#trace-years").innerHTML = ["All", ...years].map((y, i) => `<button type="button" class="chip${i ? "" : " is-active"}" aria-pressed="${i ? "false" : "true"}" data-year="${esc(y)}">${esc(y)}</button>`).join("");
+  };
+  const renderTrace = year => {
+    const list = issues.filter(t => year === "All" || t.month.startsWith(year));
+    $("#trace-issues").innerHTML = list.map(t => { const k = D.tigerTrace.indexOf(t); return `
+      <li class="trace-issue${hasFlyer(t) ? " has-flyer" : ""}"${hasFlyer(t) ? ` data-flyer-row="${k}"` : ""}>
+        ${src(t.front) ? `<img class="trace-thumb" src="${esc(src(t.front))}" alt="" loading="lazy" decoding="async">` : ""}
+        <span class="trace-issue-num">No. ${esc(String(t.issue))}</span>
+        <span class="trace-issue-body">
+          <time datetime="${esc(t.month)}">${esc(monthName(t.month))}</time>
+          <span class="trace-issue-title"><strong${dp(`tigerTrace.${k}.title`)}>${esc(t.title)}</strong> ${sampleTag(t)}</span>
+          <span class="trace-issue-sum"${dp(`tigerTrace.${k}.summary`)}>${esc(t.summary)}</span>
+        </span>
+        ${issueLink(t)}
+      </li>`; }).join("");
+  };
+  $("#trace-years").addEventListener("click", e => {
+    const b = e.target.closest("[data-year]"); if (!b) return;
+    $$("#trace-years .chip").forEach(c => { const on = c === b; c.classList.toggle("is-active", on); c.setAttribute("aria-pressed", String(on)); });
+    renderTrace(b.dataset.year);
+  });
+  // grievance desk: the button opens the committee's Google Form when one is set
+  const renderGrievance = () => {
+    const b = $("#grievance-btn"), n = $("#grievance-note");
+    if (b) {
+    const f = safeUrl((D.studentServices || {}).grievanceForm || "");
+    if (f && /^https:/i.test(f)) { b.href = f; b.target = "_blank"; b.rel = "noopener"; b.removeAttribute("data-req"); b.textContent = "File a grievance ↗"; if (n) n.hidden = false; }
+    else { b.href = "#request-form"; b.removeAttribute("target"); b.dataset.req = "pub:grievance"; b.textContent = "File a grievance →"; if (n) n.hidden = true; }
+    }
+    // lost and found: both report cards open the desk's Google Form when one is set
+    const lf = safeUrl((D.studentServices || {}).lostFoundForm || ""), lfOk = !!lf && /^https:/i.test(lf);
+    $$(".lf-card").forEach(c => {
+      const kind = c.classList.contains("lf-found") ? "found" : "lost", go = c.querySelector(".lf-go");
+      if (lfOk) { c.href = lf; c.target = "_blank"; c.rel = "noopener"; c.removeAttribute("data-req"); }
+      else { c.href = "#request-form"; c.removeAttribute("target"); c.dataset.req = "pub:" + kind; }
+      if (go) go.textContent = (kind === "found" ? "Report a found item " : "Report a lost item ") + (lfOk ? "↗" : "→");
+    });
+    const lfn = $("#lf-note"); if (lfn) lfn.hidden = !lfOk;
+  };
+  renderGrievance();
+  const renderTraceAll = () => {
+    renderTraceHead(); renderTrace("All");
+    const none = !(D.tigerTrace || []).length, e = $("#trace-empty"), y = $("#trace-years");
+    if (e) e.hidden = !none;
+    if (y) y.hidden = none;
+  };
+  renderTraceAll();
+
+  /* ---------- members hub ---------- */
+  const ACCESS_TAG = { opro: "OPRO members", staff: "Admin, Marketing &amp; Comms" };
+  const renderProcesses = () => {
+    $("#processes").innerHTML = (D.members.processes || []).map((p, i) => {
+      const url = safeUrl(p.url); const ready = url && url !== "#";
+      return `
+      <a${p.access ? ` data-access="${esc(p.access)}" hidden` : ""} class="process${ready ? "" : " is-pending"}${p.access ? " is-restricted" : ""}" href="${ready ? esc(url) : "#members"}" ${ready ? 'target="_blank" rel="noopener"' : 'aria-disabled="true"'}>
+        <span class="process-owner"${dp(`members.processes.${i}.owner`)}>${esc(p.owner || "")}</span>${ACCESS_TAG[p.access] ? `<span class="access-tag">${ACCESS_TAG[p.access]}</span>` : ""}
+        <strong${dp(`members.processes.${i}.title`)}>${esc(p.title)}</strong>
+        <span class="process-text"${dp(`members.processes.${i}.text`)}>${esc(p.text || "")}</span>
+        <span class="process-go">${ready ? "Open file ↗" : "Link coming soon"}</span>
+      </a>`;
+    }).join("");
+    if (lastAccessR) applyCards(lastAccessR);
+  };
+  let lastAccessR = null;
+  const applyCards = R => {
+    const staff = R.owner || R.admin || R.marketing || R.comms;
+    $$("[data-access]").forEach(c => { const a = c.dataset.access; c.hidden = !(a === "staff" ? staff : a === "opro" ? (staff || R.opro) : true); });
+  };
+  renderProcesses();
+  $("#processes").addEventListener("click", e => {
+    const a = e.target.closest(".is-pending");
+    if (a) e.preventDefault();
+  });
+
+  /* ---------- members sign-in ---------- */
+  // Google Identity Services, limited to the UST domain. This is a sign-in gate for
+  // convenience; the internal files stay private through their Google Drive sharing.
+  const AUTH = D.members.auth || {};
+  const SKEY = "csc-member-session";
+  const domain = (AUTH.allowedDomain || "ust.edu.ph").toLowerCase();
+  const getSession = () => {
+    try {
+      const s = JSON.parse(sessionStorage.getItem(SKEY) || "null");
+      if (s && s.preview && !window.CSC_SETUP_OK()) return null; // preview only in the Claude version / local testing
+      return s && s.exp > Date.now() ? s : null;
+    } catch (err) { return null; }
+  };
+  const setSession = s => { try { s ? sessionStorage.setItem(SKEY, JSON.stringify(s)) : sessionStorage.removeItem(SKEY); } catch (err) {} };
+  const loginMsg = text => { const el = $("#login-msg"); el.textContent = text; el.hidden = !text; };
+  const helpA = $("#login-help"); helpA.textContent = AUTH.helpEmail || D.contact.main; helpA.href = "mailto:" + helpA.textContent;
+
+  /* ---------- member profiles: each member can personalize theirs ----------
+     Saved in this browser, and also to the member's own private space when the site
+     runs as a Claude artifact (data/users/<id>/, readable only by them). */
+  const PF_COLORS = { navy: "#050342", gold: "#fec00f", tiger: "#e8732a", teal: "#0f7c86", rose: "#b8325a", violet: "#5b3fa6" };
+  const PF_MAX = { nickname: 40, position: 60, office: 80, committee: 80, bio: 220, pronouns: 30 };
+  const pfKey = s => "csc-profile-v1:" + String((s && s.email) || "").toLowerCase();
+  let pfCache = {};
+  const cleanPf = v => {
+    const o = {};
+    if (!v || typeof v !== "object") return o;
+    Object.keys(PF_MAX).forEach(k => { if (typeof v[k] === "string" && v[k].trim()) o[k] = v[k].trim().slice(0, PF_MAX[k]); });
+    if (typeof v.photo === "string" && /^data:image\/(jpeg|png|webp);base64,[a-z0-9+/=]+$/i.test(v.photo) && v.photo.length < 400000) o.photo = v.photo;
+    if (typeof v.color === "string" && PF_COLORS[v.color]) o.color = v.color;
+    return o;
+  };
+  const getPf = s => {
+    if (!s) return {};
+    const k = pfKey(s);
+    if (!pfCache[k]) { try { pfCache[k] = cleanPf(JSON.parse(localStorage.getItem(k) || "null")); } catch (err) { pfCache[k] = {}; } }
+    return pfCache[k];
+  };
+  let pfDb = null, pfUid = null, pfDbTried = false;
+  const pfDocId = async s => "profile-" + (await sha256(String(s.email).toLowerCase())).slice(0, 24);
+  const pfRemote = async () => {
+    if (pfDbTried) return pfDb && pfUid;
+    pfDbTried = true;
+    const host = window.claude && typeof window.claude.use === "function" ? window.claude : window.CSC_FIRE;
+    if (!host) return false;
+    try {
+      const [db, user] = await Promise.all([host.use("db"), host.use("user")]);
+      if (!db || !user) return false;
+      const id = await user.id(); if (!id) return false;
+      pfDb = db; pfUid = id; return true;
+    } catch (err) { return false; }
+  };
+  const loadRemotePf = async s => {
+    if (!s || s.preview || !(await pfRemote())) return;
+    try {
+      const snap = await pfDb.collection("data/users/" + pfUid).doc(await pfDocId(s)).get();
+      const data = snap && (typeof snap.data === "function" ? snap.data() : snap.data);
+      if (data && data.profile) {
+        const v = cleanPf(data.profile), k = pfKey(s);
+        pfCache[k] = v; try { localStorage.setItem(k, JSON.stringify(v)); } catch (err) {}
+        renderBadge(); if (!pfEditing) renderProfile();
+      }
+    } catch (err) {}
+  };
+  const savePf = async (s, v) => {
+    const k = pfKey(s), clean = cleanPf(v);
+    pfCache[k] = clean;
+    let local = true; try { localStorage.setItem(k, JSON.stringify(clean)); } catch (err) { local = false; }
+    let remote = false;
+    if (!s.preview && await pfRemote()) {
+      try { await pfDb.collection("data/users/" + pfUid).doc(await pfDocId(s)).set({ profile: clean, email: String(s.email).toLowerCase(), updatedAt: Date.now() }); remote = true; } catch (err) {}
+    }
+    return remote ? "Saved to your account, so it shows on your other devices too." : local ? "Saved on this browser." : "Couldn't save here. Your browser may be blocking storage.";
+  };
+  const shownName = s => { const p = getPf(s); return p.nickname || s.name || (s.preview ? "Preview account" : String(s.email).split("@")[0]); };
+  const userInitials = s => { const n = String((s && (getPf(s).nickname || s.name)) || "").trim(); const src0 = n || String((s && s.email) || "?").split("@")[0].replace(/[._-]+/g, " "); return src0.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join("") || "?"; };
+  const avatarHtml = (s, cls) => {
+    const p = getPf(s);
+    if (p.photo) return `<img class="${cls}" src="${esc(p.photo)}" alt="">`;
+    return s && s.picture && /^https:\/\/[a-z0-9.-]+\.googleusercontent\.com\//i.test(s.picture)
+      ? `<img class="${cls}" src="${esc(s.picture)}" alt="" referrerpolicy="no-referrer">`
+      : `<span class="${cls} is-initials">${esc(userInitials(s))}</span>`;
+  };
+  // shrink an uploaded photo to a 320px square so it stays small
+  const squarePhoto = file => new Promise((res, rej) => {
+    if (!file || !/^image\//.test(file.type)) { rej(new Error("type")); return; }
+    if (file.size > 12e6) { rej(new Error("size")); return; }
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => {
+      const n = 320, c = document.createElement("canvas"); c.width = c.height = n;
+      const side = Math.min(img.naturalWidth, img.naturalHeight);
+      const sx = (img.naturalWidth - side) / 2, sy = (img.naturalHeight - side) / 2.6;
+      const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, n, n);
+      g.drawImage(img, sx, Math.max(0, sy), side, side, 0, 0, n, n);
+      URL.revokeObjectURL(url); res(c.toDataURL("image/jpeg", 0.85));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error("read")); };
+    img.src = url;
+  });
+  let pfEditing = false;
+  // log out of the Members hub (and Admin, if signed in there) on this browser
+  const logOut = () => {
+    pfEditing = false;
+    setSession(null);
+    try { sessionStorage.removeItem("csc-admin-session"); sessionStorage.removeItem("csc-after-login"); } catch (err) {}
+    try { if (window.google && google.accounts && google.accounts.id) google.accounts.id.disableAutoSelect(); } catch (err) {}
+    window.CSC_ACCESS = null;
+    document.dispatchEvent(new CustomEvent("csc-logout"));
+    loginMsg("You've logged out. Sign in again to open the Members hub.");
+    if (location.hash !== "#members") location.hash = "members"; else renderHub();
+  };
+  window.CSC_LOGOUT = logOut;
+  // a log-out button asks twice when Admin has unsaved changes
+  const wireLogout = btn => {
+    if (!btn) return;
+    btn.addEventListener("click", () => {
+      if (window.CSC_ADMIN_DIRTY && window.CSC_ADMIN_DIRTY() && !btn.dataset.sure) {
+        btn.dataset.sure = "1"; const t = btn.textContent; btn.textContent = "Unsaved Admin changes. Click again to log out";
+        setTimeout(() => { delete btn.dataset.sure; btn.textContent = t; }, 4000); return;
+      }
+      logOut();
+    });
+  };
+  let lastRoles = { owner: false, admin: false, marketing: false, comms: false, office: false };
+  const officeOptions = () => {
+    const seen = new Set(), out = [];
+    (D.officers || []).forEach(o => { if (o && o.office && !seen.has(o.office)) { seen.add(o.office); out.push(o.office); } });
+    ["Central Board"].forEach(x => { if (!seen.has(x)) out.push(x); });
+    return out;
+  };
+  const renderProfile = () => {
+    const s = getSession(), el = $("#profile-card"); if (!el) return;
+    if (!s) { el.innerHTML = ""; pfEditing = false; return; }
+    const p = getPf(s);
+    el.style.setProperty("--pf-accent", PF_COLORS[p.color || "gold"]);
+    if (pfEditing) { renderProfileEditor(s, p, el); return; }
+    const r = lastRoles, roles = [];
+    if (s.preview) roles.push("Set-up mode");
+    if (r.owner) roles.push("Owner");
+    if (r.admin) roles.push("Admin access");
+    if (r.marketing) roles.push("Marketing access");
+    if (r.comms) roles.push("Communications access");
+    if (r.office) roles.push("Office account");
+    if (!roles.length) roles.push("CSC member");
+    const until = new Date(s.exp).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+    const opens = [["#members", "Members hub", "Internal processes and the UJRF"], ["#requests", "Requests & reports", "HR reports and office requests"]];
+    if (r.owner || s.preview) opens.push(["#admin", "Admin", "Edit every part of the site and manage access"]);
+    else if (r.admin) opens.push(["#admin", "Admin", "Edit every part of the site"]);
+    else if (r.marketing || r.comms) opens.push(["#admin", "Admin", r.comms ? "Posts and Services" : "Posts"]);
+    const where = [p.position, p.committee, p.office].filter(Boolean);
+    el.innerHTML = `
+      <div class="pf-banner" aria-hidden="true"></div>
+      <div class="pf-head">
+        ${avatarHtml(s, "pf-avatar")}
+        <button type="button" class="btn btn-ghost btn-sm pf-edit" id="profile-edit">Edit profile</button>
+      </div>
+      <div class="pf-id">
+        <h2 class="pf-name">${esc(shownName(s))}${p.pronouns ? ` <span class="pf-pronouns">(${esc(p.pronouns)})</span>` : ""}</h2>
+        ${where.length ? `<p class="pf-where">${where.map(esc).join(" · ")}</p>` : ""}
+        <p class="pf-email">${esc(s.email)}</p>
+        <p class="pf-roles">${roles.map(x => `<span class="pf-role">${esc(x)}</span>`).join("")}</p>
+      </div>
+      ${p.bio ? `<p class="pf-bio">${esc(p.bio)}</p>` : `<p class="pf-bio is-empty">No bio yet. Use Edit profile to add your position, committee and a short bio.</p>`}
+      <p class="pf-saved" id="pf-saved" role="status" aria-live="polite"></p>
+      <dl class="pf-facts">
+        <div><dt>Signed in with</dt><dd>${s.preview ? "No Google sign-in (set-up mode)" : "Google"}</dd></div>
+        <div><dt>Signed in until</dt><dd>${esc(until)} on this browser</dd></div>
+      </dl>
+      <h3 class="pf-h">You can open</h3>
+      <ul class="pf-links">${opens.map(([h, t, d]) => `<li><a href="${h}"><strong>${esc(t)}</strong><span>${esc(d)}</span><span class="pf-go" aria-hidden="true">→</span></a></li>`).join("")}</ul>
+      <div class="pf-actions">
+        <button type="button" class="btn btn-primary pf-logout" id="profile-logout">Log out</button>
+        <p class="muted pf-note">Logging out signs you out of the Members hub and Admin on this browser. Using a shared computer? Always log out when you're done.</p>
+      </div>`;
+    wireLogout($("#profile-logout"));
+    ["#profile-edit", "#profile-edit-2"].forEach(id => { const b = $(id); if (b) b.addEventListener("click", () => { pfEditing = true; renderProfile(); const f = $("#pf-nickname"); if (f) f.focus(); }); });
+  };
+  const renderProfileEditor = (s, p, el) => {
+    let draft = Object.assign({}, p);
+    const opts = officeOptions();
+    const field = (k, label, hint, ph) => `
+      <div class="pf-field"><label for="pf-${k}">${label}</label>
+        <input id="pf-${k}" data-pf="${k}" maxlength="${PF_MAX[k]}" value="${esc(draft[k] || "")}" placeholder="${esc(ph || "")}"${hint ? ` aria-describedby="pf-${k}-h"` : ""}>
+        ${hint ? `<small id="pf-${k}-h">${hint}</small>` : ""}</div>`;
+    el.innerHTML = `
+      <div class="pf-banner" aria-hidden="true"></div>
+      <h2 class="pf-edit-h">Edit your profile</h2>
+      <p class="muted pf-edit-lead">This is how you'll appear in the Members hub. Your Google account and access level don't change.</p>
+      <form class="pf-form" id="pf-form" novalidate>
+        <div class="pf-photo-row">
+          <span id="pf-photo-prev">${avatarHtml(Object.assign({}, s, { _: 1 }), "pf-avatar")}</span>
+          <div class="pf-photo-btns">
+            <label class="btn btn-ghost pf-upload">Upload a photo<input type="file" accept="image/*" id="pf-photo" hidden></label>
+            <button type="button" class="linkish" id="pf-photo-rm"${draft.photo ? "" : " hidden"}>Use my Google photo instead</button>
+            <small class="pf-photo-msg" id="pf-photo-msg">A square photo works best. It's cropped and resized on your device.</small>
+          </div>
+        </div>
+        <div class="pf-grid">
+          ${field("nickname", "Display name", "What the hub calls you. Leave empty to use your Google name.", s.name || "")}
+          ${field("pronouns", "Pronouns (optional)", "", "she/her")}
+          ${field("position", "Position", "", "Like Director or Coordinator")}
+          <div class="pf-field"><label for="pf-office">Office</label>
+            <select id="pf-office" data-pf="office"><option value="">Not set</option>${opts.map(o => `<option${o === draft.office ? " selected" : ""}>${esc(o)}</option>`).join("")}${draft.office && !opts.includes(draft.office) ? `<option selected>${esc(draft.office)}</option>` : ""}</select></div>
+          ${field("committee", "Committee", "", "Like Creatives and Design Committee")}
+        </div>
+        <div class="pf-field"><label for="pf-bio">Short bio</label>
+          <textarea id="pf-bio" data-pf="bio" rows="3" maxlength="${PF_MAX.bio}" aria-describedby="pf-bio-h">${esc(draft.bio || "")}</textarea>
+          <small id="pf-bio-h"><span id="pf-bio-n">${(draft.bio || "").length}</span>/${PF_MAX.bio} characters</small></div>
+        <fieldset class="pf-colors"><legend>Profile color</legend>
+          ${Object.keys(PF_COLORS).map(c => `<label class="pf-swatch" style="--sw:${PF_COLORS[c]}"><input type="radio" name="pf-color" value="${c}"${(draft.color || "gold") === c ? " checked" : ""}><span class="sr-only">${c}</span></label>`).join("")}
+        </fieldset>
+        <div class="pf-form-actions">
+          <button type="submit" class="btn btn-primary">Save profile</button>
+          <button type="button" class="btn btn-ghost" id="pf-cancel">Cancel</button>
+          <button type="button" class="linkish pf-reset" id="pf-reset">Reset to my Google details</button>
+        </div>
+      </form>`;
+    // show the Google photo/initials when the custom one is removed
+    const basePrev = () => s.picture && /^https:\/\/[a-z0-9.-]+\.googleusercontent\.com\//i.test(s.picture) ? `<img class="pf-avatar" src="${esc(s.picture)}" alt="" referrerpolicy="no-referrer">` : `<span class="pf-avatar is-initials">${esc(((draft.nickname || s.name || s.email.split("@")[0]).split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join("")) || "?")}</span>`;
+    const paintPrev = () => { $("#pf-photo-prev").innerHTML = draft.photo ? `<img class="pf-avatar" src="${esc(draft.photo)}" alt="">` : basePrev(); $("#pf-photo-rm").hidden = !draft.photo; };
+    paintPrev();
+    el.querySelectorAll("[data-pf]").forEach(inp => inp.addEventListener("input", () => {
+      draft[inp.dataset.pf] = inp.value;
+      if (inp.dataset.pf === "bio") $("#pf-bio-n").textContent = inp.value.length;
+      if (inp.dataset.pf === "nickname" && !draft.photo) paintPrev();
+    }));
+    el.querySelectorAll('input[name="pf-color"]').forEach(r => r.addEventListener("change", () => { draft.color = r.value; el.style.setProperty("--pf-accent", PF_COLORS[r.value]); }));
+    $("#pf-photo").addEventListener("change", async e => {
+      const f = e.target.files && e.target.files[0]; if (!f) return;
+      const msg = $("#pf-photo-msg");
+      try { draft.photo = await squarePhoto(f); paintPrev(); msg.textContent = "Photo ready. Save to keep it."; }
+      catch (err) { msg.textContent = err.message === "size" ? "That photo is too large. Please use one under 12 MB." : "That file couldn't be read as a photo. Try a JPG or PNG."; }
+      e.target.value = "";
+    });
+    $("#pf-photo-rm").addEventListener("click", () => { delete draft.photo; paintPrev(); $("#pf-photo-msg").textContent = "Your Google photo will be used."; });
+    $("#pf-cancel").addEventListener("click", () => { pfEditing = false; renderProfile(); $("#profile-edit") && $("#profile-edit").focus(); });
+    const resetBtn = $("#pf-reset");
+    resetBtn.addEventListener("click", async () => {
+      if (!resetBtn.dataset.sure) { resetBtn.dataset.sure = "1"; resetBtn.textContent = "Click again to clear your profile"; setTimeout(() => { delete resetBtn.dataset.sure; resetBtn.textContent = "Reset to my Google details"; }, 4000); return; }
+      const note = await savePf(s, {}); pfEditing = false; renderBadge(); renderProfile(); const m = $("#pf-saved"); if (m) m.textContent = "Profile reset. " + note;
+    });
+    $("#pf-form").addEventListener("submit", async e => {
+      e.preventDefault();
+      const btn = e.target.querySelector('[type="submit"]'); btn.disabled = true; btn.textContent = "Saving…";
+      const note = await savePf(s, draft);
+      pfEditing = false; renderBadge(); renderProfile();
+      const m = $("#pf-saved"); if (m) m.textContent = note;
+      $("#profile-edit") && $("#profile-edit").focus();
+    });
+  };
+  const renderBadge = () => {
+    const s = getSession(), a = $("#mb-avatar"), btn = $(".members-btn"); if (!a) return;
+    a.hidden = !s; a.innerHTML = s ? avatarHtml(s, "mb-av") : "";
+    btn.classList.toggle("is-signed", !!s);
+    btn.setAttribute("href", s ? "#profile" : "#members");
+    btn.setAttribute("aria-label", s ? `My profile (${s.email})` : "Members hub");
+  };
+
+  const renderHub = () => {
+    const s = getSession();
+    $("#hub-login").hidden = !!s;
+    $("#hub-content").hidden = !s;
+    const u = $("#hub-user");
+    u.hidden = !s;
+    const line = s ? `Signed in as <a href="#profile" class="hub-me"><strong>${esc(s.email)}</strong></a>${s.preview ? " (preview)" : ""} · <button type="button" class="linkish hub-logout">Log out</button>` : "";
+    u.innerHTML = line;
+    $$(".hub-user-copy").forEach(el => { el.innerHTML = line; });
+    $$(".hub-logout").forEach(wireLogout);
+    if (s) {
+      let next = null;
+      try { next = sessionStorage.getItem("csc-after-login"); sessionStorage.removeItem("csc-after-login"); } catch (err) {}
+      if (next && next !== "members" && location.hash === "#members") location.hash = next;
+    }
+    applyAccess(s);
+    recheck(s);
+    renderBadge(); renderProfile();
+    if (s) loadRemotePf(s);
+    if (!s) initGoogle();
+  };
+  // Roles: owner and admin have every Admin tab; marketing has Home and Council; comms has
+  // Posts and Services. Cards marked access: "staff" show to anyone with one of these roles.
+  const applyAccess = async s => {
+    const cards = $$("[data-access]");
+    const R = { owner: false, admin: false, marketing: false, comms: false, office: false, opro: false };
+    if (s && s.preview) { R.owner = true; R.admin = true; }   // set-up mode (before Google sign-in is switched on) sees everything
+    else if (s && s.email) {
+      try {
+        const h = await sha256(s.email.toLowerCase()), A = (D.members && D.members.admin) || {};
+        R.owner = OWNERS().includes(h);
+        R.admin = lower(A.adminSha256).includes(h);
+        R.marketing = lower(A.marketingSha256).includes(h);
+        R.comms = lower(A.commsSha256).includes(h);
+        R.office = lower(AUTH.officeSha256).includes(h);
+        R.opro = lower(AUTH.oproSha256).includes(h);
+      } catch (err) {}
+    }
+    const staff = R.owner || R.admin || R.marketing || R.comms;
+    lastRoles = R; renderProfile();
+    lastAccessR = R; applyCards(R);
+    window.CSC_CAN_EDIT = R.owner || R.admin;   // the in-page editor changes any page text, so admins only
+    window.CSC_ACCESS = { opro: staff, staff, owner: R.owner, admin: R.admin, marketing: R.marketing, comms: R.comms };   // for scripts that load later
+    document.dispatchEvent(new CustomEvent("csc-access", { detail: window.CSC_ACCESS }));
+  };
+
+  const b64url = str => decodeURIComponent(atob(str.replace(/-/g, "+").replace(/_/g, "/")).split("").map(c => "%" + ("00" + c.charCodeAt(0).toString(16)).slice(-2)).join(""));
+  const sha256 = async text => {
+    const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+    return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
+  };
+  // Who may open the hub: UST accounts on the members list (or anyone at UST when the list
+  // is empty), Admin, Marketing and Communications members, the office accounts, and the owners. Owners manage these lists in Admin.
+  const lower = a => (a || []).map(x => String(x).toLowerCase());
+  const OWNERS = () => lower(((D.members && D.members.admin) || {}).ownerSha256);
+  const isSpecial = h => lower(AUTH.officeSha256).includes(h) || OWNERS().includes(h);
+  const hasHubAccess = (h, inDomain) => {
+    if (isSpecial(h)) return true;
+    if (!inDomain) return false;
+    const list = lower(AUTH.allowlistSha256);
+    const A = (D.members && D.members.admin) || {};
+    return !list.length || list.includes(h) || ["adminSha256", "marketingSha256", "commsSha256"].some(k => lower(A[k]).includes(h));
+  };
+  // re-check a saved sign-in against the current lists, so removing someone takes effect
+  const recheck = async s => {
+    if (!s || s.preview || !s.email) return;
+    try {
+      const h = await sha256(s.email.toLowerCase());
+      const inDomain = s.email.toLowerCase().endsWith("@" + domain);
+      if (!hasHubAccess(h, inDomain)) { setSession(null); loginMsg("Your Members hub access has been removed. Email " + helpA.textContent + " if this is a mistake."); renderHub(); }
+    } catch (err) {}
+  };
+  window.CSC_RECHECK_HUB = () => recheck(getSession());
+  const onCredential = async resp => {
+    try {
+      const claims = JSON.parse(b64url(resp.credential.split(".")[1]));
+      const email = String(claims.email || "").toLowerCase();
+      const inDomain = email.endsWith("@" + domain) && String(claims.hd || "").toLowerCase() === domain;
+      if (!claims.email_verified) { loginMsg("Google couldn't confirm that email address. Please try again."); return; }
+      const h = await sha256(email);
+      if (!inDomain && !isSpecial(h)) { loginMsg(`Please use your @${domain} Google account, or a CSC office account.`); return; }
+      if (!hasHubAccess(h, inDomain)) {
+        loginMsg(`${email} isn't on the CSC members list yet. Email ${helpA.textContent} to be added.`); return;
+      }
+      setSession({ email, name: claims.name || "", picture: String(claims.picture || ""), exp: Date.now() + (AUTH.sessionHours || 8) * 3600e3 });
+      if (window.CSC_FIRE) window.CSC_FIRE.signIn(resp.credential);   // live saves and profiles on the site's own address
+      loginMsg(""); renderHub();
+    } catch (err) { loginMsg("Sign-in didn't complete. Please try again."); }
+  };
+
+  let gsiLoading = false;
+  const initGoogle = () => {
+    if (!AUTH.googleClientId) { $("#login-setup").hidden = false; const pb = $("#hub-preview"); if (pb) pb.hidden = !window.CSC_SETUP_OK(); return; }
+    $("#login-setup").hidden = !window.CSC_SETUP_OK();
+    const start = () => {
+      try {
+        google.accounts.id.initialize({ client_id: AUTH.googleClientId, callback: onCredential, ux_mode: "popup", auto_select: false });   // no "hd" hint: office Gmail accounts sign in too
+        $("#gsi-slot").innerHTML = "";
+        google.accounts.id.renderButton($("#gsi-slot"), { theme: "filled_blue", size: "large", shape: "pill", text: "signin_with", width: 280 });
+      } catch (err) { loginMsg("Google sign-in couldn't start here. Open the site from its own web address."); }
+    };
+    if (window.google && google.accounts && google.accounts.id) { start(); return; }
+    if (gsiLoading) return;
+    gsiLoading = true;
+    const sc = document.createElement("script");
+    sc.src = "https://accounts.google.com/gsi/client"; sc.async = true;
+    sc.onload = start;
+    sc.onerror = () => loginMsg("Google sign-in couldn't load. Check your connection, or open the site from its own web address.");
+    document.head.appendChild(sc);
+  };
+  $("#hub-preview").addEventListener("click", () => {
+    if (!window.CSC_SETUP_OK()) return; // preview only in the Claude version / local testing
+    setSession({ email: "preview@" + domain, preview: true, exp: Date.now() + 3600e3 });
+    renderHub();
+  });
+  renderHub();
+
+  /* ---------- Requests & reports (members only) ---------- */
+  const HR = D.hr;
+  $("#hr-intro").textContent = HR.intro; $("#hr-intro").dataset.path = "hr.intro";
+  $("#req-hr").innerHTML = HR.reports.map((r, i) => `
+    <a class="process hr-card${r.tag === "Confidential" ? " is-confidential" : ""}${r.featured ? " is-featured" : ""}" href="#request-form" data-req="hr:${i}">
+      <span class="process-owner"${dp(`hr.reports.${i}.tag`)}>${esc(r.tag)}</span>
+      <strong${dp(`hr.reports.${i}.title`)}>${esc(r.title)}</strong>
+      <span class="process-text"${dp(`hr.reports.${i}.text`)}>${esc(r.text)}</span>
+      <span class="process-go">${r.featured ? "File a report" : "Fill in the report"} <span aria-hidden="true">→</span></span>
+    </a>`).join("");
+  document.addEventListener("click", e => {
+    const a = e.target.closest("[data-req]");
+    if (!a) return;
+    try { sessionStorage.setItem("csc-req-sel", a.dataset.req); } catch (err) {}
+    window.CSC_REQ_SEL = a.dataset.req;
+  });
+
+  const F = (id, label, type = "text", extra = {}) => Object.assign({ id, label, type }, extra);
+  const who = [F("name", "Your full name", "text", { req: 1 }), F("email", "Your UST email", "email", { req: 1 })];
+  const fromF = F("from", "Your office or committee", "text", { req: 1 });
+  const PUB_FIELDS = {
+    grievance: [...who,
+      F("college", "Your college or faculty", "text", { req: 1 }),
+      F("category", "What is your concern about?", "select", { req: 1, options: ["Academics", "Campus facilities", "Student services and offices", "Student rights and welfare", "Organizations and student councils", "Safety and security", "Others"] }),
+      F("subject", "Subject", "text", { req: 1, hint: "A short title for your concern." }),
+      F("what", "Your concern", "textarea", { req: 1, rows: 6, hint: "What happened, where, when, and who is involved. Stick to the facts." }),
+      F("action", "What would you like the council to do?", "textarea", { rows: 3 }),
+      F("links", "Supporting files", "textarea", { rows: 2, hint: "Google Drive links to screenshots or documents, if any." })],
+    lost: [...who,
+      F("item", "What did you lose?", "text", { req: 1, hint: "For example: blue tumbler, ID lace, black umbrella." }),
+      F("describe", "Describe it", "textarea", { req: 1, rows: 4, hint: "Colour, brand, marks, stickers, what's inside." }),
+      F("where", "Where did you last have it?", "text", { req: 1 }),
+      F("date", "When did you lose it?", "date", { req: 1 })],
+    found: [...who,
+      F("item", "What did you find?", "text", { req: 1 }),
+      F("where", "Where did you find it?", "text", { req: 1 }),
+      F("date", "When did you find it?", "date", { req: 1 }),
+      F("now", "Where is it now?", "select", { req: 1, options: ["I'll bring it to the CSC office", "Already surrendered to the CSC office", "Surrendered to another office or security post"] }),
+      F("notes", "Notes", "textarea", { rows: 3, hint: "Leave out private details (like ID numbers) so only the true owner can describe them." })]
+  };
+  const SS = D.studentServices;
+  const PUB = {
+    grievance: { title: "File a grievance", kind: "Grievance desk", text: "Tell the Grievance and Student Welfare Committee about your concern.", to: SS.grievanceEmail, toName: "Grievance and Student Welfare Committee (Office of the President)", subject: v => `[CSC Grievance] ${v.category} — ${v.subject}`, confidential: true },
+    lost: { title: "Report a lost item", kind: "Lost and found", text: "We'll match your report with found items and contact you.", to: SS.lostFoundEmail, toName: "UST Central Student Council", subject: v => `[Lost item] ${v.item} — ${v.name}` },
+    found: { title: "Report a found item", kind: "Lost and found", text: "Thank you for helping a fellow Thomasian. Please bring the item to the CSC office.", to: SS.lostFoundEmail, toName: "UST Central Student Council", subject: v => `[Found item] ${v.item} — ${v.where}` }
+  };
+  $("#lf-intro").textContent = SS.lostFoundIntro; $("#lf-intro").dataset.path = "studentServices.lostFoundIntro";
+  const renderFound = () => {
+  $("#lf-items").innerHTML = D.studentServices.foundItems.length
+    ? D.studentServices.foundItems.map((it, i) => `<li><strong${dp(`studentServices.foundItems.${i}.item`)}>${esc(it.item)}</strong><span${dp(`studentServices.foundItems.${i}.where`)}>${esc(it.where)}</span>${it.date ? `<time datetime="${esc(it.date)}">${esc(fmtDate(it.date))}</time>` : ""}</li>`).join("")
+    : '<li class="lf-empty">No unclaimed items right now. Report a lost item and we\'ll let you know if it turns up.</li>';
+  };
+  renderFound();
+  const HR_FIELDS = {
+    "report-member": [...who, fromF,
+      F("member", "Name of the member you're reporting", "text", { req: 1 }),
+      F("memberOffice", "Their office or committee", "text"),
+      F("when", "When did it happen?", "date"),
+      F("what", "What happened?", "textarea", { req: 1, rows: 6, hint: "Describe the facts: what was said or done, where, and who was present." }),
+      F("evidence", "Evidence or witnesses", "textarea", { rows: 3, hint: "Names of witnesses, or links to screenshots and files (Google Drive)." })],
+    "absence": [...who, fromF,
+      F("event", "Meeting, event or duty you'll miss", "text", { req: 1 }),
+      F("date", "Date", "date", { req: 1 }),
+      F("reason", "Reason", "textarea", { req: 1, rows: 4 })],
+    "attendance": [...who,
+      F("committee", "Committee", "text", { req: 1 }),
+      F("event", "Meeting or event", "text", { req: 1 }),
+      F("date", "Date", "date", { req: 1 }),
+      F("present", "Present", "textarea", { rows: 4, hint: "One name per line." }),
+      F("absent", "Absent or excused", "textarea", { rows: 3, hint: "One name per line, with the reason if known." }),
+      F("notes", "Notes", "textarea", { rows: 2 })],
+    "leave": [...who, fromF,
+      F("start", "Leave starts", "date", { req: 1 }),
+      F("end", "Leave ends", "date"),
+      F("reason", "Reason", "textarea", { req: 1, rows: 4 }),
+      F("cover", "Who will cover your tasks?", "text")],
+    "feedback": [...who,
+      F("about", "Feedback about", "select", { req: 1, options: ["An office", "A committee", "The council as a whole", "Other"] }),
+      F("which", "Which office or committee?", "text"),
+      F("feedback", "Your feedback", "textarea", { req: 1, rows: 6 })],
+    "resignation": [...who,
+      F("position", "Position and committee you're resigning from", "text", { req: 1 }),
+      F("effective", "Effective date", "date", { req: 1 }),
+      F("reason", "Reason", "textarea", { rows: 4 }),
+      F("handover", "Turnover notes", "textarea", { rows: 3, hint: "Pending tasks, files and who should take them over." })]
+  };
+  let current = null;
+  const renderRequestForm = () => {
+    let sel = window.CSC_REQ_SEL;
+    try { sel = sel || sessionStorage.getItem("csc-req-sel"); } catch (err) {}
+    const [kind, idx] = String(sel || "").split(":");
+    const isPub = kind === "pub" && PUB[idx];
+    const item = isPub ? Object.assign({ id: idx }, PUB[idx]) : (kind === "hr" && /^\d+$/.test(idx || "")) ? HR.reports[+idx] : null;
+    if (!item) { location.hash = "services"; return; }
+    const isHR = !isPub;
+    const fields = isPub ? PUB_FIELDS[idx] : (HR_FIELDS[item.id] || HR_FIELDS.feedback);
+    const to = isPub ? item.to : HR.email;
+    current = { isHR, isPub, item, fields, to };
+    const back = isPub ? (idx === "grievance" ? ["#grievance", "Grievance desk"] : ["#lost-found", "Lost and found"]) : ["#requests", "Requests & reports"];
+    $("#rf-back").href = back[0]; $("#rf-back").textContent = "← " + back[1];
+    $("#rf-back2").href = back[0]; $("#rf-back2").textContent = "← Back to " + back[1];
+    $("#rf-kind").textContent = isPub ? item.kind : `HR report · ${item.tag}`;
+    $("#rf-title").textContent = item.title;
+    $("#rf-lead").textContent = item.text;
+    $("#rf-to").innerHTML = `${esc(isPub ? item.toName : "Human Resources Committee (Office of the Chief-of-Staff)")}<br><strong>${esc(to).replace("@", "<wbr>@")}</strong>`;
+    $("#rf-private").textContent = isPub ? "The Grievance and Student Welfare Committee handles your concern confidentially. Your email address will show as the sender." : "Only the HR heads read these reports. Your email address will show as the sender.";
+    $("#rf-private").hidden = !((isHR && item.tag === "Confidential") || (isPub && item.confidential));
+    const s = getSession();
+    $("#rf-form").innerHTML = fields.map(f => {
+      const req = f.req ? ' required aria-required="true"' : "";
+      const hint = f.hint ? `<span class="rf-hint" id="rf-${f.id}-hint">${esc(f.hint)}</span>` : "";
+      const lab = `<label class="rf-label" for="rf-${f.id}">${esc(f.label)}${f.req ? ' <span class="rf-req" aria-hidden="true">*</span>' : ""}</label>`;
+      const desc = ` aria-describedby="${f.hint ? `rf-${f.id}-hint ` : ""}rf-${f.id}-err"`;
+      let input;
+      if (f.type === "textarea") input = `<textarea id="rf-${f.id}" name="${f.id}" rows="${f.rows || 4}"${req}${desc}></textarea>`;
+      else if (f.type === "select") input = `<select id="rf-${f.id}" name="${f.id}"${req}${desc}><option value="">Choose one</option>${f.options.map(o => `<option>${esc(o)}</option>`).join("")}</select>`;
+      else input = `<input id="rf-${f.id}" name="${f.id}" type="${f.type}"${req}${desc}${f.type === "email" ? ' autocomplete="email" inputmode="email"' : f.id === "name" ? ' autocomplete="name"' : ""}>`;
+      return `<div class="rf-field">${lab}${hint}${input}<span class="rf-err" id="rf-${f.id}-err" aria-live="polite"></span></div>`;
+    }).join("") + `
+      <p class="rf-note"><span class="rf-req">*</span> Required</p>
+      <button type="submit" class="btn btn-primary rf-submit">Send ${isPub && item.id === "grievance" ? "grievance" : "report"}</button>`;
+    if (s && !s.preview) { const em = $("#rf-email"); if (em) em.value = s.email; }
+    $("#rf-form").hidden = false; $("#rf-done").hidden = true;
+    $(".rf-side").hidden = false;
+  };
+  $("#rf-form").addEventListener("submit", e => {
+    e.preventDefault();
+    if (!current) return;
+    let ok = true, first = null;
+    const val = {};
+    current.fields.forEach(f => {
+      const el = $(`#rf-${f.id}`), err = $(`#rf-${f.id}-err`);
+      const v = (el.value || "").trim(); val[f.id] = v;
+      let msg = "";
+      if (f.req && !v) msg = "Please fill this in.";
+      else if (f.type === "email" && v && !/^[^\s@]+@ust\.edu\.ph$/i.test(v)) msg = "Use your @ust.edu.ph email.";
+      err.textContent = msg; el.setAttribute("aria-invalid", msg ? "true" : "false");
+      if (msg) { ok = false; if (!first) first = el; }
+    });
+    if (!ok) { first.focus(); return; }
+    const { isHR, isPub, item, fields, to } = current;
+    const subject = isPub ? item.subject(val) : `[CSC HR] ${item.title} — ${val.name}`;
+    const lines = fields.filter(f => val[f.id]).map(f => f.type === "textarea" ? `${f.label}:\n${val[f.id]}\n` : `${f.label}: ${val[f.id]}`);
+    const body = `${item.title}\n${"-".repeat(30)}\n\n${lines.join("\n")}\n\nSent from the UST CSC website${isPub ? "" : " (Members hub)"}.`;
+    const enc = encodeURIComponent;
+    $("#rf-gmail").href = `https://mail.google.com/mail/?view=cm&fs=1&to=${enc(to)}&su=${enc(subject)}&body=${enc(body)}`;
+    $("#rf-mailto").href = `mailto:${to}?subject=${enc(subject)}&body=${enc(body)}`;
+    $("#rf-preview").textContent = `To: ${to}\nSubject: ${subject}\n\n${body}`;
+    $("#rf-copy").onclick = async () => {
+      try { await navigator.clipboard.writeText(`To: ${to}\nSubject: ${subject}\n\n${body}`); $("#rf-copy").textContent = "Copied"; }
+      catch (err) { $("#rf-copy").textContent = "Select the text below"; }
+      setTimeout(() => { $("#rf-copy").textContent = "Copy message"; }, 1800);
+    };
+    $("#rf-form").hidden = true; $(".rf-side").hidden = true; $("#rf-done").hidden = false;
+    window.scrollTo(0, 0);
+  });
+
+  // "Use the UJRF" card on Requests & reports → Members hub, UJRF section
+  document.addEventListener("click", e => {
+    const a = e.target.closest("[data-jump-ujrf]");
+    if (!a || document.body.classList.contains("is-editing")) return;
+    e.preventDefault();
+    location.hash = "members";
+    setTimeout(() => { const t = $("#ujrf"); if (t) t.scrollIntoView({ behavior: "smooth", block: "start" }); }, 80);
+  });
+
+  /* ---------- UJRF ---------- */
+  $("#ujrf-steps").innerHTML = D.ujrf.steps.map((s, i) => `
+    <li><strong${dp(`ujrf.steps.${i}.title`)}>${esc(s.title)}</strong><span${dp(`ujrf.steps.${i}.text`)}>${esc(s.text)}</span></li>`).join("");
+  $("#ujrf-hours").textContent = D.ujrf.hours || ""; $("#ujrf-hours").dataset.path = "ujrf.hours";
+  if (safeUrl(D.ujrf.orbitUrl) && D.ujrf.orbitUrl !== "#") { $("#ujrf-orbit").hidden = false; $("#ujrf-orbit a").href = safeUrl(D.ujrf.orbitUrl); }
+  if (D.ujrf.guidelinesUrl && D.ujrf.guidelinesUrl !== "#") {
+    if (safeUrl(D.ujrf.guidelinesUrl)) { $("#ujrf-guide").hidden = false; $("#ujrf-guide a").href = safeUrl(D.ujrf.guidelinesUrl); }
+  }
+  $("#ujrf-checklist").innerHTML = D.ujrf.checklist.map((c, i) => `
+    <li><label><input type="checkbox" id="chk-${i}"> <span${dp(`ujrf.checklist.${i}`)}>${esc(c)}</span></label></li>`).join("");
+  const updateProgress = () => {
+    const boxes = $$("#ujrf-checklist input");
+    const done = boxes.filter(b => b.checked).length;
+    $("#check-progress").textContent = done === boxes.length
+      ? "All set. You're ready to submit."
+      : `${done} of ${boxes.length} ready`;
+  };
+  $("#ujrf-checklist").addEventListener("change", updateProgress);
+  updateProgress();
+  const link = $("#ujrf-link");
+  if (safeUrl(D.ujrf.formUrl) && D.ujrf.formUrl !== "#") {
+    link.href = safeUrl(D.ujrf.formUrl);
+    link.target = "_blank";
+    link.rel = "noopener";
+    $("#ujrf-note").hidden = true;
+  } else {
+    link.addEventListener("click", e => e.preventDefault());
+    link.setAttribute("aria-disabled", "true");
+  }
+
+  /* ---------- routing ---------- */
+  const routes = $$(".page").map(p => p.dataset.page);
+  const show = () => {
+    const [route0, sub] = (location.hash.replace("#", "") || "home").split("/");
+    const route = route0 || "home";
+    let target = routes.includes(route) ? route : "home";
+    const page = $(`.page[data-page="${target}"]`);
+    if (page && page.dataset.members && !getSession()) {
+      try { sessionStorage.setItem("csc-after-login", target); } catch (err) {}
+      if (location.hash !== "#members") { location.hash = "members"; return; }
+      target = "members";
+    }
+    if (target === "members") renderHub();
+    if (target === "profile") renderProfile();
+    if (!(page && page.dataset.members) && target !== "members" && target !== "request-form") { try { sessionStorage.removeItem("csc-after-login"); } catch (err) {} }
+    if (target === "request-form") {
+      let sel = window.CSC_REQ_SEL; try { sel = sel || sessionStorage.getItem("csc-req-sel"); } catch (err) {}
+      if (String(sel || "").startsWith("hr:") && !getSession()) {
+        try { sessionStorage.setItem("csc-after-login", "requests"); } catch (err) {}
+        location.hash = "members"; return;
+      }
+      renderRequestForm();
+    }
+    $$(".page").forEach(p => {
+      const on = p.dataset.page === target;
+      p.hidden = !on;
+      if (on) { p.classList.remove("page-enter"); void p.offsetWidth; p.classList.add("page-enter"); }
+    });
+    let selNow = window.CSC_REQ_SEL; try { selNow = selNow || sessionStorage.getItem("csc-req-sel"); } catch (err) {}
+    const inMembers = ["members", "requests", "admin", "profile"].includes(target) || (target === "request-form" && String(selNow || "").startsWith("hr:"));
+    document.body.classList.toggle("in-members", inMembers);
+    document.body.classList.toggle("on-admin", target === "admin");
+    document.body.classList.toggle("on-profile", target === "profile");
+    $$("[data-hubtab]").forEach(t => t.classList.toggle("is-current", t.dataset.hubtab === target || (target === "request-form" && t.dataset.hubtab === "requests")));
+    $$("[data-route]").forEach(a => {
+      const grp = (page && page.dataset.group) || (target === "request-form" && String(selNow || "").startsWith("pub:") ? "services" : "");
+      const ownLink = !!$(`.site-nav [data-route="${target}"]`);  // a page with its own menu link lights only that link
+      const on = a.dataset.route === target || (!ownLink && a.dataset.route === grp) || (a.dataset.route === "members" && inMembers);
+      a.classList.toggle("is-current", on);
+      if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+    });
+    if (target === "updates") openPostReader(sub); else if (!$("#post-reader").hidden) openPostReader("");
+    if (target === "latest") openWritingReader(sub); else if (!$("#writing-reader").hidden) openWritingReader("");
+    if (!lb.hidden) closePhoto();
+    if (!overlay.hidden) closeTeam();
+    $(".site-nav").classList.remove("is-open");
+    $(".nav-toggle").setAttribute("aria-expanded", "false");
+    window.scrollTo(0, 0);
+  };
+  /* ---------- home: moving band and cover (editable in Admin → Home) ---------- */
+  const renderHomeCover = () => {
+    const H = D.home || {};
+    const phrases = (H.marquee || []).map(s => String(s).trim()).filter(Boolean);
+    const band = $(".marquee");
+    band.hidden = !phrases.length;
+    const once = phrases.map(p => `<span>${esc(p)}</span><i>✦</i>`).join("");
+    // enough copies to fill wide screens; the track scrolls by half, so keep an even count
+    const copies = Math.max(2, Math.ceil(8 / Math.max(1, phrases.length)) * 2);
+    $("#marquee-track").innerHTML = once ? Array(copies).fill(once).join("") : "";
+    const img = $("#cover-img"), u = src(H.coverImage || "");
+    $("#cover-scrub").hidden = !u;
+    if (u) { img.src = u; img.alt = H.coverImageAlt || ""; img.dataset.img = "home.coverImage"; }
+    const words = String(H.coverWords || "").trim();
+    const lang = H.coverWordsLatin ? "la" : "";
+    $("#cover-words").innerHTML = words.split(/\s+/).filter(Boolean).map(w => `<span>${esc(w)}</span>`).join(" ");
+    $("#cover-words-sr").textContent = words || (H.coverImageAlt || "Cover art");
+    ["#cover-words", "#cover-words-sr"].forEach(s => { if (lang) $(s).setAttribute("lang", lang); else $(s).removeAttribute("lang"); });
+    const hv = $("#home-video"), vh = videoHtml(H.video, H.videoTitle || "", "home-video-embed", H.videoPlay !== "link");
+    if (hv) {
+      hv.hidden = !vh;
+      hv.innerHTML = vh ? `<div class="wrap"><p class="eyebrow">${esc(H.videoEyebrow || "Watch")}</p>${H.videoTitle ? `<h2 class="display-2 hv-title">${esc(H.videoTitle)}</h2>` : ""}${H.videoText ? `<p class="lead hv-text">${esc(H.videoText)}</p>` : ""}${vh}</div>` : "";
+    }
+    document.dispatchEvent(new CustomEvent("csc-cover"));
+  };
+  renderHomeCover();
+
+  /* ---------- cover scroll moment ---------- */
+  (() => {
+    const sec = $("#cover-scrub"); if (!sec) return;
+    const live = window.matchMedia("(hover: hover) and (pointer: fine) and (min-width: 761px) and (prefers-reduced-motion: no-preference)");
+    let words = $$(".cover-words span", sec);
+    let target = 0, shown = -1, raf = 0, lastLit = -1;
+    document.addEventListener("csc-cover", () => { words = $$(".cover-words span", sec); lastLit = -1; if (!sec.classList.contains("is-live")) words.forEach(w => w.classList.add("is-lit")); else onScroll(); });
+    const measure = () => {
+      const r = sec.getBoundingClientRect(), run = sec.offsetHeight - innerHeight;
+      target = run > 0 ? Math.min(1, Math.max(0, -r.top / run)) : 1;
+    };
+    const tick = () => {
+      raf = 0;
+      shown = shown < 0 ? target : shown + (target - shown) * 0.18;  // ease toward the scroll position
+      if (Math.abs(target - shown) < 0.001) shown = target;
+      sec.style.setProperty("--cs-scale", (1.14 - 0.14 * shown).toFixed(4));
+      sec.style.setProperty("--cs-veil", (1 - 0.45 * shown).toFixed(3));
+      const lit = Math.round(shown * (words.length + 0.6) - 0.3);
+      if (lit !== lastLit) { words.forEach((w, i) => w.classList.toggle("is-lit", i < lit)); lastLit = lit; }
+      if (shown !== target) raf = requestAnimationFrame(tick);  // rests once it arrives
+    };
+    const onScroll = () => { if (!sec.classList.contains("is-live")) return; measure(); if (!raf) raf = requestAnimationFrame(tick); };
+    const setMode = () => {
+      sec.classList.toggle("is-live", live.matches);
+      if (!live.matches) words.forEach(w => w.classList.add("is-lit"));
+      onScroll();
+    };
+    live.addEventListener ? live.addEventListener("change", setMode) : live.addListener(setMode);
+    addEventListener("scroll", onScroll, { passive: true });
+    addEventListener("resize", onScroll);
+    setMode();
+  })();
+
+  /* ---------- hero entrance (once, on first load) ---------- */
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!reduceMotion) {
+    document.documentElement.classList.add("m-enter");
+    requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.add("m-entered")));
+  }
+
+  // skip link: move focus to the open page without changing the route
+  const skip = $(".skip-link");
+  if (skip) skip.addEventListener("click", e => {
+    e.preventDefault();
+    const pg = $(".page:not([hidden])"); const h1 = pg && pg.querySelector("h1");
+    const t = h1 || pg; if (t) { t.setAttribute("tabindex", "-1"); t.focus(); }
+  });
+
+  // keep keyboard focus inside an open dialog
+  const trapFocus = (box, e) => {
+    const f = $$('a[href], button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex="-1"])', box).filter(x => x.offsetParent !== null);
+    if (!f.length) return;
+    const first = f[0], last = f.at(-1);
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  };
+  document.addEventListener("keydown", e => {
+    if (e.key !== "Tab") return;
+    if (!overlay.hidden) trapFocus($(".team-panel"), e);
+    const em = $(".edit-modal"); if (em && !em.hidden) trapFocus($(".edit-panel"), e);
+  });
+
+  /* ---------- re-render the content lists (used by the Admin page and live updates) ---------- */
+  window.CSC_RENDER = () => {
+    [renderHomeCover, renderProcesses, renderGrievance, renderBinds, renderAbout, renderPeople, renderFaqs, renderDownloads, renderCalls, renderLatest, () => renderNews(newsFilter), renderTraceAll, renderFound, renderWritings,
+     () => { const [r, s] = location.hash.replace("#", "").split("/"); if (r === "updates") openPostReader(s); if (r === "latest") openWritingReader(s); }]
+      .forEach(fn => { try { fn(); } catch (err) { console.warn("render", err); } });
+    newsChips.forEach(b => { const on = b.dataset.filter === newsFilter; b.classList.toggle("is-active", on); b.setAttribute("aria-pressed", String(on)); });
+    document.dispatchEvent(new CustomEvent("csc-rendered"));
+  };
+
+  /* ---------- contemporary motion ---------- */
+  const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const finePointer = window.matchMedia("(hover: hover) and (pointer: fine)");
+
+  // Header: shrinks once you scroll, tucks away while scrolling down, returns on the way up.
+  // The gold line under it fills as you read down the page.
+  (() => {
+    const root = document.documentElement, bar = $(".scroll-progress");
+    let lastY = scrollY, ticking = false;
+    const update = () => {
+      ticking = false;
+      const y = scrollY, max = document.documentElement.scrollHeight - innerHeight;
+      root.classList.toggle("is-scrolled", y > 24);
+      const menuOpen = $(".site-nav").classList.contains("is-open");
+      if (!calm.matches && !menuOpen && y > 320 && y > lastY + 4) root.classList.add("header-tucked");
+      else if (y < lastY - 4 || y <= 320 || menuOpen) root.classList.remove("header-tucked");
+      lastY = y;
+      if (bar) bar.style.setProperty("--sp", max > 0 ? Math.min(1, y / max).toFixed(4) : 0);
+    };
+    addEventListener("scroll", () => { if (!ticking) { ticking = true; requestAnimationFrame(update); } }, { passive: true });
+    document.addEventListener("focusin", e => { if (e.target.closest && e.target.closest(".site-header")) root.classList.remove("header-tucked"); });
+    update();
+  })();
+
+  // Sections rise in as they enter the screen. Nothing is hidden unless this runs.
+  const RV_SEL = ".page:not([hidden]) :is(.section > *, .card, .help, .statement, .gpoa, .service, .faq, .team-card, .officer, .latest-grid > *, .card-grid > *, .page-head .wrap > *)";
+  const io = ("IntersectionObserver" in window) ? new IntersectionObserver(entries => {
+    entries.forEach(en => { if (en.isIntersecting) { en.target.classList.add("rv-in"); io.unobserve(en.target); } });
+  }, { rootMargin: "0px 0px -8% 0px", threshold: .08 }) : null;
+  const armReveal = () => {
+    if (!io || calm.matches) return;
+    document.documentElement.classList.add("rv-on");
+    const groups = new Map();
+    $$(RV_SEL).forEach(el => {
+      if (el.dataset.rv !== undefined || el.closest(".site-header, .team-overlay, [data-edit-ui]")) return;
+      if (el.parentElement && el.parentElement.closest("[data-rv]")) return;  // animate the outer block only
+      const par = el.parentElement; const n = groups.get(par) || 0; groups.set(par, n + 1);
+      el.dataset.rv = ""; el.style.setProperty("--rv-i", Math.min(n, 6));
+      io.observe(el);
+    });
+  };
+  // cards rendered later (sign-in, filters, search) get the same treatment
+  if (io) new MutationObserver(() => { clearTimeout(armReveal.t); armReveal.t = setTimeout(armReveal, 30); }).observe($("main"), { childList: true, subtree: true });
+
+  // Cursor spotlight on the home cards, and a slow drift of the hero glow
+  document.addEventListener("pointermove", e => {
+    if (!finePointer.matches) return;
+    const card = e.target.closest && e.target.closest(".bento .help");
+    if (card) { const r = card.getBoundingClientRect(); card.style.setProperty("--mx", (e.clientX - r.left) + "px"); card.style.setProperty("--my", (e.clientY - r.top) + "px"); }
+    if (calm.matches) return;
+    const hero = $(".hero-x"); if (!hero || hero.closest("[hidden]")) return;
+    const r = hero.getBoundingClientRect(); if (e.clientY > r.bottom) return;
+    const dx = (e.clientX / innerWidth - .5), dy = (e.clientY / innerHeight - .5);
+    $$(".hero-x .orb").forEach((o, i) => { const k = [28, -20, 40][i] || 20; o.style.setProperty("--px", (dx * k).toFixed(1) + "px"); o.style.setProperty("--py", (dy * k).toFixed(1) + "px"); });
+  }, { passive: true });
+
+  // Cross-fade between pages where the browser supports it
+  const vtOK = typeof document.startViewTransition === "function";
+  if (vtOK) document.documentElement.classList.add("vt");
+  const go = () => {
+    if (vtOK && !calm.matches) document.startViewTransition(() => { show(); armReveal(); });
+    else { show(); armReveal(); }
+  };
+  window.addEventListener("hashchange", go);
+  show();
+  armReveal();
+
+  window.CSC_OPEN_TEAM = openTeam;
+
+  /* ---------- site search ---------- */
+  const fold = t => String(t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+  const PAGES = [
+    ["#home", "Home", "The UST Central Student Council home page"],
+    ["#services", "Student Services", "Grievance desk, lost and found, office directory and requests"],
+    ["#grievance", "Grievance desk", "Raise a concern about academics, facilities, services or your rights"],
+    ["#lost-found", "Lost and Found", "Report a lost or found item, items waiting to be claimed"],
+    ["#directory", "Office directory", "Emails of every CSC office and local student council"],
+    ["#updates", "Updates", "Projects, announcements and events"],
+    ["#latest", "Latest", "Statements, articles and essays by the council"],
+    ["#events", "Events", "Upcoming and past council events"],
+    ["#tiger-trace", "Tiger Trace", "The council's monthly transparency series"],
+    ["#downloads", "Downloads", "Constitution, handbooks, forms and guides"],
+    ["#faqs", "FAQs", "Frequently asked questions"],
+    ["#council", "The Council", "Executive Board, Central Board, adviser and the Council Directory"],
+    ["#members", "Members hub", "For CSC officers and staff"],
+    ["#privacy", "Data Privacy Notice", "How the CSC handles your personal information under the Data Privacy Act of 2012 (RA 10173): rights, consent, privacy"]
+  ];
+  const searchIndex = () => {
+    const out = [], add = (kind, title, text, href, extra) => { if (title) out.push({ kind, title: String(title), text: plainText(String(text || "")).slice(0, 180), href, hay: fold([title, text, extra].join(" ")) }); };
+    PAGES.forEach(([h, t, d]) => add("Page", t, d, h));
+    postIds = idsFor(D.posts);
+    D.posts.forEach((p, k) => add(p.type || "Update", p.title, p.summary, "#updates/" + postIds[k], [p.body, p.venue, p.date && fmtRange(p)].join(" ")));
+    const wIds = idsFor(D.writings || []);
+    (D.writings || []).forEach((w, k) => add(w.kind || "Writing", w.title, w.summary, "#latest/" + wIds[k], [w.author, w.body].join(" ")));
+    D.faqs.forEach(g => g.items.forEach(it => add("FAQ", it.q, it.a, "#faqs", g.group)));
+    D.downloads.forEach(g => g.items.forEach(it => { const u = safeUrl(it.url); add("Download", it.title, it.text, u && u !== "#" ? u : "#downloads", g.group); }));
+    (D.tigerTrace || []).forEach(t => add("Tiger Trace", `No. ${t.issue}: ${t.title}`, t.summary, "#tiger-trace", monthName(t.month)));
+    const person = (p, where) => { if (p && p.name && !p.hidden) add("Person", p.name, [p.role, p.oic ? "Officer-in-Charge" : "", p.note].filter(Boolean).join(" · "), "#council", [where, p.office].join(" ")); };
+    (D.officers || []).forEach(p => person(p, "Executive Board"));
+    (D.centralBoard || []).forEach(p => person(p, "Central Board"));
+    (D.adviser || []).forEach(p => person(p, "Adviser"));
+    (D.officers || []).forEach(o => { const d = o.directory || {}; (d.coordinators || []).forEach(n => add("Person", n, `Coordinator · ${o.office}`, "#council", "")); (d.committees || []).forEach(c => (c.members || []).forEach(m => add("Person", m.name, `${m.role || "Director"}, ${c.name}`, "#council", o.office))); });
+    (D.contact.offices || []).forEach(o => o.lines.forEach(l => add("Office", `${o.office}${l.label && l.label !== "Main" ? " · " + l.label : ""}`, l.email, "#directory", "email contact")));
+    (D.lscDirectory || []).forEach(c => add("Student council", c.name, c.email, "#directory", "local student council lsc email"));
+    return out;
+  };
+  const sDlg = $("#search-dlg"), sIn = $("#search-input"), sRes = $("#search-results"), sStat = $("#search-status");
+  let sIdx = [], sSel = -1, sLast = null;
+  const hl = (text, words) => { let h = esc(text); words.forEach(w => { if (w.length < 2) return; const re = new RegExp("(" + w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")", "ig"); h = h.replace(re, "<mark>$1</mark>"); }); return h; };
+  const runSearch = () => {
+    const q = fold(sIn.value).trim(), words = q.split(/\s+/).filter(Boolean);
+    sSel = -1;
+    if (!words.length) { sRes.innerHTML = ""; sStat.textContent = "Type to search pages, updates, officers, FAQs, downloads and offices."; return; }
+    const hits = sIdx.map(r => {
+      if (!words.every(w => r.hay.includes(w))) return null;
+      const t = fold(r.title); let score = 0;
+      words.forEach(w => { if (t.startsWith(w)) score += 6; else if (t.includes(w)) score += 3; else score += 1; });
+      if (r.kind === "Page") score += 1;
+      return [score, r];
+    }).filter(Boolean).sort((a, b) => b[0] - a[0]).slice(0, 30).map(x => x[1]);
+    const seen = new Set(), list = hits.filter(r => { const k = r.kind + r.title + r.href; if (seen.has(k)) return false; seen.add(k); return true; });
+    sStat.textContent = list.length ? `${list.length} result${list.length === 1 ? "" : "s"}` : `No results for “${sIn.value.trim()}”. Try another word, or check the FAQs.`;
+    const rawWords = sIn.value.trim().split(/\s+/);
+    sRes.innerHTML = list.map((r, i) => {
+      const ext = /^https:/i.test(r.href);
+      return `<li role="option" id="sr-${i}" aria-selected="false"><a href="${esc(r.href)}"${ext ? ' target="_blank" rel="noopener"' : ""} data-sr="${i}">
+        <span class="sr-kind">${esc(r.kind)}</span><strong>${hl(r.title, rawWords)}${ext ? " ↗" : ""}</strong>${r.text ? `<span class="sr-text">${hl(r.text, rawWords)}</span>` : ""}</a></li>`;
+    }).join("");
+  };
+  const openSearch = () => {
+    sLast = document.activeElement; sIdx = searchIndex();
+    sDlg.hidden = false; document.body.classList.add("no-scroll");
+    sIn.value = ""; runSearch(); setTimeout(() => sIn.focus(), 20);
+  };
+  const closeSearch = () => { if (sDlg.hidden) return; sDlg.hidden = true; document.body.classList.remove("no-scroll"); if (sLast && sLast.focus) sLast.focus(); };
+  const moveSel = d => {
+    const items = $$("#search-results a"); if (!items.length) return;
+    sSel = (sSel + d + items.length) % items.length;
+    $$("#search-results li").forEach((li, i) => li.setAttribute("aria-selected", String(i === sSel)));
+    items[sSel].scrollIntoView({ block: "nearest" }); sIn.setAttribute("aria-activedescendant", "sr-" + sSel);
+  };
+  $("#search-open").addEventListener("click", openSearch);
+  sIn.addEventListener("input", runSearch);
+  sIn.addEventListener("keydown", e => {
+    if (e.key === "ArrowDown") { e.preventDefault(); moveSel(1); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); moveSel(-1); }
+    else if (e.key === "Enter") { const a = $$("#search-results a")[sSel < 0 ? 0 : sSel]; if (a) { e.preventDefault(); a.click(); } }
+  });
+  sDlg.addEventListener("click", e => {
+    if (e.target.closest("[data-search-close]")) return closeSearch();
+    const a = e.target.closest("[data-sr]"); if (a && !a.target) { closeSearch(); }
+  });
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape" && !sDlg.hidden) { e.preventDefault(); closeSearch(); return; }
+    const t = e.target, typing = t && (t.isContentEditable || /^(input|textarea|select)$/i.test(t.tagName));
+    if (e.key === "/" && !typing && sDlg.hidden && !e.ctrlKey && !e.metaKey) { e.preventDefault(); openSearch(); }
+    if (!sDlg.hidden && e.key === "Tab") { const f = [sIn, ...$$("#search-dlg .search-x, #search-results a")]; const first = f[0], last = f[f.length - 1]; if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); } else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); } }
+  });
+  window.CSC_SEARCH = q => { openSearch(); sIn.value = q; runSearch(); return $$("#search-results a").map(a => a.textContent.replace(/\s+/g, " ").trim()); };
+
+  /* ---------- English / Filipino ---------- */
+  const FIL = window.CSC_FIL || {};
+  const FIL_ROOTS = '.site-header, .site-footer, #search-dlg, .page[data-page="home"], .page[data-page="services"], .page[data-page="grievance"], .page[data-page="lost-found"], .page[data-page="directory"]';
+  const FIL_ATTRS = ["placeholder", "aria-label", "title"];
+  let filOn = false, filBusy = false;
+  try { filOn = localStorage.getItem("csc-lang") === "fil"; } catch (err) {}
+  const filApply = () => {
+    if (filBusy) return; filBusy = true;
+    $$(FIL_ROOTS).forEach(root => {
+      if (filOn) root.setAttribute("lang", "fil"); else root.removeAttribute("lang");
+      const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let n;
+      while ((n = w.nextNode())) {
+        if (n.parentElement && n.parentElement.closest("script, style, textarea, [data-no-fil]")) continue;
+        const raw = n.nodeValue, key = raw.trim().replace(/\s+/g, " ");
+        if (!key) continue;
+        if (filOn) {
+          if (n._en === undefined && FIL[key] !== undefined && FIL[key] !== key) { n._en = raw; n.nodeValue = raw.replace(raw.trim(), FIL[key]); }
+          else if (n._en !== undefined && n.nodeValue !== n._fil) { /* rewritten by the page since: re-check */ const k2 = key; if (FIL[k2] !== undefined) { n._en = raw; n.nodeValue = raw.replace(raw.trim(), FIL[k2]); } else n._en = undefined; }
+          if (n._en !== undefined) n._fil = n.nodeValue;
+        } else if (n._en !== undefined) { if (n.nodeValue === n._fil) n.nodeValue = n._en; n._en = undefined; }
+      }
+      root.querySelectorAll("[placeholder], [aria-label], [title]").forEach(el => {
+        FIL_ATTRS.forEach(a => {
+          const store = "en" + a.replace(/-./g, m => m[1].toUpperCase()).replace(/^./, c => c.toUpperCase());
+          const v = el.getAttribute(a); if (v == null) return;
+          if (filOn) { if (el.dataset[store] === undefined && FIL[v] !== undefined && FIL[v] !== v) { el.dataset[store] = v; el.setAttribute(a, FIL[v]); } }
+          else if (el.dataset[store] !== undefined) { el.setAttribute(a, el.dataset[store]); delete el.dataset[store]; }
+        });
+      });
+    });
+    $$("[data-lang-toggle]").forEach(b => {
+      b.classList.toggle("is-fil", filOn);
+      if (b.classList.contains("lang-menu")) b.textContent = filOn ? "English" : "Filipino";
+      else { b.setAttribute("aria-label", filOn ? "Read in English" : "Basahin sa Filipino"); b.setAttribute("aria-pressed", String(filOn)); }
+    });
+    filBusy = false;
+  };
+  let filTimer = null;
+  new MutationObserver(() => { if (filBusy || !filOn) return; clearTimeout(filTimer); filTimer = setTimeout(filApply, 30); })
+    .observe(document.body, { subtree: true, childList: true, characterData: true });
+  document.addEventListener("click", e => {
+    const b = e.target.closest("[data-lang-toggle]"); if (!b) return;
+    filOn = !filOn; try { localStorage.setItem("csc-lang", filOn ? "fil" : "en"); } catch (err) {}
+    filApply();
+  });
+  filApply();
+
+  /* ---------- mobile nav ---------- */
+  $(".nav-toggle").addEventListener("click", e => {
+    const open = $(".site-nav").classList.toggle("is-open");
+    e.currentTarget.setAttribute("aria-expanded", String(open));
+  });
+  // close the menu when tapping outside it or pressing Esc
+  const closeNav = () => { const n = $(".site-nav"); if (!n.classList.contains("is-open")) return; n.classList.remove("is-open"); $(".nav-toggle").setAttribute("aria-expanded", "false"); };
+  document.addEventListener("click", e => { if (!e.target.closest(".site-nav, .nav-toggle")) closeNav(); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && $(".site-nav").classList.contains("is-open")) { closeNav(); $(".nav-toggle").focus(); } });
+})();
+
+/* footer email: click copies the address instead of opening a mail app */
+document.addEventListener("click", e => {
+  const a = e.target.closest && e.target.closest("#footer-email");
+  if (!a || document.body.classList.contains("is-editing")) return;
+  e.preventDefault();
+  const addr = a.textContent.trim(), note = document.getElementById("footer-email-note");
+  const done = ok => { if (!note) return; note.textContent = ok ? "Copied!" : "Press Ctrl+C to copy"; clearTimeout(note._t); note._t = setTimeout(() => { note.textContent = ""; }, 1800); };
+  const fallback = () => { const r = document.createRange(); r.selectNodeContents(a); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); let ok = false; try { ok = document.execCommand("copy"); } catch (_) {} if (ok) sel.removeAllRanges(); done(ok); };
+  if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(addr).then(() => done(true), fallback); else fallback();
+});
+document.addEventListener("click", e => { const a = e.target.closest && e.target.closest("#footer-location"); if (a && document.body.classList.contains("is-editing")) e.preventDefault(); });
