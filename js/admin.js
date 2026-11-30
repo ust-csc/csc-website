@@ -461,6 +461,7 @@
   window.CSC_ADMIN_FULL = () => isFullNow() && (typeof adminOK !== "function" || adminOK());
   // Marketing: Posts only. Communications: Posts and Services. Home, Council and Access: Admin and owners.
   const GROUP_ROLE = { Posts: ["marketing", "comms"], Services: ["comms"] };
+  // Members access (the member list and its emails): owners and Admin only
   const canList = l => { const r = roleNow(); if (r.owner || r.admin) return true; return (GROUP_ROLE[l.group] || []).some(k => r[k]); };
   const ROLE_TXT = { members: "CSC member", admins: "Admin", marketing: "Marketing", comms: "Communications", office: "Office account", owners: "Owner" };
   const accessHtml = v => `
@@ -499,7 +500,7 @@
       <section class="admin-object acc-people" aria-labelledby="pp-title">
         <div class="pp-head">
           <div><h3 id="pp-title">Everyone with access</h3>
-            <p class="note">By office and committee. Names and emails are visible only to owners${mode === "live" ? " and the site's Editors" : " on this device"}.</p></div>
+            <p class="note">By office and committee. Names and emails are visible only to owners and Admin${mode === "live" ? "" : ", on this device"}.</p></div>
           <div class="pp-tools">
             <button type="button" class="btn btn-ghost btn-sm" data-act="pp-addopen">+ Add person</button>
             <button type="button" class="btn btn-ghost btn-sm" data-act="pick" data-pick="pp-import">Import directory (CSV)</button>
@@ -757,7 +758,7 @@
   // Never in the public site file. Access itself is still decided by the hashed lists.
   const ROSTER_KEY = "csc-roster-v1";
   let roster = [], rosterReady = false, rosterMode = "none", rosterDoc = null, rosterSub = null;
-  let ppQuery = "", ppFilter = "all", ppEditing = null, ppRemoving = null, ppAdding = false, ppOpen = new Set();
+  let ppQuery = "", ppFilter = "all", ppEditing = null, ppRemoving = null, ppAdding = false, ppOpen = new Set(), ppClosed = new Set();   // every office starts open, so every email shows
   const ORDER = (D.contact.offices || []).map(o => o.office).filter(o => /^Office of/.test(o));
   const personClean = p => ({ name: str(p && p.name, 160).trim(), email: str(p && p.email, 200).trim().toLowerCase(), office: str(p && p.office, 120).trim(), committee: str(p && p.committee, 160).trim(), position: str(p && p.position, 120).trim() });
   const setRoster = async list => {
@@ -863,7 +864,7 @@
     const body = offices.map(o => {
       const inOffice = rows.filter(p => (p.office || "Other") === o);
       const groups = [...new Set(inOffice.map(p => p.committee || "Office leadership"))].sort((x, y) => rank(x) - rank(y) || x.localeCompare(y));
-      const open = q || ppFilter !== "all" || ppOpen.has(o) || inOffice.some(p => p.email === ppEditing || p.email === ppRemoving);
+      const open = q || ppFilter !== "all" || !ppClosed.has(o) || inOffice.some(p => p.email === ppEditing || p.email === ppRemoving);
       return `<details class="pp-office" data-office="${esc(o)}"${open ? " open" : ""}>
         <summary><strong>${esc(o)}</strong><span class="pp-count">${inOffice.length}</span></summary>
         ${groups.map(g => `<h4 class="pp-group">${esc(g)}</h4><ul class="pp-list">${inOffice.filter(p => (p.committee || "Office leadership") === g).sort((x, y) => posRank(x.position) - posRank(y.position) || x.name.localeCompare(y.name)).map(row).join("")}</ul>`).join("")}
@@ -876,6 +877,7 @@
         <div class="admin-field"><label for="pp-filter">Show</label><select id="pp-filter" data-pp-filter>
           ${[["all", "Everyone"], ["members", "CSC members"], ["admins", "Admin access"], ["marketing", "Marketing access"], ["comms", "Communications access"], ["office", "Office accounts"], ["owners", "Owners"], ["none", "No access"]].map(([k, t]) => `<option value="${k}"${k === ppFilter ? " selected" : ""}>${t}</option>`).join("")}</select></div>
       </div>
+      ${roster.length ? `<div class="pp-toggles"><button type="button" class="admin-mini" data-act="pp-open-all">Show all offices</button><button type="button" class="admin-mini" data-act="pp-close-all">Collapse all</button></div>` : ""}
       <p class="note pp-summary">${roster.length} in the list${rows.length !== roster.length ? `, ${rows.length} shown` : ""}.${unnamed ? ` ${unnamed} account${unnamed === 1 ? " has" : "s have"} access but no name here yet: import the directory, or check an email above.` : ""}</p>
       ${roster.length ? (body || '<p class="admin-empty">No one matches.</p>') : `<p class="admin-empty">No names yet. Import the council directory (CSV), or add people one by one.</p>`}`;
   };
@@ -927,10 +929,14 @@
     const v = work.access, email = b.dataset.email || "";
     const p = roster.find(x => x.email === email);
     const say2 = (m, t) => { const s = $(".pp-summary"); if (s) { s.textContent = m; s.className = "note pp-summary tone-" + (t || "ok"); } };
-    const keepOpen = () => { $$(".pp-office[open]").forEach(d => ppOpen.add(d.dataset.office)); };
+    const keepOpen = () => { $$(".pp-office").forEach(d => { d.open ? ppClosed.delete(d.dataset.office) : ppClosed.add(d.dataset.office); }); };
     keepOpen();
     if (act === "pp-addopen") { ppAdding = true; ppEditing = null; refreshPeople(); $("#ppf-name") && $("#ppf-name").focus(); return; }
     if (act === "pp-cancel") { ppAdding = false; ppEditing = null; ppRemoving = null; refreshPeople(); return; }
+    if (act === "pp-open-all" || act === "pp-close-all") {
+      $$(".pp-office").forEach(d => { d.open = act === "pp-open-all"; act === "pp-open-all" ? ppClosed.delete(d.dataset.office) : ppClosed.add(d.dataset.office); });
+      return;
+    }
     if (act === "pp-edit") { ppEditing = email; ppAdding = false; ppRemoving = null; refreshPeople(); $("#ppf-level") && $("#ppf-level").focus(); return; }
     if (act === "pp-remove") { ppRemoving = email; ppEditing = null; refreshPeople(); const y = $(`[data-act="pp-remove-yes"][data-email="${CSS.escape(email)}"]`); if (y) { y.focus({ preventScroll: true }); y.scrollIntoView({ block: "center", behavior: "smooth" }); } return; }
     if (act === "pp-export") {
@@ -1009,7 +1015,7 @@
     if (e.target.matches("[data-pp-search]")) { ppQuery = e.target.value; const pos = e.target.selectionStart; refreshPeople(); const s = $("#pp-search"); if (s) { s.focus(); try { s.setSelectionRange(pos, pos); } catch (err) {} } }
   });
   editorEl.addEventListener("change", e => { if (e.target.matches("[data-pp-filter]")) { ppFilter = e.target.value; refreshPeople(); } });
-  editorEl.addEventListener("toggle", e => { const d = e.target; if (d.matches && d.matches(".pp-office")) { d.open ? ppOpen.add(d.dataset.office) : ppOpen.delete(d.dataset.office); } }, true);
+  editorEl.addEventListener("toggle", e => { const d = e.target; if (d.matches && d.matches(".pp-office")) { d.open ? ppClosed.delete(d.dataset.office) : ppClosed.add(d.dataset.office); } }, true);
 
   /* ================= members access ================= */
   const EMAIL = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i;
