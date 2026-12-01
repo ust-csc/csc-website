@@ -168,6 +168,11 @@
     { key: "photos", group: "Contact & links", label: "Photo storage", kind: "photos",
       intro: "How much of the site's free photo space is used, and a clean-up for photos no post uses any more.",
       fromData: () => ({}), toContent: () => ({}), fields: [] },
+    /* ---- Page text ---- */
+    { key: "texts", group: "Text", label: "Page text & Filipino", kind: "texts",
+      intro: "Change the site's fixed text, like headings, buttons and notes, in English and Filipino. Click Edit text on the site to change it right on the page, or edit what you've changed below.",
+      fromData: (X = D) => clone(X.texts && typeof X.texts === "object" ? X.texts : { en: {}, fil: {} }),
+      toContent: v => ({ texts: v && typeof v === "object" ? v : { en: {}, fil: {} } }), fields: [] },
     /* ---- Council ---- */
     { key: "site", group: "Council", label: "Term & GPOA", kind: "object",
       intro: "The academic year, the term's GPOA, and the council's mission and vision. These appear on the home page, The council page and the footer.",
@@ -437,6 +442,18 @@
   const STAFF_KEYS = ["admins", "marketing", "comms"];
   const cleanValue = (L, v) => {
     if (L.kind === "photos") return null;
+    if (L.kind === "texts") {
+      const o = { en: {}, fil: {} };
+      if (!v || typeof v !== "object") return o;
+      ["en", "fil"].forEach(lang => {
+        const m = v[lang]; if (!m || typeof m !== "object" || Array.isArray(m)) return;
+        Object.keys(m).slice(0, 1500).forEach(k => {
+          const key = str(k, 1400).trim().replace(/\s+/g, " "), val = str(m[k], 4000).trim().replace(/\s+/g, " ");
+          if (key && val && val !== key) o[lang][key] = val;
+        });
+      });
+      return o;
+    }
     if (L.kind === "access") {
       if (!v || typeof v !== "object") return null;
       const o = {};
@@ -694,11 +711,12 @@
         <div id="pp-body">${peopleHtml()}</div>
       </section>`;
   // menu names and icons for each group (the group keys themselves decide who sees them)
-  const GROUP_NAME = { Access: "People & access", Home: "Home page", "Contact & links": "Contact & links", Council: "The Council page", Posts: "Posts & updates", "Members hub": "Members hub", Services: "Student services" };
+  const GROUP_NAME = { Access: "People & access", Home: "Home page", "Contact & links": "Contact & links", Council: "The Council page", Posts: "Posts & updates", Text: "Page text", "Members hub": "Members hub", Services: "Student services" };
   const GI = d => `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="${d}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   const GROUP_ICON = {
     Access: GI("M16 19v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 17.5V19M10 10.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6M20 19v-1.5a3.5 3.5 0 0 0-2.5-3.35M15.5 4.6a3 3 0 0 1 0 5.8"),
     Home: GI("M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z"),
+    Text: GI("M5 6V4.5h14V6M12 4.5V19.5M9 19.5h6"),
     "Contact & links": GI("M4 6h16v12H4zM4 7l8 6 8-6"),
     Council: GI("M4 20h16M6 20v-8M10 20v-8M14 20v-8M18 20v-8M3 9.5 12 4l9 5.5z"),
     Posts: GI("M6 4h9l4 4v12H6zM14.5 4v4.5H19M9 12.5h7M9 16h7"),
@@ -758,6 +776,8 @@
       body = accessHtml(val);
     } else if (L.kind === "photos") {
       body = photosHtml();
+    } else if (L.kind === "texts") {
+      body = textsHtml(val);
     } else if (L.kind === "object") {
       body = `<div class="admin-object">${fieldsHtml(L, val, "o")}</div>` + (L.key === "site" && isFullNow() ? newTermHtml() : "");
     } else if (L.kind === "list") {
@@ -943,6 +963,7 @@
     const L = byKey[active], act = b.dataset.act, at = b.dataset.at || "";
     const val = work[active];
     if (act.startsWith("ps-")) return;   // photo storage: handled below
+    if (act.startsWith("tx-")) return;   // page text: handled below
     if (act.startsWith("acc-")) { accessAction(act, b); return; }
     if (act.startsWith("pp-")) { peopleAction(act, b); return; }
     if (act === "pick") { const inp = document.getElementById(b.dataset.pick); if (inp) inp.click(); return; }
@@ -1499,7 +1520,7 @@
   const problems = (L, val) => {
     const out = [];
     const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (L.kind === "access") return out;   // checked as each address is added
+    if (L.kind === "access" || L.kind === "texts") return out;   // checked as each address is added; page text is cleaned instead
     const check = (it, at) => L.fields.forEach(f => {
       const v = getK(it, f.k);
       const empty = v === undefined || v === null || (Array.isArray(v) ? !v.length : String(v).trim() === "");
@@ -1556,6 +1577,72 @@
     const first = list[0], el = first && $(`[data-at="${first.at}"][data-f="${first.f}"]:not([type=file])`, editorEl);
     if (el) { el.focus(); el.scrollIntoView({ block: "center" }); }
     setStatus(`Check ${list.length === 1 ? "1 field" : list.length + " fields"} in ${L.label} before saving.`, "warn");
+  };
+
+  /* ================= page text ================= */
+  let txKeys = [];
+  const txFil = k => (window.CSC_FIL || {})[k];
+  const textsHtml = v => {
+    const en = (v && v.en) || {}, fil = (v && v.fil) || {};
+    txKeys = [...new Set([...Object.keys(en), ...Object.keys(fil)])].sort((a, b) => a.localeCompare(b));
+    const rows = txKeys.map((k, i) => `
+      <div class="admin-object tx-row" data-i="${i}">
+        <p class="tx-orig"><span>Original</span>${esc(k)}</p>
+        <div class="admin-fields">
+          <div class="admin-field"><label for="tx-en-${i}">English</label>
+            <textarea id="tx-en-${i}" rows="2" data-tx="en" data-i="${i}" placeholder="${esc(k)}">${esc(en[k] || "")}</textarea>
+            <small class="admin-hint">Empty = the original English.</small></div>
+          <div class="admin-field"><label for="tx-fil-${i}">Filipino</label>
+            <textarea id="tx-fil-${i}" rows="2" data-tx="fil" data-i="${i}" placeholder="${esc(txFil(k) || "Same as English")}">${esc(fil[k] || "")}</textarea>
+            <small class="admin-hint">${txFil(k) ? "Empty = the built-in translation." : "Empty = shows in English."}</small></div>
+        </div>
+        <div class="admin-item-actions"><button type="button" class="admin-mini admin-danger" data-act="tx-del" data-i="${i}">Use the original</button></div>
+      </div>`).join("");
+    return `<div class="admin-object tx-card">
+        <p>Turn on text editing, then click any text on the site to change its English and Filipino. Saving makes it live for everyone.</p>
+        <button type="button" class="btn btn-primary btn-sm" data-act="tx-start">Edit text on the site</button>
+        <p class="note">Posts, officers, FAQs and other content in Admin are changed in their own sections. On the page you can still give them a Filipino version.</p>
+      </div>
+      <h3 class="tx-h">Changed text <span>(${txKeys.length})</span></h3>
+      ${txKeys.length > 5 ? `<label class="admin-find"><span class="sr-only">Find changed text</span><input type="search" id="tx-find" placeholder="Find text…" autocomplete="off"></label>` : ""}
+      ${rows || '<p class="admin-empty">No text changed yet.</p>'}`;
+  };
+  document.addEventListener("input", e => {
+    if (e.target.id === "tx-find") {
+      const q = e.target.value.trim().toLowerCase();
+      $$(".tx-row", editorEl).forEach(r => { r.hidden = !!q && !r.textContent.toLowerCase().includes(q) && !$$("textarea", r).some(t => t.value.toLowerCase().includes(q)); });
+      return;
+    }
+    const t = e.target.closest && e.target.closest("[data-tx]"); if (!t || active !== "texts") return;
+    const k = txKeys[Number(t.dataset.i)], lang = t.dataset.tx; if (k === undefined) return;
+    const m = work.texts[lang] = work.texts[lang] || {};
+    const val = t.value.trim().replace(/\s+/g, " ");
+    if (val && val !== k) m[k] = val; else delete m[k];
+    refreshBar();
+  });
+  document.addEventListener("click", e => {
+    const b = e.target.closest('#admin-editor [data-act^="tx-"]'); if (!b) return;
+    if (b.dataset.act === "tx-start") {
+      if (window.CSC_TEXT_EDIT) window.CSC_TEXT_EDIT.start();
+      return;
+    }
+    if (b.dataset.act === "tx-del") {
+      const k = txKeys[Number(b.dataset.i)]; if (k === undefined) return;
+      delete (work.texts.en || {})[k]; delete (work.texts.fil || {})[k];
+      rerender(); setStatus("Back to the original. Save to publish it.", "ok");
+    }
+  });
+  // used by the on-page editor (textedit.js): save one change to the page text for everyone
+  window.CSC_TEXTS = {
+    can: () => !!(window.CSC_ADMIN_FULL && window.CSC_ADMIN_FULL()) && canWrite !== false,
+    get: () => clone(work.texts || { en: {}, fil: {} }),
+    status: () => (flash && flash.msg) || "",
+    save: async next => {
+      if (saving || busy) return false;
+      work.texts = cleanValue(byKey.texts, next);
+      const ok = await saveKeys(["texts"]);
+      return ok === true;
+    }
   };
 
   /* ================= saving ================= */

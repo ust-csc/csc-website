@@ -5,6 +5,23 @@
   const $ = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 
+  /* ---------- page text: Admin (Page text) can change the site's fixed text in English and Filipino ----------
+     The fixed text in index.html is noted here before anything renders, keyed by its original English. */
+  const TXT_SKIP = '.page[data-page="members"], .page[data-page="admin"], .page[data-page="profile"], .page[data-page="requests"], .page[data-page="request-form"], script, style, textarea, select, noscript, [data-no-fil], [data-no-edit], .te-ui';
+  const txtNorm = s => String(s == null ? "" : s).trim().replace(/\s+/g, " ");
+  const TXT_NODES = [];
+  (() => {
+    const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let n;
+    while ((n = w.nextNode())) {
+      const k = txtNorm(n.nodeValue);
+      if (!/[A-Za-z]/.test(k) || !n.parentElement || n.parentElement.closest(TXT_SKIP)) continue;
+      n._k = k; n._pre = n.nodeValue.match(/^\s*/)[0]; n._post = n.nodeValue.match(/\s*$/)[0];
+      TXT_NODES.push(n);
+    }
+  })();
+  const txtMap = lang => { const m = (D.texts || {})[lang]; return m && typeof m === "object" && !Array.isArray(m) ? m : {}; };
+  window.CSC_TXT = { nodes: TXT_NODES, norm: txtNorm, map: txtMap, skip: TXT_SKIP };
+
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const fmtDate = iso => {
     if (!iso || !/^\d{4}-\d{2}-\d{2}/.test(String(iso))) return String(iso || "");
@@ -1821,6 +1838,7 @@
      () => { const [r, s] = location.hash.replace("#", "").split("/"); if (r === "updates") openPostReader(s); if (r === "latest") openWritingReader(s); }]
       .forEach(fn => { try { fn(); } catch (err) { console.warn("render", err); } });
     newsChips.forEach(b => { const on = b.dataset.filter === newsFilter; b.classList.toggle("is-active", on); b.setAttribute("aria-pressed", String(on)); });
+    if (window.CSC_TXT && typeof window.CSC_TXT.apply === "function") window.CSC_TXT.apply();
     document.dispatchEvent(new CustomEvent("csc-rendered"));
   };
 
@@ -1989,22 +2007,39 @@
 
   /* ---------- English / Filipino ---------- */
   const FIL = window.CSC_FIL || {};
-  const FIL_ROOTS = '.site-header, .site-footer, #search-dlg, .page[data-page="home"], .page[data-page="services"], .page[data-page="grievance"], .page[data-page="lost-found"], .page[data-page="directory"], .page[data-page="redtag"], #chat-fab';
+  // every public page; Tiger Trace and anything else not in the dictionary stays in English
+  const FIL_ROOTS = '.site-header, .site-footer, #search-dlg, #chat-fab, .page:not([data-page="members"]):not([data-page="admin"]):not([data-page="profile"]):not([data-page="requests"]):not([data-page="request-form"])';
+  // a Filipino version saved in Admin wins over the built-in dictionary
+  const filOf = k => { const v = txtMap("fil")[k]; return typeof v === "string" && v.trim() ? v : FIL[k]; };
+  // the fixed text: saved English (or the original), or its Filipino version
+  const txtApply = () => {
+    const en = txtMap("en");
+    TXT_NODES.forEach(n => {
+      if (!n.isConnected) return;
+      let v = typeof en[n._k] === "string" && en[n._k].trim() ? en[n._k] : n._k;
+      if (filOn) { const f = filOf(n._k); if (f !== undefined) v = f; }
+      const next = n._pre + v + n._post;
+      if (n.nodeValue !== next) n.nodeValue = next;
+    });
+  };
   const FIL_ATTRS = ["placeholder", "aria-label", "title"];
   let filOn = false, filBusy = false;
   try { filOn = localStorage.getItem("csc-lang") === "fil"; } catch (err) {}
   const filApply = () => {
     if (filBusy) return; filBusy = true;
+    try { txtApply(); } catch (err) { console.warn("text", err); }
     $$(FIL_ROOTS).forEach(root => {
       if (filOn) root.setAttribute("lang", "fil"); else root.removeAttribute("lang");
       const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let n;
       while ((n = w.nextNode())) {
+        if (n._k !== undefined) continue;   // fixed text: done by txtApply
         if (n.parentElement && n.parentElement.closest("script, style, textarea, [data-no-fil]")) continue;
         const raw = n.nodeValue, key = raw.trim().replace(/\s+/g, " ");
         if (!key) continue;
         if (filOn) {
-          if (n._en === undefined && FIL[key] !== undefined && FIL[key] !== key) { n._en = raw; n.nodeValue = raw.replace(raw.trim(), FIL[key]); }
-          else if (n._en !== undefined && n.nodeValue !== n._fil) { /* rewritten by the page since: re-check */ const k2 = key; if (FIL[k2] !== undefined) { n._en = raw; n.nodeValue = raw.replace(raw.trim(), FIL[k2]); } else n._en = undefined; }
+          const f = filOf(key);
+          if (n._en === undefined && f !== undefined && f !== key) { n._en = raw; n.nodeValue = raw.replace(raw.trim(), f); }
+          else if (n._en !== undefined && n.nodeValue !== n._fil) { /* rewritten by the page since: re-check */ if (f !== undefined) { n._en = raw; n.nodeValue = raw.replace(raw.trim(), f); } else n._en = undefined; }
           if (n._en !== undefined) n._fil = n.nodeValue;
         } else if (n._en !== undefined) { if (n.nodeValue === n._fil) n.nodeValue = n._en; n._en = undefined; }
       }
@@ -2012,7 +2047,7 @@
         FIL_ATTRS.forEach(a => {
           const store = "en" + a.replace(/-./g, m => m[1].toUpperCase()).replace(/^./, c => c.toUpperCase());
           const v = el.getAttribute(a); if (v == null) return;
-          if (filOn) { if (el.dataset[store] === undefined && FIL[v] !== undefined && FIL[v] !== v) { el.dataset[store] = v; el.setAttribute(a, FIL[v]); } }
+          if (filOn) { const f = filOf(v); if (el.dataset[store] === undefined && f !== undefined && f !== v) { el.dataset[store] = v; el.setAttribute(a, f); } }
           else if (el.dataset[store] !== undefined) { el.setAttribute(a, el.dataset[store]); delete el.dataset[store]; }
         });
       });
@@ -2032,6 +2067,9 @@
     filOn = !filOn; try { localStorage.setItem("csc-lang", filOn ? "fil" : "en"); } catch (err) {}
     filApply();
   });
+  window.CSC_TXT.apply = filApply;
+  window.CSC_TXT.isFil = () => filOn;
+  window.CSC_TXT.filOf = filOf;
   filApply();
 
   /* ---------- mobile nav ---------- */

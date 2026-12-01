@@ -80,7 +80,7 @@ service cloud.firestore {
       allow create, update: if key in ['access', 'home', 'site', 'officers', 'centralBoard', 'adviser',
             'pastCouncils', 'posts', 'announcements', 'writings', 'advisories', 'latest', 'tigerTrace', 'processes',
             'faqs', 'downloads', 'grievance', 'found', 'calls', 'services',
-            'contact', 'social', 'offices', 'lsc', 'ujrf', 'chat']
+            'contact', 'social', 'offices', 'lsc', 'ujrf', 'chat', 'texts']
         && request.resource.data.keys().hasOnly(['value', 'updatedAt', 'updatedBy'])
         && canSave(key)
         && (key != 'access' || isOwner() || ownersKept());

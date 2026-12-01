@@ -101,6 +101,8 @@ window.CSC_DATA = {
 
   // Student services: grievance desk and lost and found (public)
   // "Chat with us": opens a Messenger chat with the CSC Facebook Page (edited in Admin → Chat with us)
+  // fixed page text changed in Admin (Page text): original English → new English / Filipino
+  texts: { en: {}, fil: {} },
   chat: {
     enabled: true,
     floating: true,

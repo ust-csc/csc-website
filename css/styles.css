@@ -2231,3 +2231,39 @@ body:has(.lightbox:not([hidden])) .chat-fab { display: none; }
 @media (max-width: 560px) { .chat-fab { padding: .7rem; min-width: 52px; justify-content: center; } .chat-fab span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); } }
 @media (prefers-reduced-motion: reduce) { .chat-fab { transition: none; } }
 .desk-side li a { color: var(--gold); text-underline-offset: 3px; }
+
+/* ---------- on-page text editing (Admin → Page text) ---------- */
+body.te-on { padding-bottom: 88px; }
+body.te-on .te-hover { outline: 2px dashed var(--gold); outline-offset: 3px; border-radius: 4px; cursor: text; }
+body.te-on #chat-fab { bottom: 96px; }
+.te-bar { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 2000; width: min(960px, calc(100% - 24px));
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px 10px 16px; border-radius: 16px;
+  background: var(--navy); color: #fff; box-shadow: var(--shadow-2); font-family: var(--sans); }
+.te-bar-text { flex: 1 1 260px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.te-bar-text strong { color: var(--gold); font-size: .95rem; }
+.te-bar-text span { font-size: .85rem; opacity: .9; }
+.te-bar select { font: inherit; font-size: .9rem; padding: 7px 10px; border-radius: 10px; border: 1px solid rgba(255,255,255,.3); background: var(--navy-mid); color: #fff; max-width: 200px; }
+.te-bar .btn-ghost { color: #fff; border-color: rgba(255,255,255,.4); background: transparent; }
+.te-pop { position: fixed; z-index: 2001; width: min(420px, calc(100% - 24px)); padding: 16px; border-radius: 16px; background: var(--white);
+  color: var(--ink); border: 1px solid var(--line); box-shadow: var(--shadow-2); font-family: var(--sans); display: flex; flex-direction: column; gap: 8px;
+  max-height: calc(100vh - 120px); overflow: auto; }
+.te-orig { margin: 0; font-size: .85rem; color: var(--ink-soft); }
+.te-orig span, .tx-orig span { display: block; font-size: .72rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-soft); margin-bottom: 2px; }
+.te-field { display: flex; flex-direction: column; gap: 4px; font-weight: 600; font-size: .9rem; }
+.te-field textarea { font: inherit; font-weight: 400; font-size: .95rem; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); resize: vertical; color: var(--ink); background: var(--paper); }
+.te-field textarea:disabled { opacity: .65; }
+.te-note { color: var(--ink-soft); font-size: .8rem; margin-top: -4px; }
+.te-msg { margin: 0; font-size: .85rem; color: #9b1c1c; }
+.te-msg:empty { display: none; }
+.te-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+@media (max-width: 700px) {
+  .te-pop { left: 12px; right: 12px; bottom: 12px; top: auto; width: auto; max-height: 70vh; }
+  .te-bar { bottom: 8px; padding: 10px; }
+  .te-bar-text span { font-size: .8rem; }
+}
+.tx-card { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.tx-card p { margin: 0; }
+.tx-h { margin: 22px 0 10px; font-size: 1.05rem; }
+.tx-h span { color: var(--ink-soft); font-weight: 500; }
+.tx-row { margin-bottom: 12px; }
+.tx-orig { margin: 0 0 10px; font-size: .92rem; }
