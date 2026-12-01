@@ -24,6 +24,7 @@
   };
   const usable = n => n && n.nodeType === 3 && /[A-Za-z]/.test(n.nodeValue) && n.parentElement
     && !n.parentElement.closest(T.skip) && !n.parentElement.closest("[hidden]");
+  const shown = node => { const r = document.createRange(); r.selectNodeContents(node); const b = r.getBoundingClientRect(); return b.width > 2 && b.height > 2; };
   const textAt = (x, y) => {
     let n = null;
     if (document.caretPositionFromPoint) { const p = document.caretPositionFromPoint(x, y); n = p && p.offsetNode; }
@@ -33,7 +34,7 @@
     const el = document.elementFromPoint(x, y);
     if (!el || el.closest(".te-ui")) return null;
     const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let t;
-    while ((t = w.nextNode())) if (usable(t)) return t;
+    while ((t = w.nextNode())) if (usable(t) && !t.parentElement.closest(".sr-only, .visually-hidden") && shown(t)) return t;
     return null;
   };
   // the English a text is known by: its original for fixed text, its English for the rest
@@ -45,7 +46,7 @@
     if (!bar) return;
     const page = (location.hash.replace("#", "").split("/")[0]) || "home";
     bar.innerHTML = `
-      <div class="te-bar-text"><strong>Editing text</strong><span>${esc(msg || "Click any text to change it. Links don't open while editing.")}</span></div>
+      <div class="te-bar-text"><strong>Editing text</strong><span>${esc(msg || "Click any text to change it. To change pages, click a link and choose Go to this page, or use this menu.")}</span></div>
       <label class="te-bar-page"><span class="sr-only">Go to page</span>
         <select id="te-page">${PAGES.map(([id, name]) => `<option value="${id}"${id === page ? " selected" : ""}>${esc(name)}</option>`).join("")}</select></label>
       <button type="button" class="btn btn-ghost btn-sm" data-te="lang">${filNow() ? "Show English" : "Show Filipino"}</button>
@@ -60,7 +61,9 @@
     const fixed = n._k !== undefined;
     const texts = window.CSC_TEXTS.get(), en = texts.en || {}, fil = texts.fil || {};
     const builtIn = (window.CSC_FIL || {})[k];
-    cur = { n, k, fixed };
+    const link = n.parentElement.closest("a[href]");
+    const href = link ? link.getAttribute("href") : "";
+    cur = { n, k, fixed, href };
     pop = document.createElement("div");
     pop.className = "te-pop te-ui";
     pop.setAttribute("role", "dialog"); pop.setAttribute("aria-label", "Change this text");
@@ -77,7 +80,8 @@
         <button type="button" class="btn btn-primary btn-sm" data-te="save">Save for everyone</button>
         ${en[k] || fil[k] ? '<button type="button" class="btn btn-ghost btn-sm" data-te="reset">Use the original</button>' : ""}
         <button type="button" class="btn btn-ghost btn-sm" data-te="cancel">Cancel</button>
-      </div>`;
+      </div>
+      ${href && href !== "#" ? `<button type="button" class="btn btn-ghost btn-sm te-go" data-te="go">${href.startsWith("#") ? "Go to this page →" : "Open this link ↗"}</button>` : ""}`;
     document.body.appendChild(pop);
     // beside the text on a computer; a bottom sheet on a phone (CSS)
     if (innerWidth > 700) {
@@ -139,12 +143,19 @@
       else if (a === "save") save(false);
       else if (a === "reset") save(true);
       else if (a === "cancel") closePop();
+      else if (a === "go" && cur) {
+        const href = cur.href; closePop();
+        if (href.startsWith("#")) { location.hash = href.slice(1); scrollTo(0, 0); }
+        else window.open(href, "_blank", "noopener");
+      }
       return;
     }
     if (e.target.closest(".te-ui")) return;
-    e.preventDefault(); e.stopPropagation();
-    if (pop) { closePop(); return; }
+    if (pop) { e.preventDefault(); e.stopPropagation(); closePop(); return; }
     const n = textAt(e.clientX, e.clientY);
+    // buttons with no words (the menu, search, close) keep working
+    if (!n && e.target.closest("a[href], button, summary, label, [role=button]")) return;
+    e.preventDefault(); e.stopPropagation();
     if (n) openPop(n); else paintBar("That part can't be changed here. Click on a piece of text.");
   }, true);
   document.addEventListener("change", e => { if (on && e.target.id === "te-page") { closePop(); location.hash = e.target.value; scrollTo(0, 0); } });
