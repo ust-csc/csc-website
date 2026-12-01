@@ -107,10 +107,14 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // local student councils' event requests: they send, owners and Admin approve
+    // event requests: councils send theirs, Marketing staff refer organizations'; owners, Admin and Promoted events access approve
     match /data/site/promoRequests/{id} {
-      allow create: if (isLsc() || isAdmin() || isPromo())
-        && request.resource.data.keys().hasOnly(['title', 'image', 'imageAlt', 'when', 'text', 'link', 'ctaLabel', 'showUntil', 'council', 'submittedBy', 'status', 'at'])
+      allow create: if (isLsc() || isAdmin() || isPromo() || isMarketing())
+        && request.resource.data.keys().hasOnly(['title', 'image', 'imageAlt', 'when', 'text', 'link', 'ctaLabel', 'date', 'showUntil', 'spotlight', 'council', 'org', 'orgContact', 'proofUrl', 'submittedBy', 'status', 'at'])
+        && (!('proofUrl' in request.resource.data) || (request.resource.data.proofUrl is string && request.resource.data.proofUrl.size() <= 500 && request.resource.data.proofUrl.matches('https://.*')))
+        && ('proofUrl' in request.resource.data)
+        && (!('org' in request.resource.data) || (request.resource.data.org is string && request.resource.data.org.size() <= 120))
+        && (!('orgContact' in request.resource.data) || (request.resource.data.orgContact is string && request.resource.data.orgContact.size() <= 200))
         && request.resource.data.submittedBy == request.auth.token.email.lower()
         && request.resource.data.status == 'pending'
         && request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 120
@@ -120,8 +124,11 @@ service cloud.firestore {
         && request.resource.data.link is string && request.resource.data.link.size() <= 500
         && request.resource.data.imageAlt is string && request.resource.data.imageAlt.size() <= 200
         && request.resource.data.ctaLabel is string && request.resource.data.ctaLabel.size() <= 40
-        && request.resource.data.council is string && request.resource.data.council.size() <= 200;
+        && request.resource.data.council is string && request.resource.data.council.size() <= 200
+        && (!('date' in request.resource.data) || (request.resource.data.date is string && request.resource.data.date.size() <= 10))
+        && (!('spotlight' in request.resource.data) || request.resource.data.spotlight is bool);
       allow read: if isAdmin() || isPromo() || (signedIn() && resource.data.submittedBy == request.auth.token.email.lower());
+      // approving and declining: owners, Admin and Promoted events access (Marketing Director, PRO coordinators, PRO); Marketing staff only refer
       allow update: if (isAdmin() || isPromo())
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'note', 'decidedAt', 'decidedBy']);
       allow delete: if isAdmin() || isPromo() || (signedIn() && resource.data.submittedBy == request.auth.token.email.lower() && resource.data.status == 'pending');

@@ -175,6 +175,17 @@
   const DOC_NETS = [[/facebook\.com|fb\.com|fb\.watch/i, "Facebook", "facebook"], [/instagram\.com/i, "Instagram", "instagram"], [/tiktok\.com/i, "TikTok", "tiktok"],
     [/youtube\.com|youtu\.be/i, "YouTube", "youtube"], [/threads\.(net|com)/i, "Threads", "threads"], [/(^|\/\/)(www\.)?(x|twitter)\.com/i, "X", "x"], [/drive\.google\.com|photos\.google\.com|photos\.app\.goo\.gl/i, "Google Drive", ""]];
   const docLinks = it => (Array.isArray(it.docs) ? it.docs : []).map(u => safeUrl(String(u || "").trim())).filter(u => /^https:/i.test(u)).slice(0, 4);
+  // "More links": other postings about the same event (Admin → More links)
+  const moreLinksHtml = it => {
+    const L = (Array.isArray(it.links) ? it.links : []).map(x => ({ label: String((x && x.label) || "").trim(), url: safeUrl(String((x && x.url) || "").trim()) }))
+      .filter(x => x.url && (/^https:\/\//i.test(x.url) || /^#/.test(x.url))).slice(0, 8);
+    if (!L.length) return "";
+    const name = u => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch (err) { const n = document.querySelector(`.site-nav a[href="${u.split("/")[0]}"], .site-footer a[href="${u.split("/")[0]}"]`); return n ? n.textContent.trim() : u.replace(/^#/, ""); } };
+    return `<section class="reader-links" aria-label="More links">
+      <h3>More about this</h3>
+      <ul>${L.map(x => { const ext = /^https:/i.test(x.url); return `<li><a href="${esc(x.url)}"${ext ? ' target="_blank" rel="noopener"' : ""}><span>${esc(x.label || name(x.url))}</span><small>${esc(ext ? name(x.url) : "On this site")} ${ext ? "↗" : "→"}</small></a></li>`; }).join("")}</ul>
+    </section>`;
+  };
   const docsHtml = it => {
     const links = docLinks(it); if (!links.length) return "";
     return `<section class="reader-docs" aria-label="Documentation">
@@ -413,10 +424,50 @@
       ${img ? `<div class="card-art card-art-photo">${img}${gal(p).length ? `<span class="card-count">${gal(p).length + 1} photos</span>` : ""}${p.video ? '<span class="card-video" aria-label="Has a video">▶ Video</span>' : ""}</div>` : (p.video ? '<div class="art-frame card-art card-art-video"><span>▶</span><small>Video</small></div>' : "")}
       <div class="card-body">
         <p class="card-meta"><span class="tag">${esc(p.type)}</span> ${sampleTag(p)} ${timeHtml(p)}${docLinks(p).length ? ' <span class="card-docs">Documentation</span>' : ""}</p>
+        ${p.campaign && p.type !== "Campaign" ? `<p class="card-camp">Campaign: ${esc(p.campaign)}</p>` : ""}
         <h3><a class="card-link" href="#updates/${esc(id)}"${dp(`posts.${k}.title`)}>${esc(p.title)}</a></h3>
         <p${dp(`posts.${k}.summary`)}>${esc(plainText(p.summary))}</p>
       </div>
     </article>`; };
+  /* ---------- long text: trimmed to a few lines with "See more" ---------- */
+  const clampMore = root => {
+    $$("[data-clamp]", root).forEach(p => {
+      if (p.dataset.clampDone) return; p.dataset.clampDone = "1";
+      requestAnimationFrame(() => {
+        if (p.scrollHeight <= p.clientHeight + 2) return;
+        const b = document.createElement("button");
+        b.type = "button"; b.className = "see-more"; b.textContent = "See more"; b.setAttribute("aria-expanded", "false");
+        b.addEventListener("click", () => { const open = p.classList.toggle("is-open"); b.textContent = open ? "See less" : "See more"; b.setAttribute("aria-expanded", String(open)); });
+        p.after(b);
+      });
+    });
+  };
+  /* ---------- card lists slide sideways, with "See all" for the full list ---------- */
+  const sliderOpen = {};
+  const cardSlider = (grid, key) => {
+    if (!grid) return;
+    let box = grid.parentElement.classList.contains("slider-box") ? grid.parentElement : null;
+    if (!box) { box = document.createElement("div"); box.className = "slider-box"; grid.before(box); box.appendChild(grid); }
+    $$(".slider-ctl", box).forEach(x => x.remove());
+    const n = grid.children.length;
+    const open = !!sliderOpen[key];
+    grid.classList.toggle("is-slider", n > 1 && !open);
+    if (n < 2) return;
+    const ctl = document.createElement("div"); ctl.className = "slider-ctl";
+    ctl.innerHTML = `${open ? "" : '<button type="button" class="slide-arrow" data-dir="-1" aria-label="Previous">‹</button><button type="button" class="slide-arrow" data-dir="1" aria-label="Next">›</button>'}
+      <button type="button" class="btn btn-ghost btn-sm slide-all">${open ? "Show as a slider" : `See all (${n})`}</button>`;
+    box.appendChild(ctl);
+    ctl.querySelector(".slide-all").addEventListener("click", () => { sliderOpen[key] = !open; cardSlider(grid, key); if (!open) box.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); });
+    $$(".slide-arrow", ctl).forEach(a => a.addEventListener("click", () => grid.scrollBy({ left: Number(a.dataset.dir) * grid.clientWidth * 0.85, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" })));
+    const sync = () => {
+      const more = grid.scrollWidth > grid.clientWidth + 4;
+      $$(".slide-arrow", ctl).forEach(a => { a.hidden = !more; a.disabled = Number(a.dataset.dir) < 0 ? grid.scrollLeft < 4 : grid.scrollLeft + grid.clientWidth > grid.scrollWidth - 4; });
+    };
+    if (!grid.dataset.slideWired) { grid.dataset.slideWired = "1"; grid.addEventListener("scroll", () => { const c = grid.parentElement.querySelector(".slider-ctl"); if (c) c.dispatchEvent(new Event("sync")); }, { passive: true }); }
+    ctl.addEventListener("sync", sync);
+    grid.scrollLeft = 0; requestAnimationFrame(sync); setTimeout(sync, 400);
+  };
+
   const renderLatest = () => {
   postIds = idsFor(allPosts());
   $("#home-stories").innerHTML = D.latest.map((l, i) => { const u = safeUrl(l.url || "") || "#updates", ext = /^https:/i.test(u); return `
@@ -426,9 +477,18 @@
       <span class="latest-text"${dp(`latest.${i}.text`)}>${esc(l.text)}</span>
       <span class="latest-go">${esc(l.linkText || (ext ? "Visit the site" : "Learn more"))} ${ext ? "↗" : "→"}</span>
     </a>`; }).join("");
-  const events = allPosts().filter(p => p.type === "Event");
+  // upcoming and ongoing events first (soonest first); once an event's last day has passed it moves to Past events (newest first)
+  const today = todayIso(), lastDay = p => (ISO.test(p.endDate || "") ? p.endDate : p.date) || "";
+  const all = allPosts().filter(p => p.type === "Event");
+  const done = p => ISO.test(lastDay(p)) && lastDay(p) < today;
+  const events = all.filter(p => !done(p)).sort((a, b) => String(a.date || "9999").localeCompare(String(b.date || "9999")));
+  const past = all.filter(done).sort((a, b) => lastDay(b).localeCompare(lastDay(a)));
   $("#events-list").innerHTML = events.map(postCard).join("");
+  cardSlider($("#events-list"), "events");
   $("#events-empty").hidden = events.length > 0;
+  // finished events are listed in Updates (Events); the link shows only when there are some
+  const pl = $(".ev-csc .ev-past-link"); if (pl) pl.hidden = !past.length;
+  const pa = $(".ev-past-all"); if (pa) pa.hidden = !(D.promos || []).some(p => p && !p.hidden && p.title && ISO.test(p.date || "") && ((ISO.test(p.showUntil || "") ? p.showUntil : p.date) < today));
   };
   renderLatest();
 
@@ -436,11 +496,11 @@
   const renderUpcoming = () => {
     const el = $("#upcoming"); if (!el) return;
     const t = todayIso();
-    const next = allPosts().map((p, k) => [p, k]).filter(([p]) => p && (p.type === "Event" || p.type === "Project") && /^\d{4}-\d{2}-\d{2}$/.test(p.date || "") && (endOf(p) || p.date) >= t)
+    const next = allPosts().map((p, k) => [p, k]).filter(([p]) => p && (p.type === "Event" || p.type === "Project" || p.type === "Campaign") && /^\d{4}-\d{2}-\d{2}$/.test(p.date || "") && (endOf(p) || p.date) >= t)
       .sort((a, b) => a[0].date.localeCompare(b[0].date));
     // nothing ahead: say so, and point to the most recent one
     if (!next.length) {
-      const recent = allPosts().map((p, k) => [p, k]).filter(([p]) => p && (p.type === "Event" || p.type === "Project") && /^\d{4}-\d{2}-\d{2}$/.test(p.date || ""))
+      const recent = allPosts().map((p, k) => [p, k]).filter(([p]) => p && (p.type === "Event" || p.type === "Project" || p.type === "Campaign") && /^\d{4}-\d{2}-\d{2}$/.test(p.date || ""))
         .sort((a, b) => b[0].date.localeCompare(a[0].date))[0];
       el.hidden = false;
       el.innerHTML = `
@@ -471,7 +531,7 @@
         <div class="upc-body">
           <p class="upc-when"><span class="upc-pill">${esc(when)}</span><span class="tag">${esc(p.type)}</span>${[p.time, p.venue].filter(Boolean).map(esc).join(" · ")}</p>
           <h2 class="upc-title"><a href="#updates/${esc(id)}"${dp(`posts.${k}.title`)}>${esc(p.title)}</a></h2>
-          <p class="upc-sum"${dp(`posts.${k}.summary`)}>${esc(plainText(p.summary))}</p>
+          <p class="upc-sum" data-clamp${dp(`posts.${k}.summary`)}>${esc(plainText(p.summary))}</p>
           <p class="upc-actions">
             <a class="btn btn-primary btn-sm" href="#updates/${esc(id)}">See details</a>
             ${safeUrl(p.ctaUrl) && /^https:/i.test(p.ctaUrl) ? `<a class="btn btn-ghost btn-sm" href="${esc(p.ctaUrl)}" target="_blank" rel="noopener">${esc(p.ctaLabel || "Register")} ↗</a>` : ""}
@@ -481,60 +541,73 @@
         ${cover ? `<div class="upc-art"><img src="${esc(cover)}" alt="${esc(p.imageAlt || "")}" loading="lazy" decoding="async"></div>` : ""}
       </article>
       ${!past && next.length > 1 ? `<p class="upc-more">Also coming up: ${next.slice(1, 4).map(([q, j]) => `<a href="#updates/${esc(postIds[j])}">${esc(q.title)}</a> <span class="muted">(${esc(fmtRange(q))})</span>`).join(", ")}</p>` : ""}`;
+    clampMore(el);
   };
   // "In the spotlight": a moving promo slider for posts ticked "Promote in the spotlight"
-  let spotTimer = null, spotAt = 0, spotPaused = false;
-  const spotCalm = window.matchMedia("(prefers-reduced-motion: reduce)");
-  const renderSpotlight = () => {
-    const el = $("#spotlight"); if (!el) return;
-    clearInterval(spotTimer); spotTimer = null;
-    const items = allPosts().map((p, k) => [p, k]).filter(([p]) => p && p.featured);
-    if (!items.length) { el.hidden = true; el.innerHTML = ""; return; }
-    el.hidden = false; spotAt = Math.min(spotAt, items.length - 1);
+  // a spotlight: big slides that change every few seconds (Updates and Events each have one)
+  const spotCalm = matchMedia("(prefers-reduced-motion: reduce)");
+  const spotState = {};
+  const spotlightIn = (el, slides, name) => {
+    const st = spotState[name] || (spotState[name] = { timer: null, at: 0, paused: false });
+    clearInterval(st.timer); st.timer = null;
+    if (!el) return;
+    if (!slides.length) { el.hidden = true; el.innerHTML = ""; return; }
+    el.hidden = false; st.at = Math.min(st.at, slides.length - 1);
     el.innerHTML = `
-      <div class="spot-track" id="spot-track" aria-live="off">
-        ${items.map(([p, k], i) => { const c = src(p.image), id = postIds[k]; return `
-          <article class="spot-slide${i === spotAt ? " is-on" : ""}" role="group" aria-roledescription="slide" aria-label="${i + 1} of ${items.length}" ${i === spotAt ? "" : 'aria-hidden="true" inert'}>
-            ${c ? `<img class="spot-bg" src="${esc(c)}" alt="" decoding="async">` : '<div class="spot-bg spot-bg-plain"></div>'}
+      <div class="spot-track" aria-live="off">
+        ${slides.map((x, i) => `
+          <article class="spot-slide${i === st.at ? " is-on" : ""}${x.poster && x.img ? " has-poster" : ""}" role="group" aria-roledescription="slide" aria-label="${i + 1} of ${slides.length}" ${i === st.at ? "" : 'aria-hidden="true" inert'}>
+            ${x.img ? `<img class="spot-bg${x.poster ? " is-blur" : ""}" src="${esc(x.img)}" alt="" decoding="async">` : '<div class="spot-bg spot-bg-plain"></div>'}
+            ${x.poster && x.img ? `<img class="spot-poster" src="${esc(x.img)}" alt="${esc(x.alt || x.title)}" decoding="async">` : ""}
             <div class="spot-veil" aria-hidden="true"></div>
             <div class="spot-copy">
-              <p class="spot-tag"><span>${esc(p.type)}</span>${p.date ? ` · ${esc(fmtRange(p))}` : ""}${p.video ? " · ▶ Video" : ""}</p>
-              <h2 class="spot-title">${esc(p.title)}</h2>
-              <p class="spot-sum">${esc(plainText(p.promo || p.summary))}</p>
-              <p class="spot-actions"><a class="btn btn-gold" href="#updates/${esc(id)}">${p.video ? "Watch and read more" : "Learn more"}</a>
-              ${safeUrl(p.ctaUrl) && /^https:/i.test(p.ctaUrl) ? `<a class="btn btn-ghost-light" href="${esc(p.ctaUrl)}" target="_blank" rel="noopener">${esc(p.ctaLabel || "Register")} ↗</a>` : ""}</p>
+              <p class="spot-tag">${x.tag}</p>
+              <h2 class="spot-title">${esc(x.title)}</h2>
+              ${x.sum ? `<p class="spot-sum">${esc(x.sum)}</p>` : ""}
+              <p class="spot-actions">${x.href ? `<a class="btn btn-gold" href="${esc(x.href)}"${x.ext ? ' target="_blank" rel="noopener"' : ""}>${esc(x.label || "Learn more")}${x.ext ? " ↗" : ""}</a>` : ""}${x.extra || ""}</p>
             </div>
-          </article>`; }).join("")}
+          </article>`).join("")}
       </div>
-      ${items.length > 1 ? `
+      ${slides.length > 1 ? `
       <div class="spot-ui">
         <button type="button" class="spot-btn" data-spot="prev" aria-label="Previous">‹</button>
-        <div class="spot-dots">${items.map((_, i) => `<button type="button" class="spot-dot${i === spotAt ? " is-on" : ""}" data-spot-go="${i}" aria-label="Show ${i + 1} of ${items.length}"${i === spotAt ? ' aria-current="true"' : ""}></button>`).join("")}</div>
+        <div class="spot-dots">${slides.map((_, i) => `<button type="button" class="spot-dot${i === st.at ? " is-on" : ""}" data-spot-go="${i}" aria-label="Show ${i + 1} of ${slides.length}"${i === st.at ? ' aria-current="true"' : ""}></button>`).join("")}</div>
         <button type="button" class="spot-btn" data-spot="next" aria-label="Next">›</button>
-        <button type="button" class="spot-btn spot-pause" data-spot="pause" aria-label="Pause the slides">❚❚</button>
+        <button type="button" class="spot-btn spot-pause" data-spot="pause" aria-label="${st.paused ? "Play" : "Pause"} the slides">${st.paused ? "▶" : "❚❚"}</button>
       </div>` : ""}`;
     const show = i => {
-      const slides = $$("#spotlight .spot-slide"), dots = $$("#spotlight .spot-dot"); if (!slides.length) return;
-      spotAt = (i + slides.length) % slides.length;
-      slides.forEach((s2, j) => { const on = j === spotAt; s2.classList.toggle("is-on", on); if (on) { s2.removeAttribute("aria-hidden"); s2.removeAttribute("inert"); } else { s2.setAttribute("aria-hidden", "true"); s2.setAttribute("inert", ""); } });
-      dots.forEach((d2, j) => { d2.classList.toggle("is-on", j === spotAt); if (j === spotAt) d2.setAttribute("aria-current", "true"); else d2.removeAttribute("aria-current"); });
+      const ss = $$(".spot-slide", el), dots = $$(".spot-dot", el); if (!ss.length) return;
+      st.at = (i + ss.length) % ss.length;
+      ss.forEach((s2, j) => { const on = j === st.at; s2.classList.toggle("is-on", on); if (on) { s2.removeAttribute("aria-hidden"); s2.removeAttribute("inert"); } else { s2.setAttribute("aria-hidden", "true"); s2.setAttribute("inert", ""); } });
+      dots.forEach((d2, j) => { d2.classList.toggle("is-on", j === st.at); if (j === st.at) d2.setAttribute("aria-current", "true"); else d2.removeAttribute("aria-current"); });
     };
-    const start = () => { clearInterval(spotTimer); spotTimer = null; if (items.length > 1 && !spotPaused && !spotCalm.matches) spotTimer = setInterval(() => show(spotAt + 1), 6000); };
+    const start = () => { clearInterval(st.timer); st.timer = null; if (slides.length > 1 && !st.paused && !spotCalm.matches) st.timer = setInterval(() => { if (el.offsetParent !== null) show(st.at + 1); }, 6000); };
     el.onclick = e => {
-      const b = e.target.closest("[data-spot],[data-spot-go]"); if (!b) return;
-      if (b.dataset.spotGo != null) { show(+b.dataset.spotGo); start(); return; }
-      const a = b.dataset.spot;
-      if (a === "prev") show(spotAt - 1); else if (a === "next") show(spotAt + 1);
-      else if (a === "pause") { spotPaused = !spotPaused; b.textContent = spotPaused ? "▶" : "❚❚"; b.setAttribute("aria-label", spotPaused ? "Play the slides" : "Pause the slides"); }
+      const btn = e.target.closest("[data-spot],[data-spot-go]"); if (!btn) return;
+      if (btn.dataset.spotGo != null) { show(+btn.dataset.spotGo); start(); return; }
+      const act = btn.dataset.spot;
+      if (act === "prev") show(st.at - 1); else if (act === "next") show(st.at + 1);
+      else if (act === "pause") { st.paused = !st.paused; btn.textContent = st.paused ? "▶" : "❚❚"; btn.setAttribute("aria-label", st.paused ? "Play the slides" : "Pause the slides"); }
       start();
     };
-    el.onmouseenter = () => { clearInterval(spotTimer); spotTimer = null; };
+    el.onmouseenter = () => { clearInterval(st.timer); st.timer = null; };
     el.onmouseleave = start; el.onfocusin = el.onmouseenter; el.onfocusout = start;
     let x0 = null;
     el.ontouchstart = e => { x0 = e.touches[0].clientX; };
-    el.ontouchend = e => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 40) { show(spotAt + (dx < 0 ? 1 : -1)); start(); } x0 = null; };
-    if (spotCalm.matches && items.length > 1) { const pb = el.querySelector(".spot-pause"); if (pb) pb.hidden = true; }
+    el.ontouchend = e => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 40) { show(st.at + (dx < 0 ? 1 : -1)); start(); } x0 = null; };
+    if (spotCalm.matches && slides.length > 1) { const pb = el.querySelector(".spot-pause"); if (pb) pb.hidden = true; }
     start();
+  };
+  const renderSpotlight = () => {
+    const every = allPosts().map((p, k) => [p, k]).filter(([p]) => p && p.title);
+    let items = every.filter(([p]) => p.featured);
+    if (items.length && items.length < 5) items = [...items, ...every.filter(([p]) => !p.featured && src(p.image))
+      .sort((a, b) => String(b[0].date || "").localeCompare(String(a[0].date || "")))].slice(0, 5);
+    spotlightIn($("#spotlight"), items.map(([p, k]) => ({
+      img: src(p.image), title: p.title, sum: plainText(p.promo || p.summary), href: "#updates/" + postIds[k], label: p.video ? "Watch and read more" : "Learn more",
+      tag: `<span>${esc(p.type)}</span>${p.date ? ` · ${esc(fmtRange(p))}` : ""}${p.video ? " · ▶ Video" : ""}`,
+      extra: safeUrl(p.ctaUrl) && /^https:/i.test(p.ctaUrl) ? `<a class="btn btn-ghost-light" href="${esc(p.ctaUrl)}" target="_blank" rel="noopener">${esc(p.ctaLabel || "Register")} ↗</a>` : ""
+    })), "updates");
   };
   /* ---------- Promoted events: a strip of event pubmats that moves sideways on its own ---------- */
   let promoRaf = 0, promoPos = 0, promoHold = 0, promoPaused = false, promoLast = 0, promoFilter = "All";
@@ -546,7 +619,22 @@
   const promoGroup = p => { const by = String(p.by || ""); if (by === "org") return ORGS; return (D.lscDirectory || []).some(c => c && c.name === by) ? by : by ? ORGS : ""; };
   const promoStop = () => { cancelAnimationFrame(promoRaf); promoRaf = 0; };
   // "Want your event featured?": councils sign in; organizations use the form OPRO sets in Admin
+  // "How the Events spotlight works": one notice for councils and organizations, worded from the Admin settings
+  const renderSpotHow = () => {
+    const cfg = D.promoAsk || {}, size = Math.min(10, Math.max(3, parseInt(cfg.spotSize, 10) || 5));
+    const every = { day: "every day", "3days": "every 3 days", week: "every week" }[cfg.spotEvery] || "every day";
+    const html = `<ul>
+        <li><strong>What it is:</strong> the big slides at the top of the Events page.</li>
+        <li><strong>Local student councils:</strong> tick “Also ask for a spot in the Events spotlight” when you send your event.</li>
+        <li><strong>Student organizations:</strong> ask for a spot in the request form.</li>
+        <li><strong>Approval:</strong> the CSC reviews each request. Your event can still be posted without a spot.</li>
+        <li><strong>Taking turns:</strong> ${size} events show at a time. If more are approved, a new batch of ${size} shows ${every}.</li>
+        <li><strong>How long:</strong> until your event's last day.</li>
+      </ul>`;
+    $$("[data-spot-how] .spot-how-body").forEach(b => { b.innerHTML = html; });
+  };
   const renderPromoAsk = () => {
+    renderSpotHow();
     const a = $("#promo-org"); if (!a) return;
     const f = safeUrl(String((D.promoAsk || {}).orgForm || "").trim()), ok = /^https:/i.test(f);
     if (ok) { a.href = f; a.target = "_blank"; a.rel = "noopener"; a.classList.remove("is-off"); a.removeAttribute("aria-disabled"); }
@@ -568,12 +656,58 @@
     const on = bar.querySelector(".is-active"); if (on && on.offsetLeft > bar.clientWidth) bar.scrollLeft = on.offsetLeft - 40;
     requestAnimationFrame(sync); setTimeout(sync, 400);
   };
+  // everything in Events around campus: live promos and the CSC's own upcoming events, by date
+  const lineup = () => {
+    const t = todayIso();
+    const promoLive = (D.promos || []).filter(p => p && p.title && !p.hidden && src(p.image) && (!ISO.test(p.showUntil || "") || p.showUntil >= t));
+    // the CSC's own upcoming and ongoing events join the line-up too
+    const cscEv = allPosts().map((p, k) => [p, k]).filter(([p]) => p && p.type === "Event" && p.title
+        && ISO.test(p.date || "") && ((ISO.test(p.endDate || "") ? p.endDate : p.date) >= t))
+      .sort((a, b) => a[0].date.localeCompare(b[0].date))
+      .map(([p, k]) => ({ title: p.title, image: p.image, imageAlt: p.imageAlt || p.title, when: [fmtRange(p), p.time, p.venue].filter(Boolean).join(" · "),
+        text: plainText(p.summary || ""), link: "#updates/" + postIds[k], ctaLabel: "Learn more", by: "", cscPost: true, date: p.date,
+        spotlight: !!p.featured, spotLine: plainText(p.promo || "") }));
+    return [...promoLive, ...cscEv].sort((a, b) => String(a.date || "9999").localeCompare(String(b.date || "9999")));
+  };
+  // the Events spotlight: promos and CSC events marked for it; with none marked, the next few events
+  /* the Events spotlight routine: events marked for the spotlight take turns in batches (5 by default, a new batch each day);
+     the slides are filled up to the batch size with the next upcoming events */
+  const SPOT_EVERY = { day: 1, "3days": 3, week: 7 };
+  const spotPlan = (live = lineup()) => {
+    const cfg = D.promoAsk || {}, size = Math.min(10, Math.max(3, parseInt(cfg.spotSize, 10) || 5)), days = SPOT_EVERY[cfg.spotEvery] || 1;
+    const marked = live.filter(p => p.spotlight);
+    const batches = []; for (let i = 0; i < marked.length; i += size) batches.push(marked.slice(i, i + size));
+    const dayNo = Math.floor(Date.now() / 864e5 + 8 / 24);   // days in Manila time
+    const period = Math.floor(dayNo / days), at = batches.length ? period % batches.length : 0;
+    const nextMs = ((period + 1) * days - 8 / 24) * 864e5;
+    const now = batches[at] || [];
+    const rest = [...marked.filter(p => !now.includes(p)), ...live.filter(p => !p.spotlight && src(p.image))];
+    // fill: upcoming unmarked events first, then marked ones waiting for their batch
+    const fill = [...live.filter(p => !p.spotlight && src(p.image)), ...marked.filter(p => !now.includes(p))];
+    const slides = [...now, ...fill.filter((p, i, a) => a.indexOf(p) === i)].slice(0, Math.max(size, now.length));
+    return { size, days, batches, at, next: batches.length > 1 ? new Date(nextMs) : null, slides, rest };
+  };
+  window.CSC_SPOT_PLAN = () => { const pl = spotPlan(); return { size: pl.size, days: pl.days, at: pl.at, next: pl.next,
+    batches: pl.batches.map(b => b.map(p => ({ title: p.title, who: promoGroup(p) === ORGS ? (p.org || "Student organization") : promoGroup(p) || "UST CSC", date: p.date || "" }))) }; };
+  const renderEvSpot = live => {
+    const el = $("#ev-spot"); if (!el) return;
+    const pick = spotPlan(live).slides;
+    spotlightIn(el, pick.map(p => {
+      const g = promoGroup(p), who = g === ORGS ? (p.org || "Student organization") : g || "UST Central Student Council";
+      const pu = safeUrl(String(p.postUrl || "").trim()), u = safeUrl(String(p.link || "").trim()) || pu, ext = /^https:/i.test(u), go = u && u !== "#";
+      const hasPost = /^https:/i.test(pu) && pu !== u;
+      return { img: src(p.image), poster: true, alt: p.imageAlt || "", title: p.title, sum: plainText(p.spotLine || p.text || ""), href: go ? u : "", ext, label: p.ctaLabel || (ext ? "Register" : "Learn more"),
+        extra: hasPost ? `<a class="btn btn-ghost-light" href="${esc(pu)}" target="_blank" rel="noopener">Official post ↗</a>` : "",
+        tag: `<span>${esc(who)}</span>${p.when ? ` · ${esc(p.when)}` : p.date && ISO.test(p.date) ? ` · ${esc(fmtDate(p.date))}` : ""}` };
+    }), "events");
+  };
   const renderPromos = () => {
     renderPromoAsk();
     const el = $("#promos"); if (!el) return;
     promoStop();
     const t = todayIso();
-    const live = (D.promos || []).filter(p => p && p.title && !p.hidden && src(p.image) && (!ISO.test(p.showUntil || "") || p.showUntil >= t));
+    const live = lineup();
+    renderEvSpot(live);
     // the line-up: All, then each council with events, then student organizations together
     const councils = [...new Set(live.map(promoGroup).filter(g => g && g !== ORGS))].sort((a, b) => a.localeCompare(b));
     const groups = ["All", ...councils, ...(live.some(p => promoGroup(p) === ORGS) ? [ORGS] : [])];
@@ -588,15 +722,17 @@
       </div>`;
     if (!live.length) { el.innerHTML = chipBar + '<p class="empty">There are no promoted events at the moment.</p>'; wireSlide(el); return; }
     const card = (p, copy) => {
-      const u = safeUrl(String(p.link || "").trim()), ext = /^https:/i.test(u), go = u && u !== "#";
+      const u = safeUrl(String(p.link || "").trim()) || safeUrl(String(p.postUrl || "").trim()), ext = /^https:/i.test(u), go = u && u !== "#";
       return `<article class="promo-card"${copy ? ' aria-hidden="true"' : ""}>
-        <img src="${esc(src(p.image))}" alt="${copy ? "" : esc(p.imageAlt || p.title)}" loading="lazy" decoding="async">
+        ${src(p.image) ? `<img src="${esc(src(p.image))}" alt="${copy ? "" : esc(p.imageAlt || p.title)}" loading="lazy" decoding="async">`
+          : `<div class="promo-noimg" aria-hidden="true"><img src="assets/csc-logo-transparent.png" alt=""></div>`}
         <div class="promo-copy">
-          ${(() => { const g = promoGroup(p), name = g === ORGS ? (p.org || "Student organization") : g; return name ? `<p class="promo-by">${esc(name)}</p>` : ""; })()}
+          ${(() => { const g = promoGroup(p), name = g === ORGS ? (p.org || "Student organization") : g || (p.cscPost ? "UST Central Student Council" : ""); return name ? `<p class="promo-by">${esc(name)}</p>` : ""; })()}
           <h3>${esc(p.title)}</h3>
           ${p.when ? `<p class="promo-when">${esc(p.when)}</p>` : ""}
           ${p.text ? `<p class="promo-text">${esc(p.text)}</p>` : ""}
           ${go ? `<a class="btn btn-gold btn-sm" href="${esc(u)}"${ext ? ' target="_blank" rel="noopener"' : ""}${copy ? ' tabindex="-1"' : ""}>${esc(p.ctaLabel || (ext ? "Register" : "Learn more"))} ${ext ? "↗" : "→"}</a>` : ""}
+          ${(() => { const pu = safeUrl(String(p.postUrl || "").trim()); return /^https:/i.test(pu) && pu !== u ? `<a class="promo-post" href="${esc(pu)}" target="_blank" rel="noopener"${copy ? ' tabindex="-1"' : ""}>Official post ↗</a>` : ""; })()}
         </div>
       </article>`;
     };
@@ -657,11 +793,20 @@
 
     // Advisories is its own repository, shown only under the Advisories filter
     const advOnly = filter === "Advisories";
-    const list = advOnly ? [] : allPosts().filter(p => filter === "All" || p.type === filter);
+    // finished events move to Past events below the list
+    const today = todayIso(), lastDay = p => (ISO.test(p.endDate || "") ? p.endDate : p.date) || "";
+    const ended = p => p.type === "Event" && ISO.test(lastDay(p)) && lastDay(p) < today;
+    const list = advOnly ? [] : allPosts().filter(p => (filter === "All" || p.type === filter) && !ended(p));
+    const past = advOnly || !(filter === "All" || filter === "Event") ? [] : allPosts().filter(ended).sort((a, b) => lastDay(b).localeCompare(lastDay(a)));
+    $("#past-list").innerHTML = past.map(postCard).join("");
+    $("#past-news").hidden = !past.length;
+    cardSlider($("#past-list"), "past-news");
     $("#all-news").innerHTML = list.map(postCard).join("");
     $("#all-news").hidden = advOnly;
-    const NOUN = { All: "posts", Project: "projects", Event: "events", Announcement: "announcements" };
-    $("#news-empty").textContent = `There are no ${NOUN[filter] || "posts"} at the moment.`;
+    cardSlider($("#all-news"), "news-" + filter);
+    { const box = $("#all-news").parentElement; if (box.classList.contains("slider-box")) box.hidden = advOnly; }
+    const NOUN = { All: "posts", Project: "projects", Campaign: "campaigns", Event: "events", Announcement: "announcements" };
+    $("#news-empty").textContent = filter === "Event" ? "There are no upcoming events at the moment." : `There are no ${NOUN[filter] || "posts"} at the moment.`;
     $("#news-empty").hidden = advOnly || list.length > 0;
     const adv = $("#advisories");
     if (adv && $("#post-reader").hidden) { adv.hidden = !advOnly; adv.classList.add("is-alone"); }
@@ -841,6 +986,33 @@
         <img src="${esc(src(u))}" alt="" loading="lazy" decoding="async">
       </button>`).join("")}</div>`;
   };
+  /* ---------- campaigns: posts and writing can belong to a campaign; the campaign lists them ---------- */
+  const campKey = t => String(t || "").trim().toLowerCase().replace(/\s+/g, " ");
+  const isCampItem = it => it && (it.type === "Campaign" || it.kind === "Campaign" || it.kind === "Advocacy");
+  const campEntries = () => {
+    const out = [];
+    allPosts().forEach((p, k) => { if (p && p.title) out.push({ it: p, href: "#updates/" + postIds[k], label: p.type }); });
+    const wIds = idsFor(D.writings || []);
+    (D.writings || []).forEach((w, k) => { if (w && w.title) out.push({ it: w, href: "#latest/" + wIds[k], label: w.kind || "Writing" }); });
+    return out;
+  };
+  const campaignHtml = it => {
+    const all = campEntries();
+    let h = "";
+    // this item is part of a campaign
+    if (it.campaign && !isCampItem(it)) {
+      const c = all.find(x => isCampItem(x.it) && campKey(x.it.title) === campKey(it.campaign));
+      h += `<p class="reader-camp">Part of the campaign ${c ? `<a href="${esc(c.href)}">${esc(c.it.title)} →</a>` : `<strong>${esc(it.campaign)}</strong>`}</p>`;
+    }
+    // this is a campaign: everything filed under it
+    if (isCampItem(it)) {
+      const mine = all.filter(x => x.it !== it && !isCampItem(x.it) && campKey(x.it.campaign) === campKey(it.title))
+        .sort((a, b) => String(b.it.date || "").localeCompare(String(a.it.date || "")));
+      if (mine.length) h += `<section class="reader-camplist" aria-label="In this campaign"><h3>In this campaign</h3><ul>${mine.map(x => `
+          <li><a href="${esc(x.href)}"><span class="tag">${esc(x.label)}</span> <strong>${esc(x.it.title)}</strong>${x.it.date ? ` <small>${esc(fmtDate(x.it.date))}</small>` : ""}</a></li>`).join("")}</ul></section>`;
+    }
+    return h;
+  };
   const readerHtml = (it, opts) => {
     const cover = src(it.image);
     return `
@@ -849,11 +1021,14 @@
         <p class="eyebrow">${esc(opts.kind)} ${sampleTag(it)}</p>
         <h2 class="reader-title">${esc(it.title)}</h2>
         <p class="reader-meta">${[it.author ? esc(it.author) : "", timeHtml(it)].filter(Boolean).join(" · ")}</p>
+        ${it.campaign && !isCampItem(it) ? `<p class="reader-camp-top"><span class="tag">Campaign</span> ${esc(it.campaign)}</p>` : ""}
         ${cover ? `<figure class="reader-cover"><button type="button" class="reader-cover-btn" data-photo="${esc(cover)}" aria-label="Open the photo${gal(it).length ? "s" : ""} larger"><img src="${esc(cover)}" alt="${esc(it.imageAlt || "")}" decoding="async"></button></figure>` : ""}
-        ${(it.type === "Event" || it.type === "Project") && (it.time || it.venue) ? `<p class="reader-when">${[it.date ? esc(fmtRange(it)) : "", it.time ? esc(it.time) : "", it.venue ? esc(it.venue) : ""].filter(Boolean).join(" · ")}</p>` : ""}
+        ${(it.type === "Event" || it.type === "Project" || it.type === "Campaign") && (it.time || it.venue) ? `<p class="reader-when">${[it.date ? esc(fmtRange(it)) : "", it.time ? esc(it.time) : "", it.venue ? esc(it.venue) : ""].filter(Boolean).join(" · ")}</p>` : ""}
         ${videoHtml(it.video, it.videoTitle || "", "reader-video", it.videoPlay !== "link")}
-        <div class="reader-body">${richText(it.body, { play: it.videoPlay !== "link" }) || paras(plainText(it.summary))}</div>
+        <div class="reader-body${["left", "center", "right"].includes(it.align) ? " al-" + it.align : ""}" data-fold>${richText(it.body, { play: it.videoPlay !== "link" }) || paras(plainText(it.summary))}</div>
         ${safeUrl(it.ctaUrl) && /^https:/i.test(it.ctaUrl) ? `<p class="reader-cta"><a class="btn btn-primary" href="${esc(it.ctaUrl)}" target="_blank" rel="noopener">${esc(it.ctaLabel || "Register")} ↗</a></p>` : ""}
+        ${moreLinksHtml(it)}
+        ${campaignHtml(it)}
         ${galleryHtml(it.image, gal(it), it.title)}
         ${docsHtml(it)}
         <div class="reader-actions">
@@ -921,44 +1096,70 @@
   });
   lbImg.addEventListener("pointercancel", () => { sx = null; });
 
+  // a long story opens folded, with "Read more" to see the rest
+  const foldLong = root => {
+    const body = root && root.querySelector("[data-fold]"); if (!body) return;
+    const go = () => {
+      if (body.dataset.folded || body.scrollHeight < 760) return;
+      body.dataset.folded = "1"; body.classList.add("is-folded");
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "btn btn-ghost btn-sm reader-more"; b.textContent = "Read more"; b.setAttribute("aria-expanded", "false");
+      b.addEventListener("click", () => {
+        const open = body.classList.toggle("is-folded") === false;
+        b.textContent = open ? "Show less" : "Read more"; b.setAttribute("aria-expanded", String(open));
+        if (!open) body.scrollIntoView({ block: "start" });
+      });
+      body.after(b);
+    };
+    requestAnimationFrame(() => requestAnimationFrame(go));
+  };
   const openPostReader = sub => {
     const k = postIds.indexOf(sub), p = allPosts()[k];
     const on = !!(sub && p);
     $("#post-reader").hidden = !on; $("#news-index").hidden = on; $("#news-feature").hidden = on; $("#advisories").hidden = on || newsFilter !== "Advisories";
     $("#post-reader").innerHTML = on ? readerHtml(p, { kind: p.type, back: "#updates", backLabel: "All updates" }) : "";
+    if (on) foldLong($("#post-reader"));
     return on;
   };
 
   /* ---------- Latest: writing by the council ---------- */
   let writingIds = [], writingKind = "All";
-  const writingCard = (w, k, big) => {
+  const writingCard = (w, k, big, href) => {
     const img = artImg(w.image, w.imageAlt || "", "card-photo");
     return `
     <article class="card writing-card${big ? " writing-feature" : ""}${img ? "" : " no-photo"}">
       ${img ? `<div class="card-art card-art-photo">${img}</div>` : `<div class="writing-mark" aria-hidden="true"><span>“</span></div>`}
       <div class="card-body">
         <p class="card-meta"><span class="tag">${esc(w.kind || "Writing")}</span> ${sampleTag(w)} ${w.date ? `<time datetime="${esc(w.date)}">${esc(fmtDate(w.date))}</time>` : ""}</p>
-        <h3><a class="card-link" href="#latest/${esc(writingIds[k])}">${esc(w.title)}</a></h3>
+        ${w.campaign && !isCampItem(w) ? `<p class="card-camp">Campaign: ${esc(w.campaign)}</p>` : ""}
+        <h3><a class="card-link" href="${esc(href || "#latest/" + writingIds[k])}">${esc(w.title)}</a></h3>
         <p>${esc(w.summary || "")}</p>
         ${w.author ? `<p class="writing-by">${esc(w.author)}</p>` : ""}
       </div>
     </article>`;
   };
   const sortedWritings = () => (D.writings || []).map((w, k) => ({ w, k })).sort((a, b) => String(b.w.date || "").localeCompare(String(a.w.date || "")));
+  // campaigns and advocacies: written pieces of those kinds, plus Campaign posts from Updates
+  const CAMP = "Campaigns & advocacies", isCamp = kind => kind === "Campaign" || kind === "Advocacy";
   const renderWritings = () => {
     writingIds = idsFor(D.writings || []);
-    const all = sortedWritings();
-    const kinds = [...new Set(all.map(x => x.w.kind).filter(Boolean))];
-    if (writingKind !== "All" && !kinds.includes(writingKind)) writingKind = "All";
-    $("#writing-kinds").innerHTML = kinds.length > 1 ? ["All", ...kinds].map(k => `<button type="button" class="chip${k === writingKind ? " is-active" : ""}" aria-pressed="${k === writingKind}" data-kind="${esc(k)}">${esc(k)}</button>`).join("") : "";
-    const list = all.filter(x => writingKind === "All" || x.w.kind === writingKind);
+    if (!postIds.length) postIds = idsFor(allPosts());
+    const camps = allPosts().map((p, k) => [p, k]).filter(([p]) => p && p.type === "Campaign" && p.title)
+      .map(([p, k]) => ({ w: { kind: "Campaign", title: p.title, summary: plainText(p.summary || ""), image: p.image, imageAlt: p.imageAlt || "", date: p.date || "" }, k: -1, href: "#updates/" + postIds[k] }));
+    const all = [...sortedWritings(), ...camps].sort((a, b) => String(b.w.date || "").localeCompare(String(a.w.date || "")));
+    const kinds = [...new Set(all.map(x => x.w.kind).filter(k => k && !isCamp(k)))];
+    const chips = ["All", ...kinds, CAMP];
+    if (!chips.includes(writingKind)) writingKind = "All";
+    $("#writing-kinds").innerHTML = chips.map(k => `<button type="button" class="chip${k === writingKind ? " is-active" : ""}" aria-pressed="${k === writingKind}" data-kind="${esc(k)}">${esc(k)}</button>`).join("");
+    const list = all.filter(x => writingKind === "All" || (writingKind === CAMP ? (isCamp(x.w.kind) || !!x.w.campaign) : x.w.kind === writingKind));
     const [first, ...rest] = list;
-    $("#writings-feature").innerHTML = first ? writingCard(first.w, first.k, true) : "";
-    $("#writings-list").innerHTML = rest.map(x => writingCard(x.w, x.k)).join("");
+    $("#writings-feature").innerHTML = first ? writingCard(first.w, first.k, true, first.href) : "";
+    $("#writings-list").innerHTML = rest.map(x => writingCard(x.w, x.k, false, x.href)).join("");
+    $("#writings-empty").textContent = writingKind === CAMP ? "There are no campaigns or advocacies at the moment." : "There are no posts here at the moment.";
     $("#writings-empty").hidden = list.length > 0;
     const top = all.slice(0, 3);
     $("#home-writings-wrap").hidden = !top.length;
-    $("#home-writings").innerHTML = top.map(x => writingCard(x.w, x.k)).join("");
+    $("#home-writings").innerHTML = top.map(x => writingCard(x.w, x.k, false, x.href)).join("");
   };
   $("#writing-kinds").addEventListener("click", e => {
     const b = e.target.closest("[data-kind]"); if (!b) return;
@@ -1011,6 +1212,18 @@
   $("#adv-year").addEventListener("change", e => { advYear = e.target.value; advShown = 12; renderAdvisories(); });
   $("#adv-q").addEventListener("input", () => { advShown = 12; renderAdvisories(); });
   $("#adv-more").addEventListener("click", () => { advShown += 12; renderAdvisories(); });
+  document.addEventListener("click", e => {
+    const a = e.target.closest && e.target.closest("[data-cal-past-go]"); if (!a) return;
+    e.preventDefault(); location.hash = "calendar";
+    setTimeout(() => { const g = $("#cal-past:not([hidden])") || $("#cal"); if (g) g.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }); }, 150);
+  });
+  document.addEventListener("click", e => {
+    const a = e.target.closest && e.target.closest("[data-news-go]"); if (!a) return;
+    e.preventDefault();
+    location.hash = "updates";
+    setTimeout(() => { const c = $(`.filters[aria-label="Filter posts"] [data-filter="${a.dataset.newsGo}"]`); if (c) c.click();
+      const g = $("#past-news:not([hidden])") || $("#all-news"); if (g) g.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }); }, 120);
+  });
   $("#adv-jump").addEventListener("click", e => { e.preventDefault(); const c = $('.filters[aria-label="Filter posts"] [data-filter="Advisories"]'); if (c) c.click(); $("#advisories").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }); });
   renderAdvisories();
   const openWritingReader = sub => {
@@ -1018,6 +1231,7 @@
     const on = !!(sub && w);
     $("#writing-reader").hidden = !on; $("#writings-index").hidden = on;
     $("#writing-reader").innerHTML = on ? readerHtml(w, { kind: w.kind || "Writing", back: "#latest", backLabel: "All writing" }) : "";
+    if (on) foldLong($("#writing-reader"));
     return on;
   };
 
@@ -1973,12 +2187,137 @@
     const em = $(".edit-modal"); if (em && !em.hidden) trapFocus($(".edit-panel"), e);
   });
 
+  /* ---------- Events calendar: CSC events and projects, and promoted events from councils and organizations ---------- */
+  let calY = null, calM = null, calSel = "";
+  const pad2 = n => String(n).padStart(2, "0");
+  const isoOf = (y, m, d) => `${y}-${pad2(m + 1)}-${pad2(d)}`;
+  const nextDay = iso => { const [y, m, d] = iso.split("-").map(Number); const t = new Date(y, m - 1, d + 1); return isoOf(t.getFullYear(), t.getMonth(), t.getDate()); };
+  const calItems = () => {
+    const out = [];
+    allPosts().forEach((p, k) => {
+      if (!p || !(p.type === "Event" || p.type === "Project" || p.type === "Campaign") || !ISO.test(p.date || "")) return;
+      out.push({ title: p.title, start: p.date, end: ISO.test(p.endDate || "") && p.endDate >= p.date ? p.endDate : p.date, kind: "csc", who: "UST Central Student Council",
+        time: [p.time, p.venue].filter(Boolean).join(" · "), place: p.venue || "", href: "#updates/" + postIds[k], ext: false, type: p.type });
+    });
+    (D.promos || []).forEach(p => {
+      if (!p || p.hidden || !p.title || !ISO.test(p.date || "")) return;
+      const g = promoGroup(p), pu = safeUrl(String(p.postUrl || "").trim()), u = safeUrl(String(p.link || "").trim()) || pu;
+      out.push({ title: p.title, start: p.date, end: ISO.test(p.showUntil || "") && p.showUntil >= p.date ? p.showUntil : p.date,
+        kind: g === ORGS ? "org" : g ? "lsc" : "csc", who: g === ORGS ? (p.org || "Student organization") : g || "UST Central Student Council",
+        time: "", line: p.when || "", place: "", post: /^https:/i.test(pu) && pu !== u ? pu : "", href: u && u !== "#" ? u : "#events", ext: /^https:/i.test(u || ""), type: "Event" });
+    });
+    return out.sort((a, b) => a.start.localeCompare(b.start) || a.title.localeCompare(b.title));
+  };
+  const gcalUrl = e => "https://calendar.google.com/calendar/render?action=TEMPLATE"
+    + "&text=" + encodeURIComponent(e.title)
+    + "&dates=" + e.start.replace(/-/g, "") + "/" + nextDay(e.end).replace(/-/g, "")
+    + "&details=" + encodeURIComponent([e.who, e.time, e.ext ? e.href : location.origin + location.pathname + e.href].filter(Boolean).join("\n"))
+    + (e.place ? "&location=" + encodeURIComponent(e.place) : "");
+  const rangeTxt = e => { const a = fmtDate(e.start); if (e.end === e.start) return a; return fmtRange({ date: e.start, endDate: e.end }); };
+  const CAL_F = [["all", "All"], ["Event", "CSC events"], ["Project", "CSC projects"], ["Campaign", "CSC campaigns"], ["lsc", "Local student councils"], ["org", "Student organizations"]];
+  let calF = "all", calPastN = 8;
+  const calPass = (e, f) => f === "all" || (f === "lsc" || f === "org" ? e.kind === f : e.kind === "csc" && e.type === f);
+  const calTag = e => e.kind === "csc" ? (e.type === "Project" || e.type === "Campaign" ? e.type : "Event") : "Event";
+  const calLi = (e, past) => `
+            <li class="cal-item k-${e.kind}">
+              <p class="cal-when">${e.line ? esc(e.line) : esc(rangeTxt(e)) + (e.time ? ` · ${esc(e.time)}` : "")}</p>
+              <a class="cal-item-title" href="${esc(e.href)}"${e.ext ? ' target="_blank" rel="noopener"' : ""}>${esc(e.title)}${e.ext ? " ↗" : ""}</a>
+              <p class="cal-who"><span class="cal-tag">${calTag(e)}</span> ${esc(e.who)}</p>
+              <p class="cal-links">${past ? "" : `<a class="cal-add" href="${esc(gcalUrl(e))}" target="_blank" rel="noopener">+ Add to Google Calendar</a>`}${e.post ? `<a class="cal-add" href="${esc(e.post)}" target="_blank" rel="noopener">Official post ↗</a>` : ""}</p>
+            </li>`;
+  const renderCalendar = () => {
+    const el = $("#cal"); if (!el) return;
+    const now = new Date(), t = todayIso();
+    if (calY === null) { calY = now.getFullYear(); calM = now.getMonth(); }
+    const every = calItems();
+    const fb = $("#cal-filters");
+    if (fb) {
+      const shown = CAL_F.filter(([k]) => k === "all" || every.some(e => calPass(e, k)));
+      if (!shown.some(([k]) => k === calF)) calF = "all";
+      fb.innerHTML = shown.map(([k, l]) => `<button type="button" class="chip${k === calF ? " is-active" : ""}" aria-pressed="${k === calF}" data-calf="${k}">${l}</button>`).join("");
+    }
+    const items = every.filter(e => calPass(e, calF));
+    const ag = $("#cal-agenda-list");
+    if (ag) {
+      const up = items.filter(e => e.end >= t);
+      const groups = [];
+      up.forEach(e => { const k = e.start < t ? t.slice(0, 7) : e.start.slice(0, 7); let g = groups.find(x => x.k === k); if (!g) groups.push(g = { k, list: [] }); g.list.push(e); });
+      ag.innerHTML = groups.length ? groups.map(g => { const [y, m] = g.k.split("-").map(Number);
+        return `<div class="cal-month"><h3>${MONTHS[m - 1]} ${y}</h3><ul>${g.list.map(e => calLi(e)).join("")}</ul></div>`; }).join("")
+        : `<p class="empty">There are no upcoming events, projects or campaigns at the moment.</p>`;
+    }
+    // everything that has ended (CSC, councils and organizations), newest first, a few at a time
+    const pb = $("#cal-past-list");
+    if (pb) {
+      const done = items.filter(e => e.end < t).sort((a, b) => b.end.localeCompare(a.end) || a.title.localeCompare(b.title));
+      $("#cal-past").hidden = !done.length;
+      const shown = done.slice(0, calPastN), groups = [];
+      shown.forEach(e => { const k = e.start.slice(0, 7); let g = groups.find(x => x.k === k); if (!g) groups.push(g = { k, list: [] }); g.list.push(e); });
+      pb.innerHTML = groups.map(g => { const [y, m] = g.k.split("-").map(Number);
+        return `<div class="cal-month"><h3>${MONTHS[m - 1]} ${y}</h3><ul>${g.list.map(e => calLi(e, true)).join("")}</ul></div>`; }).join("")
+        + (done.length > calPastN ? `<button type="button" class="btn btn-ghost btn-sm" data-cal-past-more>See more (${done.length - calPastN} more)</button>` : "");
+    }
+    const startDow = new Date(calY, calM, 1).getDay(), days = new Date(calY, calM + 1, 0).getDate();
+    const mFirst = isoOf(calY, calM, 1), mLast = isoOf(calY, calM, days);
+    const onDay = day => items.filter(e => e.start <= day && e.end >= day);
+    let cells = "";
+    for (let i = 0; i < startDow; i++) cells += '<span class="cal-blank" aria-hidden="true"></span>';
+    for (let d = 1; d <= days; d++) {
+      const day = isoOf(calY, calM, d), ev = onDay(day), kinds = [...new Set(ev.map(e => e.kind))];
+      cells += `<button type="button" class="cal-day${day === t ? " is-today" : ""}${day === calSel ? " is-sel" : ""}${ev.length ? " has-ev" : ""}" data-day="${day}"
+        aria-label="${esc(MONTHS[calM] + " " + d)}${ev.length ? `, ${ev.length} event${ev.length > 1 ? "s" : ""}` : ", no events"}"${day === calSel ? ' aria-pressed="true"' : ""}>
+        <span class="cal-num">${d}</span>${kinds.length ? `<span class="cal-dots" aria-hidden="true">${kinds.map(k => `<i class="dot-${k}"></i>`).join("")}</span>` : ""}</button>`;
+    }
+    const list = calSel ? onDay(calSel) : items.filter(e => e.start <= mLast && e.end >= mFirst);
+    const upcoming = items.find(e => e.end >= t && e.start > mLast);
+    const head = calSel ? `On ${fmtDate(calSel)}` : `${MONTHS[calM]} ${calY}`;
+    el.innerHTML = `
+      <div class="cal-wrap">
+        <div class="cal-box">
+          <div class="cal-head">
+            <button type="button" class="cal-nav" data-cal="-1" aria-label="Previous month">‹</button>
+            <h2 class="cal-title" aria-live="polite">${MONTHS[calM]} ${calY}</h2>
+            <button type="button" class="cal-nav" data-cal="1" aria-label="Next month">›</button>
+            <button type="button" class="btn btn-ghost btn-sm cal-today" data-cal="today">Today</button>
+          </div>
+          <div class="cal-grid" role="group" aria-label="${MONTHS[calM]} ${calY}">
+            ${["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map(w => `<span class="cal-dow" aria-hidden="true">${w.slice(0, 1)}<b>${w.slice(1)}</b></span>`).join("")}
+            ${cells}
+          </div>
+          <p class="cal-legend"><span><i class="dot-csc"></i>CSC</span><span><i class="dot-lsc"></i>Local student councils</span><span><i class="dot-org"></i>Student organizations</span></p>
+        </div>
+        <div class="cal-list">
+          <div class="cal-list-head"><h3>${esc(head)}</h3>${calSel ? '<button type="button" class="see-more" data-cal="all">Show the whole month</button>' : ""}</div>
+          ${list.length ? `<ul>${list.map(e => calLi(e)).join("")}</ul>`
+            : `<p class="empty">${calSel ? "There are no events on this day." : "There are no events this month."}</p>
+               ${upcoming ? `<button type="button" class="btn btn-ghost btn-sm" data-cal-go="${esc(upcoming.start)}">Next: ${esc(upcoming.title)}, ${esc(fmtDate(upcoming.start))} →</button>` : ""}`}
+        </div>
+      </div>`;
+  };
+  document.addEventListener("click", e => {
+    const f = e.target.closest && e.target.closest("[data-calf]");
+    if (f) { calF = f.dataset.calf; calPastN = 8; renderCalendar(); return; }
+    if (e.target.closest && e.target.closest("[data-cal-past-more]")) { calPastN += 12; renderCalendar(); return; }
+    const el = $("#cal"); if (!el || !el.contains(e.target)) return;
+    const nav = e.target.closest("[data-cal]"), day = e.target.closest("[data-day]"), go = e.target.closest("[data-cal-go]");
+    if (nav) {
+      const v = nav.dataset.cal;
+      if (v === "today") { const d = new Date(); calY = d.getFullYear(); calM = d.getMonth(); calSel = todayIso(); }
+      else if (v === "all") calSel = "";
+      else { calM += Number(v); if (calM < 0) { calM = 11; calY--; } if (calM > 11) { calM = 0; calY++; } calSel = ""; }
+      renderCalendar();
+    } else if (day) { calSel = calSel === day.dataset.day ? "" : day.dataset.day; renderCalendar(); el.querySelector(".cal-list").scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }
+    else if (go) { const [y, m] = go.dataset.calGo.split("-").map(Number); calY = y; calM = m - 1; calSel = go.dataset.calGo; renderCalendar(); }
+  });
+  renderCalendar();
+
   /* ---------- re-render the content lists (used by the Admin page and live updates) ---------- */
   window.CSC_RENDER = () => {
     [renderHomeCover, renderProcesses, renderGrievance, renderBinds, renderAbout, renderPeople, renderFaqs, renderDownloads, renderCalls, renderLatest, () => renderNews(newsFilter), renderTraceAll, renderFound, renderWritings, renderAdvisories, renderServices, renderChat, renderSocial, renderContact, renderUjrf, renderHrIntro, renderLfIntro,
      () => { const [r, s] = location.hash.replace("#", "").split("/"); if (r === "updates") openPostReader(s); if (r === "latest") openWritingReader(s); }]
       .forEach(fn => { try { fn(); } catch (err) { console.warn("render", err); } });
     newsChips.forEach(b => { const on = b.dataset.filter === newsFilter; b.classList.toggle("is-active", on); b.setAttribute("aria-pressed", String(on)); });
+    try { renderCalendar(); } catch (err) { console.warn("calendar", err); }
     if (window.CSC_TXT && typeof window.CSC_TXT.apply === "function") window.CSC_TXT.apply();
     document.dispatchEvent(new CustomEvent("csc-rendered"));
   };
@@ -2208,10 +2547,46 @@
     filOn = !filOn; try { localStorage.setItem("csc-lang", filOn ? "fil" : "en"); } catch (err) {}
     filApply();
   });
-  window.CSC_TXT.apply = filApply;
+  /* ---------- text alignment set in the on-page editor (left, center, right, justified) ---------- */
+  const ALIGN_OK = ["left", "center", "right", "justify"];
+  const blockOf = el => { for (let e = el; e && e !== document.body; e = e.parentElement) { const d = getComputedStyle(e).display; if (d !== "inline" && d !== "contents") return e; } return el; };
+  const alignMap = () => { const t = D.texts && D.texts.align; return t && typeof t === "object" ? t : {}; };
+  // the key a piece of text is aligned by: its Admin field when it has one, otherwise its words
+  const alignKey = node => {
+    const el = node.nodeType === 3 ? node.parentElement : node;
+    const pathEl = el && el.closest("[data-path]");
+    if (pathEl) return "p:" + pathEl.dataset.path;
+    if (node.nodeType !== 3) return "";
+    return "t:" + (node._k !== undefined ? node._k : txtNorm(node._en !== undefined ? node._en : node.nodeValue));
+  };
+  const alignApply = () => {
+    $$("[data-al]").forEach(e => { e.style.textAlign = ""; delete e.dataset.al; });
+    const m = alignMap(), want = {};
+    Object.keys(m).forEach(k => { if (ALIGN_OK.includes(m[k])) want[k] = m[k]; });
+    const keys = Object.keys(want); if (!keys.length) return;
+    const set = (el, v) => { if (!el) return; el.style.textAlign = v; el.dataset.al = v; };
+    keys.filter(k => k.startsWith("p:")).forEach(k => {
+      $$("[data-path]").filter(el => el.dataset.path === k.slice(2)).forEach(el => set(blockOf(el), want[k]));
+    });
+    if (!keys.some(k => k.startsWith("t:"))) return;
+    $$(FIL_ROOTS).forEach(root => {
+      const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let n;
+      while ((n = w.nextNode())) {
+        if (!n.nodeValue.trim()) continue;
+        const key = "t:" + (n._k !== undefined ? n._k : txtNorm(n._en !== undefined ? n._en : n.nodeValue));
+        if (want[key]) set(blockOf(n.parentElement), want[key]);
+      }
+    });
+  };
+  const applyAll = () => { filApply(); try { alignApply(); } catch (err) { console.warn("align", err); } };
+  window.CSC_TXT.alignKey = alignKey;
+  window.CSC_TXT.alignOf = k => alignMap()[k] || "";
+  window.CSC_TXT.blockOf = blockOf;
+  addEventListener("hashchange", () => setTimeout(() => { try { alignApply(); } catch (err) {} }, 60));
+  window.CSC_TXT.apply = applyAll;
   window.CSC_TXT.isFil = () => filOn;
   window.CSC_TXT.filOf = filOf;
-  filApply();
+  applyAll();
 
   /* ---------- mobile nav ---------- */
   $(".nav-toggle").addEventListener("click", e => {
@@ -2235,3 +2610,23 @@ document.addEventListener("click", e => {
   if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(addr).then(() => done(true), fallback); else fallback();
 });
 document.addEventListener("click", e => { const a = e.target.closest && e.target.closest("#footer-location"); if (a && document.body.classList.contains("is-editing")) e.preventDefault(); });
+
+// Light / dark switch: remembers the choice, otherwise follows the device
+(function () {
+  const root = document.documentElement, btn = document.getElementById("theme-btn");
+  const meta = document.querySelector('meta[name="theme-color"]');
+  const set = (t, save) => {
+    root.dataset.theme = t;
+    if (meta) meta.setAttribute("content", t === "dark" ? "#0b0a22" : "#050342");
+    if (btn) { const fil = root.lang === "fil" || document.body.classList.contains("is-fil"); btn.setAttribute("aria-label", t === "dark" ? (fil ? "Gawing maliwanag" : "Switch to light mode") : (fil ? "Gawing madilim" : "Switch to dark mode")); btn.setAttribute("aria-pressed", t === "dark"); }
+    document.querySelectorAll("[data-theme-toggle]").forEach(m => { m.textContent = t === "dark" ? "Light mode" : "Dark mode"; });
+    if (save) try { localStorage.setItem("csc-theme", t); } catch (_) {}
+  };
+  let saved = null; try { saved = localStorage.getItem("csc-theme"); } catch (_) {}
+  const mq = window.matchMedia ? matchMedia("(prefers-color-scheme: dark)") : null;
+  set(saved || (mq && mq.matches ? "dark" : "light"), false);
+  if (mq && mq.addEventListener) mq.addEventListener("change", e => { let s = null; try { s = localStorage.getItem("csc-theme"); } catch (_) {} if (!s) set(e.matches ? "dark" : "light", false); });
+  const flip = () => set(root.dataset.theme === "dark" ? "light" : "dark", true);
+  if (btn) btn.addEventListener("click", flip);
+  document.querySelectorAll("[data-theme-toggle]").forEach(m => m.addEventListener("click", flip));
+})();

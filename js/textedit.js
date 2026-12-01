@@ -11,7 +11,7 @@
   if (!D || !T) return;
   const $ = (sel, root = document) => root.querySelector(sel);
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const PAGES = [["home", "Home"], ["council", "The Council"], ["updates", "Updates"], ["latest", "Latest"], ["events", "Events"],
+  const PAGES = [["home", "Home"], ["council", "The Council"], ["updates", "Updates"], ["latest", "Latest"], ["events", "Events"], ["calendar", "Calendar"],
     ["tiger-trace", "Tiger Trace"], ["services", "Student Services"], ["grievance", "Grievance desk"], ["redtag", "Red-tagging report"],
     ["lost-found", "Lost and found"], ["partners", "Partners and sponsors"], ["downloads", "Downloads"], ["faqs", "FAQs"],
     ["directory", "Office directory"], ["privacy", "Data Privacy Notice"]];
@@ -54,7 +54,10 @@
   };
 
   /* ---------- the editing box ---------- */
-  const closePop = () => { if (pop) pop.remove(); pop = null; cur = null; };
+  const closePop = () => {
+    if (cur && cur.al !== cur.al0 && !cur.saved && T.apply) setTimeout(() => T.apply(), 0);   // undo the alignment preview
+    if (pop) pop.remove(); pop = null; cur = null;
+  };
   const openPop = n => {
     closePop();
     const k = keyOf(n); if (!k) return;
@@ -63,7 +66,8 @@
     const builtIn = (window.CSC_FIL || {})[k];
     const link = n.parentElement.closest("a[href]");
     const href = link ? link.getAttribute("href") : "";
-    cur = { n, k, fixed, href };
+    const ak = T.alignKey ? T.alignKey(n) : "", al = ak && T.alignOf ? T.alignOf(ak) : "";
+    cur = { n, k, fixed, href, ak, al, al0: al };
     pop = document.createElement("div");
     pop.className = "te-pop te-ui";
     pop.setAttribute("role", "dialog"); pop.setAttribute("aria-label", "Change this text");
@@ -75,10 +79,11 @@
       <label class="te-field">Filipino
         <textarea id="te-fil" rows="3" placeholder="${esc(builtIn || "Leave empty to show the English")}">${esc(fil[k] || builtIn || "")}</textarea></label>
       <small class="te-note">${builtIn ? "Leave empty to use the built-in translation." : "Leave empty to show the English."}</small>
+      ${ak ? `<div class="te-align" role="group" aria-label="Alignment"><span>Alignment</span>${[["", "Default"], ["left", "Left"], ["center", "Center"], ["right", "Right"], ["justify", "Justified"]].map(([v, l]) => `<button type="button" class="te-al${v === al ? " is-on" : ""}" aria-pressed="${v === al}" data-al-set="${v}">${l}</button>`).join("")}</div>` : ""}
       <p class="te-msg" id="te-msg" role="status"></p>
       <div class="te-actions">
         <button type="button" class="btn btn-primary btn-sm" data-te="save">Save for everyone</button>
-        ${en[k] || fil[k] ? '<button type="button" class="btn btn-ghost btn-sm" data-te="reset">Use the original</button>' : ""}
+        ${en[k] || fil[k] || al ? '<button type="button" class="btn btn-ghost btn-sm" data-te="reset">Use the original</button>' : ""}
         <button type="button" class="btn btn-ghost btn-sm" data-te="cancel">Cancel</button>
       </div>
       ${href && href !== "#" ? `<button type="button" class="btn btn-ghost btn-sm te-go" data-te="go">${href.startsWith("#") ? "Go to this page →" : "Open this link ↗"}</button>` : ""}`;
@@ -98,6 +103,8 @@
     const { k, fixed } = cur, next = window.CSC_TEXTS.get();
     next.en = next.en || {}; next.fil = next.fil || {};
     const builtIn = (window.CSC_FIL || {})[k];
+    next.align = next.align && typeof next.align === "object" ? next.align : {};
+    if (cur.ak) { if (reset || !cur.al) delete next.align[cur.ak]; else next.align[cur.ak] = cur.al; }
     if (reset) { delete next.en[k]; delete next.fil[k]; }
     else {
       if (fixed) { const v = tidy($("#te-en", pop).value); if (v && v !== k) next.en[k] = v; else delete next.en[k]; }
@@ -108,7 +115,7 @@
     const btn = $('[data-te="save"]', pop); btn.disabled = true; btn.textContent = "Saving…";
     const ok = await window.CSC_TEXTS.save(next).catch(() => false);
     saving = false;
-    if (ok) { closePop(); paintBar(reset ? "Back to the original. Everyone now sees it." : "Saved. Everyone now sees the change."); }
+    if (ok) { if (cur) cur.saved = true; closePop(); paintBar(reset ? "Back to the original. Everyone now sees it." : "Saved. Everyone now sees the change."); }
     else if (pop) {
       btn.disabled = false; btn.textContent = "Save for everyone";
       $("#te-msg", pop).textContent = window.CSC_TEXTS.status() || "Couldn't save. Check your connection and try again.";
@@ -148,6 +155,14 @@
         if (href.startsWith("#")) { location.hash = href.slice(1); scrollTo(0, 0); }
         else window.open(href, "_blank", "noopener");
       }
+      return;
+    }
+    const alb = e.target.closest("[data-al-set]");
+    if (alb && cur) {
+      cur.al = alb.dataset.alSet;
+      pop.querySelectorAll("[data-al-set]").forEach(b => { const onb = b === alb; b.classList.toggle("is-on", onb); b.setAttribute("aria-pressed", String(onb)); });
+      const blk = T.blockOf ? T.blockOf(cur.n.parentElement.closest("[data-path]") || cur.n.parentElement) : cur.n.parentElement;
+      blk.style.textAlign = cur.al || "";
       return;
     }
     if (e.target.closest(".te-ui")) return;

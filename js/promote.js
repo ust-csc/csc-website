@@ -21,9 +21,10 @@
   const councilOf = email => (D.lscDirectory || []).find(c => c && String(c.email || "").trim().toLowerCase() === email);
   // CSC owners, Admin and Promoted events access (like the Marketing Director) can sign in here too, to check the page
   const sha = async t => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)))).map(b => b.toString(16).padStart(2, "0")).join("");
+  // CSC sign-ins send events for student organizations (referrals): Marketing staff, and anyone who approves
   const isCscStaff = async email => {
     const A = (D.members && D.members.admin) || {}, h = await sha(email);
-    return [A.ownerSha256, A.adminSha256, A.promoSha256].some(l => Array.isArray(l) && l.includes(h));
+    return [A.ownerSha256, A.adminSha256, A.promoSha256, A.marketingSha256].some(l => Array.isArray(l) && l.includes(h));
   };
   const msg = t => { const m = $("#pr-msg"); m.textContent = t; m.hidden = !t; };
   const getSession = () => { try { const s = JSON.parse(sessionStorage.getItem(KEY) || "null"); return s && s.exp > Date.now() ? s : null; } catch (err) { return null; } };
@@ -40,7 +41,7 @@
     const c = claimsOf(resp && resp.credential), email = String(c.email || "").toLowerCase();
     if (!email || c.email_verified === false) { msg("Sign-in didn't complete. Please try again."); return; }
     const council = councilOf(email), csc = !council && await isCscStaff(email).catch(() => false);
-    if (!council && !csc) { msg(`${email} isn't listed for a local student council in the Office directory. Email ${D.contact.main} to have your council's email added.`); return; }
+    if (!council && !csc) { msg(`${email} isn't listed for a local student council in the Office directory. Email ${helpMail()} to have your council's email added or changed.`); return; }
     msg("");
     if (fire()) await fire().signIn(resp.credential);
     me = { email, council: council ? council.name : "UST Central Student Council", csc: !!csc, exp: Date.now() + 8 * 3600e3 };
@@ -78,7 +79,7 @@
           <span class="pr-badge ${cls}">${label}</span>
           ${r.status === "pending" ? `<button type="button" class="admin-mini" data-pr-withdraw="${esc(r.id)}">Withdraw</button>` : ""}
         </li>`;
-      }).join("") : '<li class="muted">There are no requests from your council at the moment.</li>';
+      }).join("") : `<li class="muted">${me && me.csc ? "You haven't sent any requests yet." : "There are no requests from your council at the moment."}</li>`;
     } catch (err) { ul.innerHTML = '<li class="muted">Your requests couldn\'t load. Sign out, sign in again, then try once more.</li>'; }
   };
   const show = () => {
@@ -87,6 +88,12 @@
     if (!me) { startGoogle(); return; }   // set up each time: other pages use the same Google button script
     $("#pr-council").textContent = me.council; $("#pr-email").textContent = me.email;
     $("#pr-csc").hidden = !me.csc;
+    $("#pr-for").hidden = !me.csc;
+    $("#pr-proof-req").hidden = false;
+    $("#pr-proof-hint").textContent = me.csc
+      ? "The organization's own post of the pubmat, like on their Facebook page. Approvers check it, and the event's button opens it."
+      : "Your council's own post of the pubmat, like on its Facebook page. The CSC checks it before approving, and the event's button opens it.";
+    $("#pr-council").textContent = me.csc ? "UST Central Student Council" : me.council;
     paintMine();
   };
   $("#pr-signout").addEventListener("click", async () => {
@@ -122,6 +129,51 @@
     pv.src = URL.createObjectURL(f); pv.hidden = false;
   });
 
+  /* ---------- help for councils whose email doesn't work or has changed ---------- */
+  const helpMail = () => String(((window.CSC_DATA || {}).promoAsk || {}).helpEmail || ((window.CSC_DATA || {}).contact || {}).main || "csc@ust.edu.ph").trim();
+  const paintHelp = () => {
+    const a = document.getElementById("pr-help-mail"); if (!a) return;
+    const to = helpMail();
+    const body = "Council:\nNew or working council email:\nName and position of the officer sending this:\n\nWhat happened when you tried to sign in:\n";
+    a.textContent = to;
+    a.href = `mailto:${to}?subject=${encodeURIComponent("Council email for Promote your event")}&body=${encodeURIComponent(body)}`;
+  };
+  paintHelp();
+  document.addEventListener("csc-rendered", paintHelp);
+
+  /* ---------- the date line: built from the first and last day, the times and the place ---------- */
+  const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const isDay = v => /^\d{4}-\d{2}-\d{2}$/.test(v || "");
+  const dayTxt = (a, b) => {
+    const [y1, m1, d1] = a.split("-").map(Number);
+    if (!isDay(b) || b === a) return `${MON[m1 - 1]} ${d1}, ${y1}`;
+    const [y2, m2, d2] = b.split("-").map(Number);
+    if (y1 === y2 && m1 === m2) return `${MON[m1 - 1]} ${d1}-${d2}, ${y1}`;
+    if (y1 === y2) return `${MON[m1 - 1]} ${d1} to ${MON[m2 - 1]} ${d2}, ${y1}`;
+    return `${MON[m1 - 1]} ${d1}, ${y1} to ${MON[m2 - 1]} ${d2}, ${y2}`;
+  };
+  const timeTxt = t => { if (!t) return ""; let [h, m] = t.split(":").map(Number); const ap = h >= 12 ? "PM" : "AM"; h = h % 12 || 12; return m ? `${h}:${String(m).padStart(2, "0")} ${ap}` : `${h} ${ap}`; };
+  const tv = id => { const e = $(id); return e ? e.value.trim().replace(/\s+/g, " ") : ""; };
+  const whenLine = () => {
+    const own = tv("#pr-when"); if (own) return own;
+    const a = $("#pr-date").value, b = $("#pr-end").value, t1 = $("#pr-t1").value, t2 = $("#pr-t2").value, place = tv("#pr-place");
+    if (!isDay(a)) return "";
+    const times = t1 && t2 ? `${timeTxt(t1)} to ${timeTxt(t2)}` : timeTxt(t1);
+    return [dayTxt(a, b), times, place].filter(Boolean).join(" · ");
+  };
+  const paintWhen = () => {
+    const t = $("#pr-when-text"); if (!t) return;
+    const line = whenLine();
+    t.textContent = line || "Pick the first day and the place.";
+    $("#pr-when-preview").classList.toggle("is-empty", !line);
+    const end = $("#pr-end"), a = $("#pr-date").value;
+    if (end) end.min = a || "";
+    const u = $("#pr-until"); if (u) u.min = $("#pr-end").value || a || "";
+  };
+  ["#pr-date", "#pr-end", "#pr-t1", "#pr-t2", "#pr-place", "#pr-when"].forEach(id => { const el = $(id); if (el) { el.addEventListener("input", paintWhen); el.addEventListener("change", paintWhen); } });
+  { const d = $("#pr-date"); if (d) { const n = new Date(Date.now() + 8 * 36e5); d.min = n.toISOString().slice(0, 10); } }
+  paintWhen();
+
   /* ---------- sending ---------- */
   const err = t => { const e = $("#pr-err"); e.textContent = t; e.hidden = !t; if (t) e.scrollIntoView({ block: "center", behavior: "smooth" }); };
   const val = id => $(id).value.trim().replace(/\s+/g, " ");
@@ -129,14 +181,29 @@
     e.preventDefault();
     if (!me || !fire()) return;
     err(""); $("#pr-done").hidden = true;
-    const f = $("#pr-image").files[0], title = val("#pr-title"), when = val("#pr-when"), until = $("#pr-until").value, link = val("#pr-link");
+    const f = $("#pr-image").files[0], title = val("#pr-title"), day1 = $("#pr-date").value;
+    const last = $("#pr-end").value, t1 = $("#pr-t1").value, t2 = $("#pr-t2").value, place = val("#pr-place"), own = val("#pr-when");
+    const until = $("#pr-until").value || last || day1, when = whenLine();
+    const today = new Date(Date.now() + 8 * 36e5).toISOString().slice(0, 10);
     if (!title) return err("Add the event's name.");
     if (!f) return err("Add the event's pubmat.");
     if (!/^image\/(jpeg|png|webp)$/.test(f.type)) return err("Use a JPG, PNG or WebP picture for the pubmat.");
     if (f.size > MAX_MB * 1024 * 1024) return err(`The pubmat is over ${MAX_MB} MB. Use a smaller file.`);
-    if (!when) return err("Add the date, time and place.");
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(until)) return err("Pick the day the promo should stay up until.");
-    if (link && !/^https:\/\/\S+$/i.test(link)) return err("Use a full link starting with https://, or leave the button link empty.");
+    const org = me.csc ? val("#pr-org") : "", orgContact = me.csc ? val("#pr-org-contact") : "";
+    if (me.csc && !org) return err("Add the name of the organization you're sending this for.");
+    if (orgContact && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(orgContact)) return err("Check the organization's contact email.");
+    const proof = val("#pr-proof");
+    if (!proof) return err(me.csc ? "Add the link to the organization's official post of the pubmat, so approvers can check the event." : "Add the link to your council's official post of the pubmat, so the CSC can check the event.");
+    if (proof && !/^https:\/\/\S+$/i.test(proof)) return err("Use a full link for the official post, starting with https://.");
+    if (!isDay(day1)) return err("Pick the event's first day.");
+    if (last && last < day1) return err("The last day can't be before the first day.");
+    if (t2 && !t1) return err("Add the start time too, or clear the end time.");
+    if (t1 && t2 && t2 <= t1 && (!last || last === day1)) return err("The end time should be after the start time.");
+    if (!place && !own) return err("Add the place, or type Online.");
+    if (!isDay(until)) return err("Pick the day the promo should stay up until.");
+    if (until < day1) return err("Show until can't be before the event's first day.");
+    if (until < today) return err("This event has already ended. Check the dates.");
+    if (when.length > 160) return err("The date line is too long. Shorten the place.");
     const btn = $("#pr-send"); btn.disabled = true; btn.textContent = "Sending…";
     try {
       const assets = await fire().use("assets");
@@ -144,10 +211,12 @@
       if (!up || !up.url) throw Object.assign(new Error("upload"), { code: "upload" });
       await fire().requests.submit({
         title, image: up.url, imageAlt: val("#pr-alt").slice(0, 200), when: when.slice(0, 160), text: val("#pr-text").slice(0, 300),
-        link: link.slice(0, 500), ctaLabel: val("#pr-cta").slice(0, 40), showUntil: until, council: me.council.slice(0, 200),
+        link: proof.slice(0, 500), ctaLabel: ((document.querySelector('input[name="pr-cta"]:checked') || {}).value || "Learn more").slice(0, 40), date: day1, showUntil: until, spotlight: !!($("#pr-spot") && $("#pr-spot").checked), council: me.csc ? "" : me.council.slice(0, 200),
+        ...(me.csc ? { org: org.slice(0, 120), orgContact: orgContact.slice(0, 200) } : {}),
+        ...(proof ? { proofUrl: proof.slice(0, 500) } : {}),
         submittedBy: me.email, status: "pending", at: Date.now()
       });
-      $("#pr-form").reset(); $("#pr-preview").hidden = true;
+      $("#pr-form").reset(); $("#pr-preview").hidden = true; paintWhen();
       const d = $("#pr-done"); d.textContent = "Sent. The CSC will review your request; its status shows below."; d.hidden = false;
       paintMine();
     } catch (ex) {

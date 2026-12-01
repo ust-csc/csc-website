@@ -226,29 +226,32 @@
         { k: "officers", label: "Executive Board", type: "people" },
         { k: "centralBoard", label: "Central Board", type: "people" }] },
     /* ---- Posts ---- */
-    { key: "posts", group: "Posts", path: "posts", label: "Projects & events", noun: "post", kind: "list", addTop: true,
-      intro: "Projects and events on the Updates page. Events also appear on the Events page, and the next one from today shows as Coming up. Each post opens on its own page with its photos. Announcements have their own section.",
+    { key: "posts", group: "Posts", path: "posts", label: "Projects, events & campaigns", noun: "post", kind: "list", addTop: true,
+      intro: "Projects and events on the Updates page. Events also appear on the Events page, and the next one from today shows as Coming up. Each post opens on its own page with its photos. Announcements have their own section. To refer a student organization's event for Events around campus, use Promote your event (Events → Want your event featured?).",
       title: it => it.title, meta: it => [it.type, it.date && it.endDate && it.endDate !== it.date ? `${it.date} to ${it.endDate}` : it.date].filter(Boolean).join(" · "),
       fields: [
-        { k: "type", label: "Type", type: "select", options: ["Project", "Event"], req: 1 },
+        { k: "type", label: "Type", type: "select", options: ["Project", "Event", "Campaign"], req: 1, hint: "Campaign is for drives and advocacies that run for a while, like a donation drive or an awareness week." },
+        { k: "campaign", label: "Part of a campaign", type: "campaign", hint: "Is this post part of a campaign, like an event or an information post for a drive? Pick the campaign. The campaign's page will list this post." },
         { k: "title", label: "Title", req: 1 },
         { k: "date", label: "Date (first day)", type: "date", hint: "For events and projects, the day it happens or starts. The next event or project from today shows as Coming up on the Updates page." },
         { k: "endDate", label: "Last day (optional)", type: "date", hint: "For posts that run over several days, like Nov 27 to 29 or a week-long project. Leave empty for a single day." },
         { k: "time", label: "Time (events and projects)", hint: "Optional, like 1:00 PM to 5:00 PM." },
         { k: "venue", label: "Venue (events and projects)", hint: "Optional, like Tan Yan Kee Student Center or Online via Zoom." },
-        { k: "summary", label: "Summary", type: "textarea", req: 1, hint: "Shown on the card." },
+        { k: "summary", label: "Summary", type: "textarea", req: 1, maxWords: 40, rows: 3, hint: "Shown on the card. Up to 40 words; put the rest in the full story." },
         { k: "body", label: "Full story", type: "textarea", rich: 1, rows: 8, hint: "Optional. Shown when the post is opened. Leave a blank line between paragraphs. Use the toolbar for bold, links, lists and videos." },
+        { k: "align", label: "Text alignment", type: "select", values: [["", "Justified"], ["left", "Left"], ["center", "Center"], ["right", "Right"]], hint: "How the text lines up when the post is opened." },
         { k: "image", label: "Cover photo or pubmat", type: "image", shape: "cover" },
         { k: "video", label: "Video link", hint: "Optional. Paste a YouTube, Facebook, Vimeo or Google Drive video link. It plays inside the post." },
         { k: "videoTitle", label: "Video title", hint: "Optional, like Beyond the Arch aftermovie." },
         { k: "videoPlay", label: "How videos open", type: "select", values: [["", "Play on the site"], ["link", "Open in a new tab"]], hint: "Play on the site shows a player inside the post. Open in a new tab shows a Watch button that opens YouTube, Facebook or Drive. Applies to this post's video and any video links in its story." },
         { k: "ctaUrl", label: "Button link", hint: "Optional https:// link, like a registration form. Shows as a button on the post." },
         { k: "ctaLabel", label: "Button text", hint: "Like Register, Sign up or Buy tickets. Default: Register." },
-        { k: "featured", label: "Promote in the spotlight", type: "check", hint: "Shows this post in the moving spotlight at the top of the Updates page. Use it for events and projects you're promoting." },
+        { k: "featured", label: "Promote in the spotlight", type: "check", hint: "Shows this post in the moving spotlight at the top of the Updates page, and for upcoming events, the Events page too." },
         { k: "promo", label: "Spotlight line", hint: "Optional short line for the spotlight. Leave empty to use the summary." },
         { k: "imageAlt", label: "Describe the cover photo", hint: "For people using screen readers, like Officers at the Ningning launch in the Plaza Mayor." },
         { k: "gallery", label: "More photos", type: "gallery" },
         { k: "docs", label: "Documentation links", type: "lines", hint: "Optional. Links to the full documentation on social media, like the Facebook album or the Instagram post. One link per line, up to 4. Each shows as a button on the post with the network's logo." },
+        { k: "links", label: "More links", type: "links", hint: "Optional. Other postings about this, like the mechanics, registration, photo album or a related post on this site. One per line, written as Label | link, up to 8. They show as buttons under the story." },
       ] },
     { key: "promos", group: "Promos", path: "promos", label: "Promoted events", noun: "promo", kind: "list", addTop: true,
       intro: "The moving strip of event posters on the Events page, under Events around campus. Add an event's pubmat with a button to register or learn more. Each promo leaves the strip after its last day.",
@@ -261,6 +264,9 @@
         { k: "text", label: "Short line", type: "textarea", rows: 2, hint: "Optional. One or two sentences about the event." },
         { k: "link", label: "Button link", type: "url", hint: "A registration form (https://…), or a page on the site like #updates. Leave empty for no button." },
         { k: "ctaLabel", label: "Button text", hint: "Like Register, Get tickets or Learn more." },
+        { k: "postUrl", label: "Official pubmat post", type: "url", hint: "The council's or organization's own post of the pubmat (https://…). Shown as Official post on the event, so visitors can see it's real." },
+        { k: "date", label: "Event date", type: "date", hint: "The event's first day, so it shows on the Events calendar. Its last day is Show until." },
+        { k: "spotlight", label: "Show in the Events spotlight", type: "check", hint: "Puts this event in the big slides at the top of the Events page. Marked events take turns in batches (set under Feature requests); empty slides show the next upcoming events." },
         { k: "showUntil", label: "Show until", type: "date", hint: "The promo leaves the strip after this day, usually the event's last day. Leave empty to keep it up." },
         { k: "by", label: "From", type: "select",
           get values() { return [["", "The CSC"], ...(D.lscDirectory || []).filter(c => c && c.name).map(c => [c.name, c.name]), ["org", "A student organization"]]; },
@@ -269,12 +275,17 @@
         { k: "hidden", label: "Hide this promo", type: "check", hint: "Takes it off the strip without deleting it." }] },
     { key: "promoAsk", group: "Promos", label: "Feature requests", kind: "object",
       intro: "The \"Want your event featured?\" box under Events around campus. Local student councils sign in to send their events; student organizations use the form below.",
-      fromData: (X = D) => ({ orgForm: ((X.promoAsk || {}).orgForm) || "" }),
-      toContent: v => ({ promoAsk: { orgForm: String(v.orgForm || "").trim() } }),
+      fromData: (X = D) => ({ orgForm: ((X.promoAsk || {}).orgForm) || "", helpEmail: ((X.promoAsk || {}).helpEmail) || "", spotSize: String((X.promoAsk || {}).spotSize || "5"), spotEvery: (X.promoAsk || {}).spotEvery || "day" }),
+      toContent: v => ({ promoAsk: { orgForm: String(v.orgForm || "").trim(), helpEmail: String(v.helpEmail || "").trim(), spotSize: String(v.spotSize || "5"), spotEvery: v.spotEvery || "day" } }),
       fields: [
-        { k: "orgForm", label: "Request form for student organizations", type: "url", hint: "The Google Form link (https://…) where organizations send their event's details and pubmat. Leave empty if it isn't open; the box then says so." }] },
+        { k: "orgForm", label: "Request form for student organizations", type: "url", hint: "The Google Form link (https://…) where organizations send their event's details and pubmat. Leave empty if it isn't open; the box then says so." },
+        { k: "helpEmail", label: "Contact for council sign-in problems", type: "email", hint: "Shown on the Promote your event sign-in, for councils whose email doesn't work or has changed. Leave empty to use the CSC's main email. Update the council's email in Local student councils when they write." },
+        { k: "spotSize", label: "Events spotlight: slides per batch", type: "select", values: [["5", "5 slides"], ["3", "3 slides"], ["4", "4 slides"], ["6", "6 slides"], ["8", "8 slides"], ["10", "10 slides"]],
+          hint: "Events marked for the spotlight take turns in batches of this size. Empty slides are filled with the next upcoming events." },
+        { k: "spotEvery", label: "Events spotlight: new batch every", type: "select", values: [["day", "Day"], ["3days", "3 days"], ["week", "Week"]],
+          hint: "When more events are marked than fit, the next batch shows after this long, so every event gets its turn." }] },
     { key: "promoRequests", group: "Promos", label: "Event requests", kind: "requests",
-      intro: "Events that local student councils asked to promote. Approve one to post it in Events around campus right away, or decline it with a note the council can see. Only owners, Admin and people with Promoted events access (like the Marketing Director) can approve.",
+      intro: "Events that local student councils sent, and student organizations' events that Marketing staff referred. Approve one to post it in Events around campus right away, or decline it with a note they can see. Owners, Admin and people with Promoted events access (the Marketing Director, the PRO coordinators and the PRO) can approve. Marketing staff can refer, but not approve.",
       fromData: () => ({}), toContent: () => ({}), fields: [] },
     { key: "announcements", group: "Posts", path: "announcements", label: "Announcements", noun: "announcement", kind: "list", addTop: true,
       intro: "Announcements on the Updates page, under All and Announcements. Each opens on its own page with its photos. For class suspensions and other official notices, use Advisories.",
@@ -282,20 +293,23 @@
       title: it => it.title, meta: it => it.date || "",
       fields: [
         { k: "title", label: "Title", req: 1 },
+        { k: "campaign", label: "Part of a campaign", type: "campaign", hint: "Is this post part of a campaign, like an event or an information post for a drive? Pick the campaign. The campaign's page will list this post." },
         { k: "date", label: "Date", type: "date", hint: "The day it was announced." },
-        { k: "summary", label: "Summary", type: "textarea", req: 1, hint: "Shown on the card." },
+        { k: "summary", label: "Summary", type: "textarea", req: 1, maxWords: 40, rows: 3, hint: "Shown on the card. Up to 40 words; put the rest in the full story." },
         { k: "body", label: "Full story", type: "textarea", rich: 1, rows: 8, hint: "Optional. Shown when the post is opened. Leave a blank line between paragraphs. Use the toolbar for bold, links, lists and videos." },
+        { k: "align", label: "Text alignment", type: "select", values: [["", "Justified"], ["left", "Left"], ["center", "Center"], ["right", "Right"]], hint: "How the text lines up when the post is opened." },
         { k: "image", label: "Cover photo or pubmat", type: "image", shape: "cover" },
         { k: "video", label: "Video link", hint: "Optional. Paste a YouTube, Facebook, Vimeo or Google Drive video link. It plays inside the post." },
         { k: "videoTitle", label: "Video title", hint: "Optional, like Beyond the Arch aftermovie." },
         { k: "videoPlay", label: "How videos open", type: "select", values: [["", "Play on the site"], ["link", "Open in a new tab"]], hint: "Play on the site shows a player inside the post. Open in a new tab shows a Watch button that opens YouTube, Facebook or Drive. Applies to this post's video and any video links in its story." },
         { k: "ctaUrl", label: "Button link", hint: "Optional https:// link, like a registration form. Shows as a button on the post." },
         { k: "ctaLabel", label: "Button text", hint: "Like Register, Sign up or Buy tickets. Default: Register." },
-        { k: "featured", label: "Promote in the spotlight", type: "check", hint: "Shows this post in the moving spotlight at the top of the Updates page. Use it for events and projects you're promoting." },
+        { k: "featured", label: "Promote in the spotlight", type: "check", hint: "Shows this post in the moving spotlight at the top of the Updates page, and for upcoming events, the Events page too." },
         { k: "promo", label: "Spotlight line", hint: "Optional short line for the spotlight. Leave empty to use the summary." },
         { k: "imageAlt", label: "Describe the cover photo", hint: "For people using screen readers, like Officers at the Ningning launch in the Plaza Mayor." },
         { k: "gallery", label: "More photos", type: "gallery" },
         { k: "docs", label: "Documentation links", type: "lines", hint: "Optional. Links to the full documentation on social media, like the Facebook album or the Instagram post. One link per line, up to 4. Each shows as a button on the post with the network's logo." },
+        { k: "links", label: "More links", type: "links", hint: "Optional. Other postings about this, like the mechanics, registration, photo album or a related post on this site. One per line, written as Label | link, up to 8. They show as buttons under the story." },
       ] },
     { key: "advisories", group: "Posts", path: "advisories", label: "Advisories", noun: "advisory", kind: "list", addTop: true,
       intro: "The advisory repository on the Updates page: class suspensions, schedule changes and other official advisories. Newest first; pinned ones stay on top.",
@@ -305,7 +319,8 @@
         { k: "title", label: "Title", req: 1, hint: "Like Suspension of classes on December 2 due to Typhoon Ada." },
         { k: "number", label: "Advisory number (optional)", hint: "Like CSC Advisory No. 12, s. 2026-2027." },
         { k: "date", label: "Date issued", type: "date", req: 1 },
-        { k: "summary", label: "Summary", type: "textarea", req: 1, hint: "One or two sentences: what changed, when, and who it affects." },
+        { k: "summary", label: "Summary", type: "textarea", req: 1, maxWords: 40, rows: 3, hint: "One or two sentences, up to 40 words: what changed, when, and who it affects." },
+        { k: "align", label: "Text alignment", type: "select", values: [["", "Justified"], ["left", "Left"], ["center", "Center"], ["right", "Right"]], hint: "How the text lines up when the post is opened." },
         { k: "url", label: "Link to the full advisory", type: "url", hint: "Optional https:// link, like the Facebook post or a Google Drive PDF." },
         { k: "image", label: "Pubmat (optional)", type: "image", shape: "cover" },
         { k: "imageAlt", label: "Describe the pubmat", hint: "For screen readers, like Advisory card announcing online classes." },
@@ -315,12 +330,14 @@
       intro: "Statements, articles, essays and open letters on the Latest page. The newest also appears on the home page.",
       title: it => it.title, meta: it => [it.kind, it.date].filter(Boolean).join(" · "),
       fields: [
-        { k: "kind", label: "Kind", type: "select", options: ["Statement", "Article", "Essay", "Open letter", "Opinion", "Literary piece", "Press release"], req: 1 },
+        { k: "kind", label: "Kind", type: "select", options: ["Statement", "Article", "Essay", "Open letter", "Opinion", "Literary piece", "Press release", "Campaign", "Advocacy"], req: 1, hint: "Campaign and Advocacy pieces show under Campaigns & advocacies on Latest, with the Campaign posts from Updates." },
+        { k: "campaign", label: "Part of a campaign", type: "campaign", hint: "Is this post part of a campaign, like an event or an information post for a drive? Pick the campaign. The campaign's page will list this post." },
         { k: "title", label: "Title", req: 1 },
         { k: "author", label: "Written by", hint: "The office or byline, like UST Central Student Council." },
         { k: "date", label: "Date", type: "date" },
-        { k: "summary", label: "Short introduction", type: "textarea", req: 1, hint: "Shown on the card." },
+        { k: "summary", label: "Short introduction", type: "textarea", req: 1, maxWords: 40, rows: 3, hint: "Shown on the card. Up to 40 words." },
         { k: "body", label: "Full text", type: "textarea", rich: 1, rows: 12, req: 1, hint: "Leave a blank line between paragraphs. Use the toolbar for bold, links, lists and videos." },
+        { k: "align", label: "Text alignment", type: "select", values: [["", "Justified"], ["left", "Left"], ["center", "Center"], ["right", "Right"]], hint: "How the text lines up when the post is opened." },
         { k: "image", label: "Cover image", type: "image", shape: "cover" },
         { k: "imageAlt", label: "Describe the cover image" },
         { k: "id", label: "Web address", hint: "The end of the link, like ningning-statement. Filled in from the title if left empty." },
@@ -445,6 +462,7 @@
       case "number": { const n = Number(v); return Number.isFinite(n) && n > 0 ? Math.round(n) : (v === "" || v === undefined ? "" : ""); }
       case "lines": case "paras": return (Array.isArray(v) ? v : []).slice(0, 60).map(x => str(x)).filter(x => x.trim());
       case "people": return (Array.isArray(v) ? v : []).slice(0, 80).filter(p => p && typeof p === "object").map(p => ({ role: str(p.role, 200), name: str(p.name, 200) }));
+      case "links": return (Array.isArray(v) ? v : []).slice(0, 8).filter(p => p && typeof p === "object").map(p => ({ label: str(p.label, 80).trim(), url: str(p.url, 500).trim() })).filter(p => p.url);
       case "emails": return (Array.isArray(v) ? v : []).slice(0, 20).filter(p => p && typeof p === "object").map(p => ({ label: str(p.label, 120) || "Main", email: str(p.email, 200).trim() })).filter(p => p.email);
       case "steps": return (Array.isArray(v) ? v : []).slice(0, 20).filter(p => p && typeof p === "object").map(p => ({ title: str(p.title, 200), text: str(p.text, 1000) })).filter(p => p.title || p.text);
       case "contacts": return (Array.isArray(v) ? v : []).slice(0, 12).filter(p => p && typeof p === "object").map(p => { const o = { name: str(p.name, 200), role: str(p.role, 200), email: str(p.email, 200).trim() }; if (p.phone) o.phone = str(p.phone, 40); return o; }).filter(p => p.name);
@@ -469,6 +487,17 @@
   const HASH = /^[0-9a-f]{64}$/;
   const ACC_KEYS = ["members", "admins", "marketing", "comms", "promo", "office", "owners"];
   const STAFF_KEYS = ["admins", "marketing", "comms"];
+  // the spotlight routine at a glance (Promoted events → Feature requests)
+  const spotPlanHtml = () => {
+    const pl = window.CSC_SPOT_PLAN ? window.CSC_SPOT_PLAN() : null;
+    if (!pl) return "";
+    if (!pl.batches.length) return `<div class="admin-spotplan"><h3>Events spotlight</h3><p class="note">No events are marked for the spotlight, so it shows the next ${pl.size} upcoming events. Tick Show in the Events spotlight on a promo, or approve a request that asked for it.</p></div>`;
+    const nx = pl.next ? pl.next.toLocaleString("en-PH", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "Asia/Manila" }) : "";
+    return `<div class="admin-spotplan"><h3>Events spotlight</h3>
+      <p class="note">${pl.batches.reduce((n, b) => n + b.length, 0)} events take turns in ${pl.batches.length} batch${pl.batches.length > 1 ? "es" : ""}.${nx ? ` The next batch shows ${esc(nx)}.` : ""} Saved changes here apply after you save.</p>
+      <ol class="spot-batches">${pl.batches.map((b, i) => `<li class="${i === pl.at ? "is-now" : ""}"><strong>Batch ${i + 1}${i === pl.at ? " · showing now" : ""}</strong>
+        <span>${b.map(x => esc(x.title) + ` <small class="muted">(${esc(x.who)})</small>`).join(", ")}</span></li>`).join("")}</ol></div>`;
+  };
   const cleanValue = (L, v) => {
     if (L.kind === "photos" || L.kind === "requests") return null;
     if (L.kind === "texts") {
@@ -481,6 +510,11 @@
           if (key && val && val !== key) o[lang][key] = val;
         });
       });
+      const al = v.align;
+      if (al && typeof al === "object" && !Array.isArray(al)) {
+        o.align = {};
+        Object.keys(al).slice(0, 1500).forEach(k => { const key = str(k, 1400).trim().replace(/\s+/g, " "); if (key && ["left", "center", "right", "justify"].includes(al[k])) o.align[key] = al[k]; });
+      }
       return o;
     }
     if (L.kind === "access") {
@@ -572,13 +606,22 @@
   const labelFor = (id, f) => `<label for="${id}">${esc(f.label)}${f.req ? ' <span class="admin-req" aria-hidden="true">*</span>' : ""}</label>`;
   const tail = (id, f) => `${f.hint ? `<small class="admin-hint" id="${id}-h">${esc(f.hint)}</small>` : ""}<small class="admin-err" id="${id}-e" hidden></small>`;
   const aria = (id, f) => ` aria-describedby="${id}-e${f.hint ? " " + id + "-h" : ""}"`;
+  // word limit on summaries: a live count under the box, and Save waits until it fits
+  const wordsIn = v => String(v || "").trim().split(/\s+/).filter(Boolean).length;
+  const wordCount = (v, max) => { const n = wordsIn(v); return `<small class="word-count${n > max ? " is-over" : ""}" aria-live="polite">${n} / ${max} words${n > max ? ` · ${n - max} over` : ""}</small>`; };
+  document.addEventListener("input", e => {
+    const t = e.target; if (!t || !t.dataset || !t.dataset.maxwords) return;
+    const max = Number(t.dataset.maxwords), wc = t.parentElement.querySelector(".word-count"); if (!wc) return;
+    const n = wordsIn(t.value); wc.className = "word-count" + (n > max ? " is-over" : ""); wc.textContent = `${n} / ${max} words${n > max ? ` · ${n - max} over` : ""}`;
+  });
   const fieldHtml = (f, it, at) => {
     const id = "af-" + (++uid), v = getK(it, f.k);
     const common = `id="${id}" data-f="${esc(f.k)}" data-at="${at}"${f.req ? ' aria-required="true"' : ""}${aria(id, f)}`;
     const wrap = (inner, wide) => `<div class="admin-field${wide ? " is-wide" : ""}">${labelFor(id, f)}${inner}${tail(id, f)}</div>`;
     switch (f.type) {
-      case "textarea": return wrap(`${f.rich ? rtBar(id) : ""}<textarea ${common} rows="${f.rows || 4}"${f.rich ? ' class="is-rich"' : ""}>${esc(v)}</textarea>`, true);
+      case "textarea": return wrap(`${f.rich ? rtBar(id) : ""}<textarea ${common} rows="${f.rows || 4}"${f.rich ? ' class="is-rich"' : ""}${f.maxWords ? ` data-maxwords="${f.maxWords}"` : ""}>${esc(v)}</textarea>${f.maxWords ? wordCount(v, f.maxWords) : ""}`, true);
       case "lines": return wrap(`<textarea ${common} rows="4">${esc((v || []).join("\n"))}</textarea>`, true);
+      case "links": return wrap(`<textarea ${common} rows="4" spellcheck="false" placeholder="Mechanics | https://www.facebook.com/USTCSC/posts/...">${esc((v || []).map(p => p.label ? `${p.label} | ${p.url}` : p.url).join("\n"))}</textarea>`, true);
       case "paras": return wrap(`<textarea ${common} rows="8">${esc((v || []).join("\n\n"))}</textarea>`, true);
       case "emails": return wrap(`<textarea ${common} rows="3" spellcheck="false" placeholder="Main: ustcsc.office@gmail.com">${esc((v || []).map(p => `${p.label}: ${p.email}`).join("\n"))}</textarea><small class="admin-hint">One email per line, written as Label: email, like Main: ustcsc.officeofthesecretary@gmail.com.</small>`, true);
       case "steps": return wrap(`<textarea ${common} rows="6" placeholder="Submit the UJRF: One form per project…">${esc((v || []).map(p => `${p.title}: ${p.text}`).join("\n"))}</textarea><small class="admin-hint">One step per line, written as Step name: what happens.</small>`, true);
@@ -586,6 +629,15 @@
       case "people": return wrap(`<textarea ${common} rows="5" placeholder="President: Juan Dela Cruz">${esc((v || []).map(p => `${p.role}: ${p.name}`).join("\n"))}</textarea><small class="admin-hint">One person per line, written as Position: Name.</small>`, true);
       case "select": if (f.values) return wrap(`<select ${common}>${f.values.map(([val, lab]) => `<option value="${esc(val)}"${val === (v || "") ? " selected" : ""}>${esc(lab)}</option>`).join("")}</select>`);
         return wrap(`<select ${common}>${f.options.map(o => `<option${o === v ? " selected" : ""}>${esc(o)}</option>`).join("")}${v && !f.options.includes(v) ? `<option selected>${esc(v)}</option>` : ""}</select>`);
+      case "campaign": {
+        const camps = [...(work.posts || []).filter(p => p && p.type === "Campaign" && p.title).map(p => p.title),
+          ...(work.writings || []).filter(w => w && (w.kind === "Campaign" || w.kind === "Advocacy") && w.title).map(w => w.title)];
+        const opts = [...new Set(camps)];
+        if (v && !opts.includes(v)) opts.push(v);
+        if (!opts.length) return wrap(`<select ${common} disabled><option value="">No campaigns yet</option></select>
+          <small class="admin-hint admin-camp-none">To link posts to a campaign, first add the campaign itself: in Projects, events &amp; campaigns, add a post and set its Type to Campaign, then save. It will show up here.</small>`);
+        return wrap(`<select ${common}><option value="">Not part of a campaign</option>${opts.map(t => `<option value="${esc(t)}"${t === v ? " selected" : ""}>${esc(t)}</option>`).join("")}</select>`);
+      }
       case "page": return wrap(`<select ${common}><option value="">No link</option>${PAGES.map(p => `<option value="${esc(p.v)}"${p.v === v ? " selected" : ""}>${esc(p.t)}</option>`).join("")}</select>`);
       case "check": return `<label class="admin-check"><input type="checkbox" ${common}${v ? " checked" : ""}> ${esc(f.label)}</label>`;
       case "image": {
@@ -709,7 +761,7 @@
               <option value="admins">Admin: hub and every Admin tab, including this one (UST account)</option>
               <option value="marketing">Marketing: hub, plus Posts in Admin (UST account)</option>
               <option value="comms">Communications: hub, plus Posts and Services in Admin (UST account)</option>
-              <option value="promo">Promoted events: manage promos and approve event requests, added on top of other access (UST account, like the Marketing Director)</option>
+              <option value="promo">Promoted events: manage promos and approve event requests, added on top of other access (UST account: the Marketing Director, the PRO coordinators and the PRO)</option>
               <option value="office">Office account: Members hub (any Google account)</option>
               ${isOwnerNow() ? '<option value="owners">Owner: everything, and can add or remove owners</option>' : ""}
             </select></div>
@@ -813,7 +865,7 @@
     } else if (L.kind === "requests") {
       body = requestsHtml();
     } else if (L.kind === "object") {
-      body = `<div class="admin-object">${fieldsHtml(L, val, "o")}</div>` + (L.key === "site" && isFullNow() ? newTermHtml() : "");
+      body = `<div class="admin-object">${fieldsHtml(L, val, "o")}</div>` + (L.key === "site" && isFullNow() ? newTermHtml() : "") + (L.key === "promoAsk" ? spotPlanHtml() : "");
     } else if (L.kind === "list") {
       body = `<button type="button" class="btn btn-primary btn-sm admin-add" data-act="add">+ Add ${L.noun}</button>` +
         (val.length ? `<div class="admin-list">${val.map((it, i) => itemHtml(L, it, `${i}`, i, val.length, `${active}:${i}`)).join("")}</div>` : `<p class="admin-empty">No ${L.noun}s yet.</p>`);
@@ -871,6 +923,7 @@
   const parseField = (f, raw) => {
     switch (f.type) {
       case "lines": return raw.split("\n").map(s => s.trim()).filter(Boolean);
+      case "links": return raw.split("\n").map(s => s.trim()).filter(Boolean).map(s => { const i = s.lastIndexOf("|"); return i > -1 ? { label: s.slice(0, i).trim(), url: s.slice(i + 1).trim() } : { label: "", url: s }; });
       case "paras": return raw.split(/\n\s*\n/).map(s => s.trim()).filter(Boolean);
       case "people": return raw.split("\n").map(s => s.trim()).filter(Boolean).map(s => { const i = s.indexOf(":"); return i > -1 ? { role: s.slice(0, i).trim(), name: s.slice(i + 1).trim() } : { role: "", name: s }; });
       case "emails": return raw.split("\n").map(s => s.trim()).filter(Boolean).map(s => { const m = /^(.*?):\s*(\S+@\S+)$/.exec(s); return m ? { label: m[1].trim() || "Main", email: m[2].trim() } : { label: "Main", email: s.replace(/^.*?:\s*/, "").trim() }; });
@@ -1561,12 +1614,15 @@
       const v = getK(it, f.k);
       const empty = v === undefined || v === null || (Array.isArray(v) ? !v.length : String(v).trim() === "");
       if (f.req && empty) out.push({ at, f: f.k, msg: `${f.label} is required.` });
+      else if (f.maxWords && wordsIn(v) > f.maxWords) out.push({ at, f: f.k, msg: `${f.label} is ${wordsIn(v)} words. Keep it to ${f.maxWords} so the card stays easy to read; put the rest in the full story.` });
       else if (f.type === "url" && !okUrl(String(v || "").trim())) out.push({ at, f: f.k, msg: "Use a full link starting with https://, or a page like #faqs." });
       else if (f.type === "image" && !okImg(String(v || "").trim())) out.push({ at, f: f.k, msg: "Use a photo link starting with https://, or upload a photo." });
       else if (f.type === "month" && v && !/^\d{4}-\d{2}$/.test(v)) out.push({ at, f: f.k, msg: "Pick a month." });
       else if (f.type === "date" && v && !/^\d{4}-\d{2}-\d{2}$/.test(v)) out.push({ at, f: f.k, msg: "Pick a date." });
       else if ((f.type === "email" || f.k === "main") && v && !EMAIL_RE.test(String(v).trim())) out.push({ at, f: f.k, msg: "That doesn't look like an email address." });
       else if (f.k === "docs" && Array.isArray(v) && v.some(x => !/^https:\/\/\S+$/i.test(String(x).trim()))) out.push({ at, f: f.k, msg: "Each line needs a full link starting with https://." });
+      else if (f.type === "links" && Array.isArray(v) && v.some(x => !/^https:\/\/\S+$/i.test(x.url) && !/^#[a-z0-9-]+(\/[\w-]+)?$/i.test(x.url))) out.push({ at, f: f.k, msg: "Each line needs a full link starting with https://, or a page on the site like #updates. Write it as Label | link." });
+      else if (f.type === "links" && Array.isArray(v) && v.length > 8) out.push({ at, f: f.k, msg: "Up to 8 links." });
       else if (f.k === "docs" && Array.isArray(v) && v.length > 4) out.push({ at, f: f.k, msg: "Up to 4 documentation links." });
       else if (f.type === "emails" && Array.isArray(v) && v.some(x => !EMAIL_RE.test(x.email))) out.push({ at, f: f.k, msg: "One of these isn't an email. Write each line as Label: email." });
       else if (f.type === "contacts" && Array.isArray(v) && v.some(x => x.email && !EMAIL_RE.test(x.email))) out.push({ at, f: f.k, msg: "Check the emails: write each line as Name | Position | email." });
@@ -1626,6 +1682,8 @@
     try { const have = await R.lscList(); if (JSON.stringify((have || []).slice().sort()) !== JSON.stringify(want)) await R.setLscList(want); lscCount = want.length; }
     catch (err) { lscCount = null; }
   };
+  let lscSynced = false;
+  document.addEventListener("click", () => { if (!lscSynced && isFullNow() && REQ()) { lscSynced = true; syncLsc(); } }, true);
   const loadReqs = async () => {
     const R = REQ(); if (!R || reqBusy) return;
     reqBusy = true; reqMsg = "";
@@ -1644,12 +1702,15 @@
         ${r.image ? `<img class="rq-art" src="${esc(imgSrc(r.image))}" data-fsimg="${esc(r.image)}" alt="${esc(r.imageAlt || r.title)}">` : ""}
         <div class="rq-body">
           <h3>${esc(r.title)}</h3>
-          <p class="rq-meta">${esc(r.council || "")} · ${esc(r.submittedBy || "")} · sent ${esc(reqDate(r.at))}</p>
+          <p class="rq-meta">${r.org ? `Student organization: <strong>${esc(r.org)}</strong>${r.orgContact ? ` (${esc(r.orgContact)})` : ""} · referred by ${esc(r.submittedBy || "")}` : `${esc(r.council || "")} · ${esc(r.submittedBy || "")}`} · sent ${esc(reqDate(r.at))}</p>
+          ${r.proofUrl && /^https:\/\//i.test(r.proofUrl) ? `<p class="rq-proof"><strong>Official post:</strong> <a href="${esc(r.proofUrl)}" target="_blank" rel="noopener">${esc(r.proofUrl.replace(/^https:\/\/(www\.)?/i, "").slice(0, 60))} ↗</a><br><small>Open it to check that the event is real before approving.</small></p>`
+            : `<p class="rq-proof is-none"><strong>Official post:</strong> none given. Ask ${r.org ? "the organization" : "the council"} for it before approving.</p>`}
           ${r.when ? `<p><strong>When:</strong> ${esc(r.when)}</p>` : ""}
           ${r.text ? `<p>${esc(r.text)}</p>` : ""}
-          ${r.link ? `<p><strong>Button:</strong> ${esc(r.ctaLabel || "Register")} → <a href="${esc(r.link)}" target="_blank" rel="noopener">${esc(r.link)}</a></p>` : ""}
+          ${r.link && r.link !== r.proofUrl ? `<p><strong>Button:</strong> ${esc(r.ctaLabel || "Register")} → <a href="${esc(r.link)}" target="_blank" rel="noopener">${esc(r.link)}</a></p>` : r.link ? `<p><strong>Button:</strong> ${esc(r.ctaLabel || "Learn more")}, opens the official post</p>` : ""}
           <p><strong>Show until:</strong> ${esc(r.showUntil || "")}</p>
-          <div class="admin-field is-wide"><label for="rq-note-${esc(r.id)}">Note to the council if you decline</label>
+          <label class="rq-spot"><input type="checkbox" id="rq-spot-${esc(r.id)}"${r.spotlight ? " checked" : ""}> Feature in the Events spotlight${r.spotlight ? ' <span class="pr-badge is-pending">Requested</span>' : ""}</label>
+          <div class="admin-field is-wide"><label for="rq-note-${esc(r.id)}">Note to the sender if you decline</label>
             <input type="text" id="rq-note-${esc(r.id)}" maxlength="300" placeholder="Like Please send a 4:5 pubmat."></div>
           <div class="admin-item-actions">
             <button type="button" class="btn btn-primary btn-sm" data-act="rq-approve" data-id="${esc(r.id)}">Approve and post</button>
@@ -1665,7 +1726,7 @@
       </div>
       ${pending.map(card).join("")}
       ${done.length ? `<h3 class="tx-h">Decided <span>(${done.length})</span></h3>
-      <ul class="rq-done">${done.map(r => `<li><strong>${esc(r.title)}</strong> <span class="muted">${esc(r.council || "")} · ${r.status === "approved" ? "posted" : "declined"} ${esc(reqDate(r.decidedAt))}${r.decidedBy ? " by " + esc(r.decidedBy) : ""}</span>${r.status === "declined" && r.note ? `<br><span class="muted">Note: ${esc(r.note)}</span>` : ""}</li>`).join("")}</ul>` : ""}`;
+      <ul class="rq-done">${done.map(r => `<li><strong>${esc(r.title)}</strong> <span class="muted">${esc(r.org || r.council || "")} · ${r.status === "approved" ? "posted" : "declined"} ${esc(reqDate(r.decidedAt))}${r.decidedBy ? " by " + esc(r.decidedBy) : ""}</span>${r.status === "declined" && r.note ? `<br><span class="muted">Note: ${esc(r.note)}</span>` : ""}</li>`).join("")}</ul>` : ""}`;
   };
   const whoAmI = () => { const s = getAdmin(); return (s && s.email) || ""; };
   document.addEventListener("click", async e => {
@@ -1676,7 +1737,8 @@
     if (!r || !(isFullNow() || roleNow().promo)) return;
     if (act === "rq-approve") {
       b.disabled = true; b.textContent = "Posting…";
-      const item = { title: r.title, image: r.image, imageAlt: r.imageAlt || "", when: r.when || "", text: r.text || "", link: r.link || "", ctaLabel: r.ctaLabel || "", showUntil: r.showUntil || "", by: (D.lscDirectory || []).some(c => c && c.name === r.council) ? r.council : "" };
+      const item = { title: r.title, image: r.image, imageAlt: r.imageAlt || "", date: r.date || "", when: r.when || "", text: r.text || "", link: r.link || "", ctaLabel: r.ctaLabel || "", showUntil: r.showUntil || "", by: r.org ? "org" : (D.lscDirectory || []).some(c => c && c.name === r.council) ? r.council : "", org: r.org || "",
+        spotlight: !!((document.getElementById("rq-spot-" + r.id) || {}).checked), postUrl: /^https:\/\//i.test(r.proofUrl || "") ? r.proofUrl : "" };
       const before = clone(work.promos || []);
       work.promos = [item, ...before];
       const ok = await saveKeys(["promos"], { quiet: true });

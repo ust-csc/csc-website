@@ -27,6 +27,7 @@
   <link rel="apple-touch-icon" href="assets/csc-logo.png">
   <link rel="icon" type="image/png" href="assets/favicon.png">
   <link rel="stylesheet" href="css/styles.css">
+  <script>try{var t=localStorage.getItem("csc-theme");if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t;}catch(e){}</script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -53,9 +54,11 @@
         <a href="#faqs" data-route="faqs">FAQs</a>
         <a href="#council" data-route="council">The Council</a>
         <button type="button" class="lang-menu" data-lang-toggle>Filipino</button>
+        <button type="button" class="theme-menu" data-theme-toggle>Dark mode</button>
       </nav>
       <button type="button" class="search-btn" id="search-open" aria-label="Search the site" aria-haspopup="dialog" title="Search (press /)"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
       <button type="button" class="lang-btn" data-lang-toggle aria-label="Basahin sa Filipino" title="English / Filipino"><span class="lang-on">EN</span><span class="lang-sep">|</span><span class="lang-off">FIL</span></button>
+      <button type="button" class="theme-btn" id="theme-btn" aria-label="Switch to dark mode" title="Light / dark"><svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" fill="currentColor"/></svg><svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></g></svg></button>
       <a href="#members" class="members-btn" data-route="members">
         <span class="lock" aria-hidden="true"></span><span class="mb-avatar" id="mb-avatar" aria-hidden="true" hidden></span> <span>Members<span class="mb-long"> hub</span></span>
       </a>
@@ -255,6 +258,7 @@
         <div class="filters" role="group" aria-label="Filter posts">
           <button class="chip is-active" data-filter="All">All</button>
           <button class="chip" data-filter="Project">Projects</button>
+          <button class="chip" data-filter="Campaign">Campaigns</button>
           <button class="chip" data-filter="Event">Events</button>
           <button class="chip" data-filter="Announcement">Announcements</button>
           <button class="chip" data-filter="Advisories">Advisories</button>
@@ -262,6 +266,10 @@
         <h2 class="sr-only">Posts</h2>
         <div class="card-grid" id="all-news"></div>
         <p class="empty" id="news-empty" hidden>There are no posts at the moment.</p>
+        <section class="past-news" id="past-news" aria-labelledby="past-news-h" hidden>
+          <h2 class="h-sub ev-h" id="past-news-h">Past events</h2>
+          <div class="card-grid" id="past-list"></div>
+        </section>
       </div>
       <div class="wrap section adv-section" id="advisories">
         <div class="adv-head">
@@ -288,7 +296,7 @@
         <div class="wrap">
           <p class="eyebrow">Latest</p>
           <h1>From the council's desk</h1>
-          <p class="lead">Statements, articles, essays and open letters written by the UST Central Student Council.</p>
+          <p class="lead">Statements, articles, essays, open letters, campaigns and advocacies of the UST Central Student Council.</p>
         </div>
       </div>
       <div class="wrap section" id="writing-reader" hidden></div>
@@ -302,27 +310,43 @@
     </section>
 
     <!-- EVENTS -->
+    <section class="page" data-page="calendar" hidden>
+      <div class="page-head">
+        <div class="wrap">
+          <a href="#events" class="back-link back-dark">← Events</a>
+          <h1>Calendar</h1>
+          <p class="lead">Events, projects and campaigns of the CSC, the local student councils and student organizations, by date.</p>
+        </div>
+      </div>
+      <div class="wrap section">
+        <div class="chips cal-filters" id="cal-filters" role="group" aria-label="Show"></div>
+        <section class="cal" id="cal" aria-label="Calendar"></section>
+        <section class="cal-agenda" id="cal-agenda" aria-labelledby="cal-agenda-h">
+          <h2 class="h-sub" id="cal-agenda-h">Everything coming up</h2>
+          <div id="cal-agenda-list"></div>
+        </section>
+        <section class="cal-agenda cal-past" id="cal-past" aria-labelledby="cal-past-h" hidden>
+          <h2 class="h-sub" id="cal-past-h">Past events</h2>
+          <div id="cal-past-list"></div>
+        </section>
+      </div>
+    </section>
     <section class="page" data-page="events" hidden>
       <div class="page-head">
         <div class="wrap">
           <p class="eyebrow">Campus events</p>
           <h1>Make room for the moments ahead.</h1>
+          <a class="btn btn-gold cal-open" href="#calendar"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3.5 10h17M8 3v4M16 3v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>View the calendar</a>
         </div>
       </div>
-      <div class="wrap section">
-        <h2 class="h-sub ev-h">CSC events</h2>
-        <div class="card-grid" id="events-list"></div>
-        <div class="empty-state" id="events-empty" hidden>
-          <strong>There are no events at the moment.</strong>
-          <p>Follow <a href="https://www.facebook.com/USTCSC" target="_blank" rel="noopener">UST CSC on Facebook</a> for the latest schedules.</p>
-        </div>
-      </div>
+      <div class="wrap ev-spot-wrap"><section class="spotlight" id="ev-spot" aria-roledescription="carousel" aria-label="Events in the spotlight" hidden></section></div>
       <div class="promo-band" id="promo-band">
         <div class="wrap section">
           <div class="promo-band-head">
             <div><p class="eyebrow">Promoted events</p><h2 class="display-2">Events around campus</h2></div>
           </div>
           <section class="promos" id="promos" aria-label="Promoted events"></section>
+          <p class="ev-past-link ev-past-all"><a class="see-more" href="#calendar" data-cal-past-go>See past events of councils and organizations in the Calendar →</a></p>
           <aside class="promo-ask" aria-labelledby="promo-ask-h">
             <div class="promo-ask-text">
               <h3 id="promo-ask-h">Want your event featured?</h3>
@@ -340,8 +364,21 @@
                 <span class="promo-way-go" id="promo-org-go">Open the request form ↗</span>
               </a>
             </div>
+            <details class="spot-how" data-spot-how>
+              <summary>How the Events spotlight works</summary>
+              <div class="spot-how-body"></div>
+            </details>
           </aside>
         </div>
+      </div>
+      <div class="wrap section ev-csc">
+        <h2 class="h-sub ev-h">CSC events</h2>
+        <div class="card-grid" id="events-list"></div>
+        <div class="empty-state" id="events-empty" hidden>
+          <strong>There are no upcoming events at the moment.</strong>
+          <p>Follow <a href="https://www.facebook.com/USTCSC" target="_blank" rel="noopener">UST CSC on Facebook</a> for the latest schedules.</p>
+        </div>
+        <p class="ev-past-link"><a class="see-more" href="#updates" data-news-go="Event">See past CSC events in Updates →</a></p>
       </div>
     </section>
 
@@ -358,26 +395,68 @@
         <div class="login-card" id="pr-login">
           <img src="assets/csc-logo.png" alt="" class="login-logo" width="72" height="72">
           <h2>Sign in with your council's email</h2>
-          <p class="muted">Use the email listed for your council in the <a href="#directory">Office directory</a>. CSC officers with Admin or Promoted events access can also sign in to check this page. You'll sign in on Google's own page, so this site never sees your password.</p>
+          <p class="muted">Use the email listed for your council in the <a href="#directory">Office directory</a>. You'll sign in on Google's own page, so this site never sees your password.</p>
           <div class="gsi-slot" id="pr-gsi"></div>
           <p class="login-msg" id="pr-msg" role="alert" hidden></p>
+          <div class="pr-help">
+            <strong>Can't sign in, or your council has a new email?</strong>
+            <p>Email <a id="pr-help-mail" href="#">the CSC</a> with your council's name and the email to use. Send it from your council's new email or an officer's UST email. Once the Office directory is updated, you can sign in here.</p>
+          </div>
         </div>
         <div class="pr-app" id="pr-app" hidden>
           <div class="pr-who"><p>Signed in as <strong id="pr-council"></strong> <span class="muted" id="pr-email"></span></p>
             <button type="button" class="btn btn-ghost btn-sm" id="pr-signout">Sign out</button></div>
-          <p class="note pr-csc" id="pr-csc" hidden>You're signed in with a CSC account to check this page. A request you send shows in Admin → Event requests like any council's, so you can test approving it too.</p>
+          <p class="note pr-csc" id="pr-csc" hidden>You're signed in with a CSC account. Use this form to send a student organization's event for them. It goes to Event requests for approval by Admin, the Marketing Director, the PRO coordinators or the PRO.</p>
           <form class="pr-form" id="pr-form" novalidate>
             <h2>Event details</h2>
+            <fieldset class="pr-when" id="pr-for" hidden>
+              <legend>Sending for</legend>
+              <label class="pr-field"><span class="pr-lab">Student organization <span class="req">*</span></span><input type="text" id="pr-org" maxlength="120" autocomplete="off"><small>The organization's full name, like UST Architecture Society.</small></label>
+              <label class="pr-field"><span class="pr-lab">Organization's contact email</span><input type="email" id="pr-org-contact" maxlength="200" autocomplete="off"><small>Optional. So the CSC can reach them about this event.</small></label>
+            </fieldset>
             <label class="pr-field"><span class="pr-lab">Event name <span class="req">*</span></span><input type="text" id="pr-title" maxlength="120" required></label>
             <label class="pr-field"><span class="pr-lab">Pubmat <span class="req">*</span></span><input type="file" id="pr-image" accept="image/jpeg,image/png,image/webp" required>
               <small>A portrait 4:5 pubmat fits best. Up to 10 MB.</small></label>
             <img class="pr-preview" id="pr-preview" alt="" hidden>
+            <label class="pr-field"><span class="pr-lab">Link to the official pubmat post <span class="req" id="pr-proof-req">*</span></span><input type="url" id="pr-proof" maxlength="500" placeholder="https://www.facebook.com/..." required><small id="pr-proof-hint">Your council's own post of the pubmat, like on its Facebook page. The CSC checks it before approving, and the event's button opens it.</small></label>
             <label class="pr-field"><span class="pr-lab">Describe the pubmat</span><input type="text" id="pr-alt" maxlength="200"><small>For people using screen readers, like the event's name, date and place.</small></label>
-            <label class="pr-field"><span class="pr-lab">Date, time and place <span class="req">*</span></span><input type="text" id="pr-when" maxlength="160" required><small>Like Dec 5, 2026 · 1 PM · Quadricentennial Pavilion.</small></label>
+            <fieldset class="pr-when">
+              <legend>When and where</legend>
+              <div class="pr-row">
+                <label class="pr-field"><span class="pr-lab">First day <span class="req">*</span></span><input type="date" id="pr-date" required></label>
+                <label class="pr-field"><span class="pr-lab">Last day</span><input type="date" id="pr-end"><small>For events that run more than one day.</small></label>
+              </div>
+              <div class="pr-row">
+                <label class="pr-field"><span class="pr-lab">Starts</span><input type="time" id="pr-t1" step="900"></label>
+                <label class="pr-field"><span class="pr-lab">Ends</span><input type="time" id="pr-t2" step="900"></label>
+              </div>
+              <label class="pr-field"><span class="pr-lab">Place <span class="req">*</span></span>
+                <input type="text" id="pr-place" maxlength="90" list="pr-places" autocomplete="off" placeholder="Start typing, or pick from the list">
+                <datalist id="pr-places">
+                  <option value="Quadricentennial Pavilion"><option value="UST Grandstand and Open Field"><option value="Plaza Mayor">
+                  <option value="Medicine Auditorium"><option value="Thomas Aquinas Research Complex Auditorium"><option value="Albertus Magnus Auditorium">
+                  <option value="Tan Yan Kee Student Center"><option value="Main Building"><option value="Online">
+                </datalist>
+                <small>A building and room, like Albertus Magnus Building, Rm. 206. Type Online for an online event.</small></label>
+              <p class="pr-when-preview" id="pr-when-preview" aria-live="polite"><span>Shows as</span> <strong id="pr-when-text">Pick the first day and the place.</strong></p>
+              <details class="pr-more">
+                <summary>Keep it up longer, or change how the date reads</summary>
+                <label class="pr-field"><span class="pr-lab">Show until</span><input type="date" id="pr-until"><small>It leaves Events around campus after this day. Leave empty to use the last day.</small></label>
+                <label class="pr-field"><span class="pr-lab">Write the date line yourself</span><input type="text" id="pr-when" maxlength="160"><small>Only if the line above doesn't fit, like Every Friday in December · 4 PM · Plaza Mayor.</small></label>
+              </details>
+            </fieldset>
             <label class="pr-field"><span class="pr-lab">Short line</span><textarea id="pr-text" rows="2" maxlength="300"></textarea><small>Optional. One or two sentences about the event.</small></label>
-            <label class="pr-field"><span class="pr-lab">Button link</span><input type="url" id="pr-link" maxlength="500" placeholder="https://"><small>Optional. A registration form or your council's post.</small></label>
-            <label class="pr-field"><span class="pr-lab">Button text</span><input type="text" id="pr-cta" maxlength="40"><small>Like Register or Learn more.</small></label>
-            <label class="pr-field"><span class="pr-lab">Show until <span class="req">*</span></span><input type="date" id="pr-until" required><small>Usually the event's last day. It leaves the strip after this day.</small></label>
+            <fieldset class="pr-field pr-choice"><legend class="pr-lab">Button text</legend>
+              <div class="pr-pills">
+                <label><input type="radio" name="pr-cta" value="Register"> <span>Register</span></label>
+                <label><input type="radio" name="pr-cta" value="Learn more" checked> <span>Learn more</span></label>
+              </div>
+              <small>The button opens your official post.</small></fieldset>
+            <details class="spot-how spot-how-form" data-spot-how>
+              <summary>How the Events spotlight works</summary>
+              <div class="spot-how-body"></div>
+            </details>
+            <label class="pr-check"><input type="checkbox" id="pr-spot"> <span><strong>Also ask for a spot in the Events spotlight</strong><small>The big slides at the top of the Events page. Events in the spotlight take turns in batches, so yours shows on some days while it's up. The CSC decides when it approves.</small></span></label>
             <p class="pr-err" id="pr-err" role="alert" hidden></p>
             <button type="submit" class="btn btn-primary" id="pr-send">Send for approval</button>
             <p class="note" id="pr-done" role="status" hidden></p>
@@ -920,6 +999,7 @@
           <li><a href="#updates">Updates</a></li>
           <li><a href="#latest">Latest</a></li>
           <li><a href="#events">Events</a></li>
+          <li><a href="#calendar">Calendar</a></li>
           <li><a href="#tiger-trace">Tiger Trace</a></li>
         </ul>
       </nav>
