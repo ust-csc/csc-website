@@ -418,6 +418,8 @@
     }
     return _pc;
   };
+  // an event, project or campaign whose last day has passed
+  const postEnded = p => p && ["Event", "Project", "Campaign"].includes(p.type) && (() => { const d = ISO.test(p.endDate || "") ? p.endDate : p.date; return ISO.test(d || "") && d < todayIso(); })();
   let postIds = idsFor(allPosts());
   const postCard = p => { const k = allPosts().indexOf(p), id = postIds[k]; const img = artImg(p.image, p.imageAlt || "", "card-photo"); return `
     <article class="card card-link-wrap">
@@ -599,7 +601,7 @@
     start();
   };
   const renderSpotlight = () => {
-    const every = allPosts().map((p, k) => [p, k]).filter(([p]) => p && p.title);
+    const every = allPosts().map((p, k) => [p, k]).filter(([p]) => p && p.title && !postEnded(p));
     let items = every.filter(([p]) => p.featured);
     if (items.length && items.length < 5) items = [...items, ...every.filter(([p]) => !p.featured && src(p.image))
       .sort((a, b) => String(b[0].date || "").localeCompare(String(a[0].date || "")))].slice(0, 5);
@@ -795,9 +797,12 @@
     const advOnly = filter === "Advisories";
     // finished events move to Past events below the list
     const today = todayIso(), lastDay = p => (ISO.test(p.endDate || "") ? p.endDate : p.date) || "";
-    const ended = p => p.type === "Event" && ISO.test(lastDay(p)) && lastDay(p) < today;
+    // events, projects and campaigns whose last day has passed
+    const DATED = ["Event", "Project", "Campaign"];
+    const ended = p => DATED.includes(p.type) && ISO.test(lastDay(p)) && lastDay(p) < today;
     const list = advOnly ? [] : allPosts().filter(p => (filter === "All" || p.type === filter) && !ended(p));
-    const past = advOnly || !(filter === "All" || filter === "Event") ? [] : allPosts().filter(ended).sort((a, b) => lastDay(b).localeCompare(lastDay(a)));
+    const past = advOnly || !(filter === "All" || DATED.includes(filter)) ? [] : allPosts().filter(p => ended(p) && (filter === "All" || p.type === filter)).sort((a, b) => lastDay(b).localeCompare(lastDay(a)));
+    $("#past-news-h").textContent = { Event: "Past events", Project: "Past projects", Campaign: "Past campaigns" }[filter] || "Past events, projects and campaigns";
     $("#past-list").innerHTML = past.map(postCard).join("");
     $("#past-news").hidden = !past.length;
     cardSlider($("#past-list"), "past-news");
@@ -806,7 +811,7 @@
     cardSlider($("#all-news"), "news-" + filter);
     { const box = $("#all-news").parentElement; if (box.classList.contains("slider-box")) box.hidden = advOnly; }
     const NOUN = { All: "posts", Project: "projects", Campaign: "campaigns", Event: "events", Announcement: "announcements" };
-    $("#news-empty").textContent = filter === "Event" ? "There are no upcoming events at the moment." : `There are no ${NOUN[filter] || "posts"} at the moment.`;
+    $("#news-empty").textContent = filter === "Event" ? "There are no upcoming events at the moment." : filter === "Project" ? "There are no current projects at the moment." : filter === "Campaign" ? "There are no current campaigns at the moment." : `There are no ${NOUN[filter] || "posts"} at the moment.`;
     $("#news-empty").hidden = advOnly || list.length > 0;
     const adv = $("#advisories");
     if (adv && $("#post-reader").hidden) { adv.hidden = !advOnly; adv.classList.add("is-alone"); }
@@ -1149,9 +1154,19 @@
   const renderWritings = () => {
     writingIds = idsFor(D.writings || []);
     if (!postIds.length) postIds = idsFor(allPosts());
-    const camps = allPosts().map((p, k) => [p, k]).filter(([p]) => p && p.type === "Campaign" && p.title)
-      .map(([p, k]) => ({ w: { kind: "Campaign", title: p.title, summary: plainText(p.summary || ""), image: p.image, imageAlt: p.imageAlt || "", date: p.date || "" }, k: -1, href: "#updates/" + postIds[k] }));
+    const campAll = allPosts().map((p, k) => [p, k]).filter(([p]) => p && p.type === "Campaign" && p.title)
+      .map(([p, k]) => ({ w: { kind: "Campaign", title: p.title, summary: plainText(p.summary || ""), image: p.image, imageAlt: p.imageAlt || "", date: p.date || "" }, k: -1, href: "#updates/" + postIds[k], done: postEnded(p) }));
+    // Home and Latest show the newest pieces first, finished campaigns included
+    const camps = campAll;
+    const campsPast = [];
     const all = [...sortedWritings(), ...camps].sort((a, b) => String(b.w.date || "").localeCompare(String(a.w.date || "")));
+    const pw = $("#writings-past");
+    if (pw) {
+      const showPast = (writingKind === "All" || writingKind === CAMP) && campsPast.length;
+      pw.hidden = !showPast;
+      $("#writings-past-list").innerHTML = showPast ? campsPast.map(x => writingCard(x.w, x.k, false, x.href)).join("") : "";
+      if (showPast) cardSlider($("#writings-past-list"), "writings-past");
+    }
     const kinds = [...new Set(all.map(x => x.w.kind).filter(k => k && !isCamp(k)))];
     const chips = ["All", ...kinds, CAMP];
     if (!chips.includes(writingKind)) writingKind = "All";
