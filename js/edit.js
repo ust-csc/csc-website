@@ -1,4 +1,4 @@
-/* UST CSC Website — on-page edit mode.
+/* UST CSC Website - on-page edit mode.
  * Click "Edit page", then click any text to change it or any photo to replace it.
  * Changes save in this browser right away. Use "Export" to copy or download the
  * updated content so it becomes part of the site for everyone.
@@ -38,7 +38,7 @@
   const ui = document.createElement("div");
   ui.className = "edit-ui";
   ui.innerHTML = `
-    <div class="edit-hint" role="status" hidden>Editing — click any outlined text to change it, or a photo to replace it. Changes save in this browser.</div>
+    <div class="edit-hint" role="status" hidden>Editing - click any outlined text to change it, or a photo to replace it. Changes save in this browser.</div>
     <div class="edit-bar">
       <button type="button" class="edit-btn edit-toggle" aria-pressed="false"><span aria-hidden="true">✎</span> Edit page</button>
       <button type="button" class="edit-btn edit-export" hidden>Export</button>
@@ -84,7 +84,7 @@
   const showCount = () => { const t = total(); count.hidden = !t; count.textContent = `${t} edit${t === 1 ? "" : "s"} saved`; };
   const persist = () => {
     try { localStorage.setItem(E.KEY, JSON.stringify(E.store)); return true; }
-    catch (err) { say("This browser couldn't save that — the photo may be too large."); return false; }
+    catch (err) { say("This browser couldn't save that - the photo may be too large."); return false; }
   };
 
   let editing = false;
@@ -201,7 +201,7 @@
   const dataText = data => {
     const out = JSON.parse(JSON.stringify(data || D));
     out.copy = Object.assign({}, D.copy, E.store.copy);
-    return "/* UST CSC Website — content file (exported from the on-page editor). */\nwindow.CSC_DATA = " + JSON.stringify(out, null, 2).replace(/</g, "\\u003c") + ";\n";
+    return "/* UST CSC Website - content file (exported from the on-page editor). */\nwindow.CSC_DATA = " + JSON.stringify(out, null, 2).replace(/</g, "\\u003c") + ";\n";
   };
   const pageText = dataStr => {
     const doc = document.documentElement.cloneNode(true);
@@ -228,7 +228,7 @@
     const body = doc.querySelector("body"); if (body) body.classList.remove("is-editing", "no-scroll");
     return "<!DOCTYPE html>\n" + doc.outerHTML;
   };
-  // Inside the Claude artifact viewer, files go through its downloads capability
+  // Inside the preview copy, files go through its downloads capability
   // (which accepts .txt/.html, not .js). Opened as a normal file, a plain link works.
   let dlCap = null;
   if (window.claude && typeof window.claude.use === "function") {
@@ -239,10 +239,10 @@
       const fname = /\.js$/.test(name) ? name + ".txt" : name;
       try {
         await dlCap.save({ filename: fname, data: text });
-        say(fname === name ? `Saved ${name}` : `Saved ${fname} — rename it to ${name}`);
+        say(fname === name ? `Saved ${name}` : `Saved ${fname} - rename it to ${name}`);
       } catch (err) {
         const code = err && err.code;
-        say(code === "declined" ? "Download cancelled." : code === "rate_limited" ? "Please wait a moment and try again." : "Download unavailable here — use Copy instead.");
+        say(code === "declined" ? "Download cancelled." : code === "rate_limited" ? "Please wait a moment and try again." : "Download unavailable here - use Copy instead.");
       }
       return;
     }
@@ -251,11 +251,11 @@
       a.href = URL.createObjectURL(new Blob([text], { type }));
       a.download = name; ui.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
       say(`Downloading ${name}…`);
-    } catch (err) { say("Download blocked here — use Copy instead."); }
+    } catch (err) { say("Download blocked here - use Copy instead."); }
   };
   const copy = async (text, label) => {
     try { await navigator.clipboard.writeText(text); say(`${label} copied`); }
-    catch (err) { say("Copy was blocked — try Download instead."); }
+    catch (err) { say("Copy was blocked - try Download instead."); }
   };
   window.CSC_EXPORT = { dataText, pageText, download, copy, say };
   let resetArmed = false;

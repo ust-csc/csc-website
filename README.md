@@ -1,6 +1,6 @@
-# UST CSC Website — Starter Project
+# UST CSC Website - Starter Project
 
-Starter code for the UST Central Student Council website (A.Y. 2026–2027), prepared for OPRO review.
+Starter code for the UST Central Student Council website (A.Y. 2026-2027), prepared for OPRO review.
 
 Plain HTML, CSS and JavaScript. No frameworks, no build step needed to run it.
 
@@ -57,7 +57,7 @@ Dashed frames mark where OPRO-made artwork goes. Per the office's no-AI-content 
 
 ## Brand colours
 
-The palette at the top of `css/styles.css` (`--paper`, `--ink`, `--vermilion`, `--gold`) is a placeholder. Replace with the official A.Y. 2026–2027 brand tokens from Creatives.
+The palette at the top of `css/styles.css` (`--paper`, `--ink`, `--vermilion`, `--gold`) is a placeholder. Replace with the official A.Y. 2026-2027 brand tokens from Creatives.
 
 ## Run it locally
 
@@ -134,7 +134,7 @@ Nothing is stored on the website: the sender's own email account sends each requ
 ## Live saves on GitHub Pages (Firebase)
 
 On the site's own address, Admin saves go to Firebase (project `csc-website-d5907`,
-set in `js/data.js` → `firebase`). `js/fire.js` connects it; the Claude version ignores it.
+set in `js/data.js` → `firebase`). `js/fire.js` connects it; the preview copy ignores it.
 
 - Visitors read the content with one small request; Firebase itself (`js/vendor/`)
   loads only for signed-in members.
@@ -174,7 +174,7 @@ The site follows the motion rules of the tasteskill design kit (github.com/Leonx
 Open **Members hub → Admin** (or `#admin`). It edits six lists: Updates & events, Home stories, Tiger Trace, FAQs, Downloads, and Lost & found. Add, edit, reorder, duplicate or delete items, then press Save. Required fields and links are checked first, and Tiger Trace allows one issue per month.
 
 Where saves go:
-- **Inside the Claude artifact (live):** each list is saved as one shared document (`data/site/content/<list>`). Everyone who opens the site sees the change right away. Only the artifact's owner and people it is shared with as **Editors** can save; everyone else gets a "View only" note. Two officers can work on different lists at the same time; if someone saves a list you are also editing, you are told before you overwrite it.
+- **Inside the preview copy (live):** each list is saved as one shared document (`data/site/content/<list>`). Everyone who opens the site sees the change right away. Only the artifact's owner and people it is shared with as **Editors** can save; everyone else gets a "View only" note. Two officers can work on different lists at the same time; if someone saves a list you are also editing, you are told before you overwrite it.
 - **Anywhere else (the real host):** saves stay in that browser. Open "Move content to the real website" and download `data.js` (replace `js/data.js`) or the full page (replace the single-file `index.html`). Both downloads include everything saved, live content included, so this is also how content moves from the artifact to the real host.
 
 "Restore built-in content" removes what was saved and returns to `js/data.js`. The in-page Edit button still works for one-off text and photos; when Admin saves a list, it replaces in-page edits made to that same list.

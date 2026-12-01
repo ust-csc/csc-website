@@ -1,6 +1,6 @@
-/* UST CSC Website — live saves on the site's own address (GitHub Pages), through Firebase.
+/* UST CSC Website - live saves on the site's own address (GitHub Pages), through Firebase.
  *
- * The Claude version keeps using its own storage; this file switches itself off there.
+ * The preview copy keeps using its own storage; this file switches itself off there.
  * Visitors read the saved content with one small request (no Firebase download).
  * Signed-in members load Firebase so Admin can save, and so profiles follow them.
  * Who may save what is enforced by firestore.rules and storage.rules, not by this file.
@@ -66,7 +66,7 @@
 
   // a sign-in kept from earlier in this tab: Firebase keeps its own, so load it now
   try {
-    if (sessionStorage.getItem("csc-admin-session") || sessionStorage.getItem("csc-member-session")) sdk().catch(() => {});
+    if (sessionStorage.getItem("csc-admin-session") || sessionStorage.getItem("csc-member-session") || sessionStorage.getItem("csc-lsc-session")) sdk().catch(() => {});
   } catch (err) {}
 
   const authed = async () => {
@@ -294,8 +294,22 @@
     return gone;
   };
 
+  /* ---------- local student councils' event requests ---------- */
+  const PR = "data/site/promoRequests";
+  const rows = s => s.docs.map(d => Object.assign({ id: d.id }, d.data()));
+  const withFs = async fn => { if (!(await authed())) throw notSignedIn(); const { fs } = await sdkP; try { return await fn(fs); } catch (err) { throw mapErr(err); } };
+  const requests = {
+    submit: data => withFs(async fs => { const id = newId(); await fs.doc(PR + "/" + id).set(data); return id; }),
+    mine: email => withFs(async fs => rows(await fs.collection(PR).where("submittedBy", "==", email).get())),
+    all: () => withFs(async fs => rows(await fs.collection(PR).get())),
+    decide: (id, patch) => withFs(fs => fs.doc(PR + "/" + id).update(patch)),
+    remove: id => withFs(fs => fs.doc(PR + "/" + id).delete()),
+    lscList: () => withFs(async fs => { const d = await fs.doc("data/lscPromoters").get(); return d.exists ? (d.data().list || []) : null; }),
+    setLscList: list => withFs(fs => fs.doc("data/lscPromoters").set({ list, updatedAt: Date.now() }))
+  };
+
   window.CSC_FIRE = {
-    photoList, deletePhotos,
+    photoList, deletePhotos, requests,
     use: name => Promise.resolve(name === "db" ? db : name === "user" ? user : name === "assets" ? assets : null),
     signIn, signOut,
     signedIn: async () => !!(await authed()),

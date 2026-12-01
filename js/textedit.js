@@ -1,4 +1,4 @@
-/* UST CSC Website — on-page text editing (Admin → Page text → Edit text on the site).
+/* UST CSC Website - on-page text editing (Admin → Page text → Edit text on the site).
  *
  * Owners and Admin turn it on, then click any text on a public page to change its English
  * and Filipino. Each save goes through Admin's normal saving (Firebase on the site's own

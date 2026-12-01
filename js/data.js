@@ -1,5 +1,5 @@
 /*
- * UST CSC Website — content file
+ * UST CSC Website - content file
  * ---------------------------------------------------------------
  * Edit THIS file to update the site. Layouts read from it, so you
  * never need to touch the HTML to add a post or an officer.
@@ -7,7 +7,7 @@
  * Anything in [square brackets] is a placeholder to replace.
  */
 window.CSC_DATA = {
-  term: "A.Y. 2026–2027",
+  term: "A.Y. 2026-2027",
   tagline: "Higit na Palaban, Higit na Makabayan",
   hashtags: ["#HigitNaPalabanHigitNaMakabayan", "#USTCSC2627"],
 
@@ -31,7 +31,7 @@ window.CSC_DATA = {
       pillars: ["Competence", "Compassion", "Commitment"],
       paragraphs: [
         "“Higit na Palaban, Higit na Makabayan” encapsulates the Council’s commitment to a more assertive brand of leadership, and a profound dedication to the welfare of Thomasian students and the Filipino people. Driven by the 3Cs: Competence, Compassion, and Commitment, it signifies the transformation of academic excellence to active nation-building, bridging the gap between university life among Thomasian students and the broader realities of the Filipino people; empowering every Thomasian to carry the light of truth (Veritas) beyond the university.",
-        "Furthermore, the Council is committed to sharpening its resolve—bolstering the courage of the student body and ensuring that every initiative is rooted in the genuine aspirations of the Thomasian studentry and the broader Filipino masses. By transcending traditional student politics and embracing this more courageous stance, the Council strives to set a higher standard of service that is both inclusive in its reach and visionary in its pursuit of a more just society."
+        "Furthermore, the Council is committed to sharpening its resolve, bolstering the courage of the student body and ensuring that every initiative is rooted in the genuine aspirations of the Thomasian studentry and the broader Filipino masses. By transcending traditional student politics and embracing this more courageous stance, the Council strives to set a higher standard of service that is both inclusive in its reach and visionary in its pursuit of a more just society."
       ]
     }
   },
@@ -167,7 +167,7 @@ window.CSC_DATA = {
   faqs: [
     { group: "About the council", items: [
       { q: "What is the UST Central Student Council?", a: "The CSC is the student government of the University of Santo Tomas. It acts as the unifying and motivating force among the local student councils, promotes the welfare of students, and upholds their democratic rights.", link: "#council", linkText: "Get to know your council" },
-      { q: "Who are the officers this term?", a: "The Executive Board, Central Board and Adviser for A.Y. 2026–2027 are listed on The council page. Tap an officer to see their office's coordinators and directors.", link: "#council", linkText: "Meet your officers" },
+      { q: "Who are the officers this term?", a: "The Executive Board, Central Board and Adviser for A.Y. 2026-2027 are listed on The council page. Tap an officer to see their office's coordinators and directors.", link: "#council", linkText: "Meet your officers" },
       { q: "Where is the CSC office?", a: "Rm. 201, Tan Yan Kee Student Center, UST, España Boulevard, Sampaloc, Manila." }
     ] },
     { group: "Services", items: [
@@ -249,7 +249,7 @@ window.CSC_DATA = {
     }
   ],
 
-  // Partnerships and sponsorships — shown on the Contact page
+  // Partnerships and sponsorships - shown on the Contact page
   calls: [
     {
       id: "partners",
@@ -283,7 +283,7 @@ window.CSC_DATA = {
 
   // Executive Board. Photos live in assets/officers/.
   // Each officer's "directory" lists that office's coordinators and committees
-  // (directors only). Names and positions only, from the CSC Directory '26–'27.
+  // (directors only). Names and positions only, from the CSC Directory '26-'27.
   officers: [
     {
       "role": "President",
@@ -604,7 +604,7 @@ window.CSC_DATA = {
   home: {
     marquee: ["Higit na Palaban", "Higit na Makabayan", "Veritas in Caritate"],
     coverImage: "assets/cover.jpg",
-    coverImageAlt: "Higit na Palaban, Higit na Makabayan: UST Central Student Council A.Y. 2026–2027 cover art",
+    coverImageAlt: "Higit na Palaban, Higit na Makabayan: UST Central Student Council A.Y. 2026-2027 cover art",
     coverWords: "Veritas in Caritate",
     coverWordsLatin: true
   },
@@ -612,13 +612,13 @@ window.CSC_DATA = {
   // Group photo of the Executive Board, shown behind the heading of The council page.
   // Change it in Admin → Term & GPOA. Leave empty for a plain heading.
   councilPhoto: "assets/council-group.jpg",
-  councilPhotoAlt: "The UST Central Student Council Executive Board, A.Y. 2026–2027",
+  councilPhotoAlt: "The UST Central Student Council Executive Board, A.Y. 2026-2027",
 
-  // Past councils — filled in by Admin → "Start a new term". Newest first.
+  // Past councils - filled in by Admin → "Start a new term". Newest first.
   // Each: { term, adviser: [{role, name}], officers: [{role, name}], centralBoard: [{role, name}] }
   pastCouncils: [],
 
-  // Projects & News — newest first. type: "Project" | "Announcement" | "Event"
+  // Projects & News - newest first. type: "Project" | "Announcement" | "Event"
   // Optional: image (cover photo), gallery (list of photos), body (full text; blank line = new paragraph).
   posts: [
     {
@@ -640,11 +640,40 @@ window.CSC_DATA = {
     { tag: "Governance", title: "Keeping council work transparent.", text: "A space for council reports, statements, and accountability updates.", url: "#tiger-trace", linkText: "Read Tiger Trace" }
   ],
 
-  // Latest — writing by the council: statements, articles, essays, open letters,
+  // Latest - writing by the council: statements, articles, essays, open letters,
   // literary pieces. Newest first. body: full text, blank line = new paragraph.
   // id: short web address for the piece (letters, numbers and dashes).
   // announcements on the Updates page (edited in Admin → Announcements)
   announcements: [],
+  // Promoted events: the moving poster strip on the Events page (Admin → Promoted events)
+  promos: [],
+  // each local student council's logo, for its button in Events around campus (Admin can replace one)
+  lscLogos: {
+      "AMV - College of Accountancy": "assets/lsc/accountancy.png",
+      "College of Architecture": "assets/lsc/architecture.png",
+      "College of Commerce and Business Administration": "assets/lsc/commerce.png",
+      "College of Education": "assets/lsc/education.png",
+      "College of Fine Arts and Design": "assets/lsc/cfad.png",
+      "College of Information and Computing Sciences": "assets/lsc/cics.png",
+      "College of Nursing": "assets/lsc/nursing.png",
+      "College of Rehabilitation Sciences": "assets/lsc/crs.png",
+      "College of Science": "assets/lsc/science.png",
+      "College of Tourism and Hospitality Management": "assets/lsc/cthm.png",
+      "Conservatory of Music": "assets/lsc/music.png",
+      "Ecclesiastical Faculties - Sacred Theology": "assets/lsc/theology.png",
+      "Ecclesiastical Faculties - Philosophy": "assets/lsc/philosophy.png",
+      "Faculty of Arts and Letters": "assets/lsc/ab.png",
+      "Faculty of Civil Law": "assets/lsc/civillaw.png",
+      "Faculty of Engineering": "assets/lsc/engineering.png",
+      "Faculty of Medicine and Surgery": "assets/lsc/medicine.png",
+      "Faculty of Pharmacy": "assets/lsc/pharmacy.png",
+      "Institute of Physical Education and Athletics": "assets/lsc/ipea.png",
+      "Junior High School": "assets/lsc/jhs.png",
+      "Education High School": "assets/lsc/ehs.png",
+      "Senior High School": "assets/lsc/shs.png"
+  },
+  // the "Want your event featured?" box: the request form for student organizations
+  promoAsk: { orgForm: "" },
   // the advisory repository on the Updates page (edited in Admin → Advisories)
   advisories: [],
   writings: [
@@ -661,11 +690,11 @@ window.CSC_DATA = {
     }
   ],
 
-  // Tiger Trace — monthly series, one issue per month. Newest first.
+  // Tiger Trace - monthly series, one issue per month. Newest first.
   // month: "YYYY-MM". file: link to the issue (PDF in assets/ or a Google Drive link).
   tigerTrace: [],
 
-  // Members hub — internal processes. Point each url at a file or folder in
+  // Members hub - internal processes. Point each url at a file or folder in
   // Google Drive shared ONLY with CSC members (UST accounts). The site lists
   // the links; Google's sharing settings are what keep the content private.
   // Live saves on the GitHub Pages site (Firebase). Not a password: Firebase web
@@ -692,7 +721,7 @@ window.CSC_DATA = {
     auth: {
       googleClientId: "1001705621607-06v5dl8e3n02tmah2ham3fl826ueveif.apps.googleusercontent.com",
       allowedDomain: "ust.edu.ph",
-      // 252 CSC members (A.Y. 2026–2027). Regenerate with tools/hash-emails.py.
+      // 252 CSC members (A.Y. 2026-2027). Regenerate with tools/hash-emails.py.
       // OPRO members (all committees): they can see hub boxes marked access: "opro".
       oproSha256: [
         "7556b0d8c2a2509c0c149f082e66f067bb5533e3274159cfe5da95cb13300147",
@@ -1062,6 +1091,8 @@ window.CSC_DATA = {
         "592eb2f6d9b3130727095a253a73359f608b5df6f9baf3ea5fc8fbdafe723670",
         "32e323a72b1ab0acb1cdfd5e64ccd7165b6eb0c55e66a0e57713a58ab7706462"
       ],
+      // Promoted events access, added on top of other access (like the Marketing Director): manage promos, approve requests
+      promoSha256: [],
       allowOpro: true,
       // largest photo file Admin accepts, in MB (photos are shrunk before saving)
       photoMaxMb: 10,
@@ -1073,11 +1104,11 @@ window.CSC_DATA = {
       { title: "General Workflow Framework", text: "How projects move through the council, from proposal to completion.", url: "https://canva.link/go4qqsmmevbccj0", owner: "Executive Board" },
       { title: "HR Committee SOPs", text: "SOP-HR-04: how HR receives, codes and tracks every UJRF.", url: "https://docs.google.com/document/d/1I3fb9mZTPyJGyUOgzABlkJULvFevm6wv6uk_uIAJWJc/edit?tab=t.0", owner: "Human Resources" },
       { title: "The CSC Orbit", text: "Office and council directories, the CSC calendar, the project tracker and the UJRF tracker.", url: "https://docs.google.com/spreadsheets/d/1YElo7NrpFjbzsGn2xCsLoM0Gufu0jZvtEayjmgo2wOE/edit", owner: "Office of the Chief-of-Staff" },
-      { access: "opro", title: "Brand Kit and Pubmat Templates", text: "Logos, colours and templates for A.Y. 2026–2027 materials.", url: "", owner: "OPRO Creatives" }
+      { access: "opro", title: "Brand Kit and Pubmat Templates", text: "Logos, colours and templates for A.Y. 2026-2027 materials.", url: "", owner: "OPRO Creatives" }
     ]
   },
 
-  // HR reporting — on the members-only "Requests & reports" page. Each report opens
+  // HR reporting - on the members-only "Requests & reports" page. Each report opens
   // an on-site form; sending emails it to the HR address below.
   hr: {
     email: "ustcsc.humanresources@gmail.com",

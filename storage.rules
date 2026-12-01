@@ -1,5 +1,5 @@
 rules_version = '2';
-// UST CSC Website — who may upload photos (Cloud Storage for Firebase).
+// UST CSC Website - who may upload photos (Cloud Storage for Firebase).
 // Paste this whole file into Firebase console → Storage → Rules, then Publish.
 // When asked, allow Storage to read Firestore: it checks the same role lists.
 service firebase.storage {

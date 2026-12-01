@@ -1,5 +1,5 @@
 rules_version = '2';
-// UST CSC Website — who may read and save content (Cloud Firestore).
+// UST CSC Website - who may read and save content (Cloud Firestore).
 // Paste this whole file into Firebase console → Firestore → Rules, then Publish.
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -59,11 +59,19 @@ service cloud.firestore {
     function isAdmin() { return isOwner() || (signedIn() && atUst() && me() in roleList('admins', startAdmins())); }
     function isMarketing() { return signedIn() && atUst() && me() in roleList('marketing', startMarketing()); }
     function isComms() { return signedIn() && atUst() && me() in roleList('comms', startComms()); }
+    // Promoted events access (like the Marketing Director), on top of any other access
+    function isPromo() { return signedIn() && atUst() && exists(accPath())
+        && me() in get(accPath()).data.value.get('promo', []); }
+    // local student councils: the emails in the Council Directory (Admin keeps this list in step)
+    function lscPath() { return /databases/$(database)/documents/data/lscPromoters; }
+    function isLsc() { return signedIn() && atUst() && exists(lscPath())
+        && request.auth.token.email.lower() in get(lscPath()).data.list; }
 
     // Marketing: posts only. Communications: posts and services.
     // Owners and Admin: everything (only owners can add or remove owners).
     function canSave(key) {
       return isAdmin()
+        || (key in ['promos', 'promoAsk'] && isPromo())
         || (key in ['posts', 'announcements', 'writings', 'advisories', 'latest', 'tigerTrace'] && (isMarketing() || isComms()))
         || (key in ['faqs', 'downloads', 'grievance', 'found', 'calls', 'services'] && isComms());
     }
@@ -78,7 +86,7 @@ service cloud.firestore {
     match /data/site/content/{key} {
       allow read: if true;
       allow create, update: if key in ['access', 'home', 'site', 'officers', 'centralBoard', 'adviser',
-            'pastCouncils', 'posts', 'announcements', 'writings', 'advisories', 'latest', 'tigerTrace', 'processes',
+            'pastCouncils', 'posts', 'announcements', 'promos', 'promoAsk', 'writings', 'advisories', 'latest', 'tigerTrace', 'processes',
             'faqs', 'downloads', 'grievance', 'found', 'calls', 'services',
             'contact', 'social', 'offices', 'lsc', 'ujrf', 'chat', 'texts']
         && request.resource.data.keys().hasOnly(['value', 'updatedAt', 'updatedBy'])
@@ -90,13 +98,39 @@ service cloud.firestore {
     // photos kept in the database (when Storage isn't switched on): one per document
     match /data/site/photos/{id} {
       allow read: if true;
-      allow create: if (isAdmin() || isMarketing() || isComms())
+      allow create: if (isAdmin() || isMarketing() || isComms() || isPromo() || isLsc())
         && request.resource.data.keys().hasOnly(['data', 'at', 'bytes'])
         && request.resource.data.data is string
         && request.resource.data.data.size() < 1000000
         && request.resource.data.data.matches('data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+');
       allow update: if false;
       allow delete: if isAdmin();
+    }
+
+    // local student councils' event requests: they send, owners and Admin approve
+    match /data/site/promoRequests/{id} {
+      allow create: if (isLsc() || isAdmin() || isPromo())
+        && request.resource.data.keys().hasOnly(['title', 'image', 'imageAlt', 'when', 'text', 'link', 'ctaLabel', 'showUntil', 'council', 'submittedBy', 'status', 'at'])
+        && request.resource.data.submittedBy == request.auth.token.email.lower()
+        && request.resource.data.status == 'pending'
+        && request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 120
+        && request.resource.data.image is string && request.resource.data.image.matches('fsimg:[a-z0-9]{6,40}')
+        && request.resource.data.when is string && request.resource.data.when.size() <= 160
+        && request.resource.data.text is string && request.resource.data.text.size() <= 300
+        && request.resource.data.link is string && request.resource.data.link.size() <= 500
+        && request.resource.data.imageAlt is string && request.resource.data.imageAlt.size() <= 200
+        && request.resource.data.ctaLabel is string && request.resource.data.ctaLabel.size() <= 40
+        && request.resource.data.council is string && request.resource.data.council.size() <= 200;
+      allow read: if isAdmin() || isPromo() || (signedIn() && resource.data.submittedBy == request.auth.token.email.lower());
+      allow update: if (isAdmin() || isPromo())
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'note', 'decidedAt', 'decidedBy']);
+      allow delete: if isAdmin() || isPromo() || (signedIn() && resource.data.submittedBy == request.auth.token.email.lower() && resource.data.status == 'pending');
+    }
+
+    // which emails count as local student councils (they're public in the Council Directory)
+    match /data/lscPromoters {
+      allow read: if true;
+      allow write: if isAdmin();
     }
 
     // the member list with emails: owners and Admin only

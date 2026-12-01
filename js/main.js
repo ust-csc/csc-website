@@ -1,4 +1,4 @@
-/* UST CSC Website — rendering and interactions. Content lives in data.js. */
+/* UST CSC Website - rendering and interactions. Content lives in data.js. */
 (function () {
   "use strict";
   const D = window.CSC_DATA;
@@ -29,7 +29,7 @@
     const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
     return `${months[m - 1]} ${d}, ${y}`;
   };
-  // a post's dates: one day, or a range like "Nov 27–29, 2026"
+  // a post's dates: one day, or a range like "Nov 27-29, 2026"
   const ISO = /^\d{4}-\d{2}-\d{2}$/;
   const endOf = p => (p && ISO.test(p.endDate || "") && ISO.test(p.date || "") && p.endDate > p.date ? p.endDate : "");
   const fmtRange = p => {
@@ -37,9 +37,9 @@
     const e = endOf(p); if (!e) return fmtDate(p.date);
     const [y1, m1, d1] = p.date.split("-").map(Number), [y2, m2, d2] = e.split("-").map(Number);
     const mo = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-    if (y1 === y2 && m1 === m2) return `${mo[m1 - 1]} ${d1}–${d2}, ${y1}`;
-    if (y1 === y2) return `${mo[m1 - 1]} ${d1} – ${mo[m2 - 1]} ${d2}, ${y1}`;
-    return `${fmtDate(p.date)} – ${fmtDate(e)}`;
+    if (y1 === y2 && m1 === m2) return `${mo[m1 - 1]} ${d1}-${d2}, ${y1}`;
+    if (y1 === y2) return `${mo[m1 - 1]} ${d1} - ${mo[m2 - 1]} ${d2}, ${y1}`;
+    return `${fmtDate(p.date)} - ${fmtDate(e)}`;
   };
   const timeHtml = p => p.date ? `<time datetime="${esc(p.date)}">${esc(fmtRange(p))}</time>` : "";
   // initials skip titles like Asst. Prof. and anything after a comma (MA, CSASS)
@@ -199,6 +199,8 @@
   /* ---------- contact ---------- */
   const renderContact = () => {
   const C = D.contact;
+  // blank details stay off the footer
+  [["#footer-email", C.main], ["#footer-location", C.location]].forEach(([id, v]) => { const li = $(id) && $(id).closest("li"); if (li) li.hidden = !String(v || "").trim(); });
   $("#contact-lead").innerHTML = `<span${dp("contact.lead")}>${esc(C.lead)}</span> <span${dp("contact.location")}>${esc(C.location)}</span>.`;
   const fe = $("#footer-email");
   fe.textContent = C.main; fe.href = "mailto:" + C.main; fe.dataset.path = "contact.main";
@@ -229,12 +231,29 @@
   };
   renderContact();
   /* ---------- Student Services boxes ---------- */
+  // a small line icon for each box, picked from where it links or what it's called
+  const SVC_ICONS = [
+    [/grievance|concern|complain/i, "M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1zM15 9a3 3 0 0 1 0 6M18 6.5a7 7 0 0 1 0 11"],
+    [/redtag|red-tag|safety|rights/i, "M12 3.5 19 6v5.5c0 4.3-3 7.6-7 9-4-1.4-7-4.7-7-9V6zM12 9v4M12 16h.01"],
+    [/lost|found/i, "M10.5 4a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13zM15.5 15.5 20 20"],
+    [/partner|sponsor/i, "M16 19v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 17.5V19M10 10.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6M20 19v-1.5a3.5 3.5 0 0 0-2.5-3.35M15.5 4.6a3 3 0 0 1 0 5.8"],
+    [/directory|email|contact/i, "M4 6h16v12H4zM4 7l8 6 8-6"],
+    [/download|file|form/i, "M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19h14"],
+    [/faq|question|answer/i, "M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5V14M12 17h.01"],
+    [/chat|message/i, "M5 5h14v10H9l-4 4z"],
+    [/event|calendar/i, "M5 6h14v13H5zM5 10h14M9 4v4M15 4v4"],
+    [/update|news|post/i, "M5 5h11v14H6a1 1 0 0 1-1-1zM16 9h3v9a1 1 0 0 1-1 1h-2M8 9h5M8 12.5h5M8 16h3"]];
+  const svcIcon = b => {
+    const hit = SVC_ICONS.find(([re]) => re.test(String(b.link || "")) || re.test(String(b.title || "")));
+    const d = hit ? hit[1] : "M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zM12 11v5M12 8h.01";
+    return `<span class="card-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" focusable="false"><path d="${d}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>`;
+  };
   const renderServices = () => {
     const boxes = (D.serviceBoxes || []).filter(b => b && b.title);
     $("#svc-grid").innerHTML = boxes.map((b, i) => {
       const u = safeUrl(b.link || ""), ext = /^https:/i.test(u);
       return `<a class="svc-card${b.featured ? " svc-feature" : ""}" href="${esc(u || "#services")}"${ext ? ' target="_blank" rel="noopener"' : ""}>
-        <span class="svc-num" aria-hidden="true">${String(i + 1).padStart(2, "0")}</span>
+        ${svcIcon(b)}
         <strong>${esc(b.title)}</strong>
         ${b.text ? `<span>${esc(b.text)}</span>` : ""}
         <span class="svc-go" aria-hidden="true">${ext ? "↗" : "→"}</span>
@@ -297,7 +316,7 @@
           const internal = url.startsWith("#");
           const safe = internal || /^https:\/\//.test(url) || /^assets\//.test(url);
           const btn = !url || !safe
-            ? '<span class="dl-soon">Coming soon</span>'
+            ? '<span class="dl-soon">Not available at the moment</span>'
             : internal
               ? `<a class="btn btn-ghost btn-sm" href="${esc(url)}">Open →</a>`
               : `<a class="btn btn-primary btn-sm" href="${esc(url)}" target="_blank" rel="noopener">Download ↓</a>`;
@@ -391,7 +410,7 @@
   let postIds = idsFor(allPosts());
   const postCard = p => { const k = allPosts().indexOf(p), id = postIds[k]; const img = artImg(p.image, p.imageAlt || "", "card-photo"); return `
     <article class="card card-link-wrap">
-      ${img ? `<div class="card-art card-art-photo">${img}${gal(p).length ? `<span class="card-count">${gal(p).length + 1} photos</span>` : ""}${p.video ? '<span class="card-video" aria-label="Has a video">▶ Video</span>' : ""}</div>` : (p.video ? '<div class="art-frame card-art card-art-video"><span>▶</span><small>Video</small></div>' : `<div class="art-frame card-art"><span>${esc(p.type || "Update")}</span><small>UST Central Student Council</small></div>`)}
+      ${img ? `<div class="card-art card-art-photo">${img}${gal(p).length ? `<span class="card-count">${gal(p).length + 1} photos</span>` : ""}${p.video ? '<span class="card-video" aria-label="Has a video">▶ Video</span>' : ""}</div>` : (p.video ? '<div class="art-frame card-art card-art-video"><span>▶</span><small>Video</small></div>' : "")}
       <div class="card-body">
         <p class="card-meta"><span class="tag">${esc(p.type)}</span> ${sampleTag(p)} ${timeHtml(p)}${docLinks(p).length ? ' <span class="card-docs">Documentation</span>' : ""}</p>
         <h3><a class="card-link" href="#updates/${esc(id)}"${dp(`posts.${k}.title`)}>${esc(p.title)}</a></h3>
@@ -419,33 +438,35 @@
     const t = todayIso();
     const next = allPosts().map((p, k) => [p, k]).filter(([p]) => p && (p.type === "Event" || p.type === "Project") && /^\d{4}-\d{2}-\d{2}$/.test(p.date || "") && (endOf(p) || p.date) >= t)
       .sort((a, b) => a[0].date.localeCompare(b[0].date));
-    if (!next.length) {   // always shown: an empty state until the next event is posted
+    // nothing ahead: say so, and point to the most recent one
+    if (!next.length) {
+      const recent = allPosts().map((p, k) => [p, k]).filter(([p]) => p && (p.type === "Event" || p.type === "Project") && /^\d{4}-\d{2}-\d{2}$/.test(p.date || ""))
+        .sort((a, b) => b[0].date.localeCompare(a[0].date))[0];
       el.hidden = false;
       el.innerHTML = `
       <p class="eyebrow">Coming up</p>
       <article class="upcoming-card is-empty">
-        <div class="upc-date" aria-hidden="true"><span>NEXT</span><strong>—</strong><small>UP</small></div>
         <div class="upc-body">
-          <h2 class="upc-title">No upcoming events or projects yet</h2>
-          <p class="upc-sum">The council's next event or project shows here once it's announced. Follow the council's pages for the latest.</p>
-          <p class="upc-actions"><a class="btn btn-ghost btn-sm" href="#events">See past events</a></p>
+          <h2 class="upc-title">There are no upcoming events or projects at the moment.</h2>
+          ${recent ? `<p class="upc-sum">Most recent: <a href="#updates/${esc(postIds[recent[1]])}">${esc(recent[0].title)}</a> <span class="muted">(${esc(fmtRange(recent[0]))})</span></p>` : ""}
         </div>
       </article>`;
       return;
     }
-    const [p, k] = next[0], id = postIds[k], n = daysUntil(p.date);
+    const past = false, pick = next;
+    const [p, k] = pick[0], id = postIds[k], n = daysUntil(p.date);
     const [y, m, d] = p.date.split("-").map(Number);
     const mon = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"][m - 1];
     const e = endOf(p), on = e && p.date <= t;   // a multi-day event already under way
-    const when = on ? (e === t ? "Last day today" : "Happening now") : n === 0 ? "Today" : n === 1 ? "Tomorrow" : `In ${n} days`;
+    const when = past ? "Recently held" : on ? (e === t ? "Last day today" : "Happening now") : n === 0 ? "Today" : n === 1 ? "Tomorrow" : `In ${n} days`;
     const [, m2, d2] = (e || p.date).split("-").map(Number);
-    const dayTxt = e ? `${d}–${d2}` : String(d);
-    const monTxt = e && m2 !== m ? `${mon}–${["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"][m2 - 1]}` : mon;
+    const dayTxt = e ? `${d}-${d2}` : String(d);
+    const monTxt = e && m2 !== m ? `${mon}-${["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"][m2 - 1]}` : mon;
     const cover = src(p.image);
     el.hidden = false;
     el.innerHTML = `
-      <p class="eyebrow">Coming up</p>
-      <article class="upcoming-card">
+      <p class="eyebrow">${past ? "Most recent" : "Coming up"}</p>
+      <article class="upcoming-card${past ? " is-past" : ""}">
         <div class="upc-date${e ? " is-range" : ""}" aria-hidden="true"><span>${monTxt}</span><strong>${esc(dayTxt)}</strong><small>${y}</small></div>
         <div class="upc-body">
           <p class="upc-when"><span class="upc-pill">${esc(when)}</span><span class="tag">${esc(p.type)}</span>${[p.time, p.venue].filter(Boolean).map(esc).join(" · ")}</p>
@@ -459,7 +480,7 @@
         </div>
         ${cover ? `<div class="upc-art"><img src="${esc(cover)}" alt="${esc(p.imageAlt || "")}" loading="lazy" decoding="async"></div>` : ""}
       </article>
-      ${next.length > 1 ? `<p class="upc-more">Also coming up: ${next.slice(1, 4).map(([q, j]) => `<a href="#updates/${esc(postIds[j])}">${esc(q.title)}</a> <span class="muted">(${esc(fmtRange(q))})</span>`).join(", ")}</p>` : ""}`;
+      ${!past && next.length > 1 ? `<p class="upc-more">Also coming up: ${next.slice(1, 4).map(([q, j]) => `<a href="#updates/${esc(postIds[j])}">${esc(q.title)}</a> <span class="muted">(${esc(fmtRange(q))})</span>`).join(", ")}</p>` : ""}`;
   };
   // "In the spotlight": a moving promo slider for posts ticked "Promote in the spotlight"
   let spotTimer = null, spotAt = 0, spotPaused = false;
@@ -515,14 +536,132 @@
     if (spotCalm.matches && items.length > 1) { const pb = el.querySelector(".spot-pause"); if (pb) pb.hidden = true; }
     start();
   };
+  /* ---------- Promoted events: a strip of event pubmats that moves sideways on its own ---------- */
+  let promoRaf = 0, promoPos = 0, promoHold = 0, promoPaused = false, promoLast = 0, promoFilter = "All";
+  const ORGS = "Student organizations";
+  // a council's logo for its button in the line-up (Admin → Local student councils)
+  const logoRaw = name => { const c = (D.lscDirectory || []).find(x => x && x.name === name); return (c && c.logo) || (D.lscLogos || {})[name] || ""; };
+  const logoOf = name => { const u = logoRaw(name); return u ? src(u) : ""; };
+  // a council's promo goes under its own button; every organization shares one
+  const promoGroup = p => { const by = String(p.by || ""); if (by === "org") return ORGS; return (D.lscDirectory || []).some(c => c && c.name === by) ? by : by ? ORGS : ""; };
+  const promoStop = () => { cancelAnimationFrame(promoRaf); promoRaf = 0; };
+  // "Want your event featured?": councils sign in; organizations use the form OPRO sets in Admin
+  const renderPromoAsk = () => {
+    const a = $("#promo-org"); if (!a) return;
+    const f = safeUrl(String((D.promoAsk || {}).orgForm || "").trim()), ok = /^https:/i.test(f);
+    if (ok) { a.href = f; a.target = "_blank"; a.rel = "noopener"; a.classList.remove("is-off"); a.removeAttribute("aria-disabled"); }
+    else { a.removeAttribute("href"); a.removeAttribute("target"); a.classList.add("is-off"); a.setAttribute("aria-disabled", "true"); }
+    $("#promo-org-text").textContent = ok ? "Fill out the request form with your event's details and pubmat." : "The request form for organizations is not available at the moment.";
+    $("#promo-org-go").textContent = ok ? "Open the request form ↗" : "";
+  };
+  // the logo buttons slide sideways; arrows show when there are more than fit
+  const wireSlide = el => {
+    const bar = el.querySelector(".promo-filters"); if (!bar) return;
+    const arrows = el.querySelectorAll(".promo-slide");
+    const sync = () => {
+      const more = bar.scrollWidth > bar.clientWidth + 4, atStart = bar.scrollLeft < 4, atEnd = bar.scrollLeft + bar.clientWidth > bar.scrollWidth - 4;
+      arrows[0].hidden = !more || atStart; arrows[1].hidden = !more || atEnd;
+      bar.classList.toggle("fade-l", more && !atStart); bar.classList.toggle("fade-r", more && !atEnd);
+    };
+    arrows.forEach(a => a.addEventListener("click", () => { bar.scrollBy({ left: Number(a.dataset.slide) * bar.clientWidth * 0.8, behavior: spotCalm.matches ? "auto" : "smooth" }); }));
+    bar.addEventListener("scroll", sync, { passive: true });
+    const on = bar.querySelector(".is-active"); if (on && on.offsetLeft > bar.clientWidth) bar.scrollLeft = on.offsetLeft - 40;
+    requestAnimationFrame(sync); setTimeout(sync, 400);
+  };
+  const renderPromos = () => {
+    renderPromoAsk();
+    const el = $("#promos"); if (!el) return;
+    promoStop();
+    const t = todayIso();
+    const live = (D.promos || []).filter(p => p && p.title && !p.hidden && src(p.image) && (!ISO.test(p.showUntil || "") || p.showUntil >= t));
+    // the line-up: All, then each council with events, then student organizations together
+    const councils = [...new Set(live.map(promoGroup).filter(g => g && g !== ORGS))].sort((a, b) => a.localeCompare(b));
+    const groups = ["All", ...councils, ...(live.some(p => promoGroup(p) === ORGS) ? [ORGS] : [])];
+    if (!groups.includes(promoFilter)) promoFilter = "All";
+    const items = promoFilter === "All" ? live : live.filter(p => promoGroup(p) === promoFilter);
+    // a council with a logo shows its logo; All and Student organizations stay as words
+    const chipLabel = g => (() => { const lg = g !== "All" && g !== ORGS ? logoOf(g) : ""; return lg ? `<span class="chip-tile"><img class="chip-logo" src="${esc(lg)}" alt="${esc(g)}"${/^fsimg:/i.test(logoRaw(g)) ? ` data-fsimg="${esc(logoRaw(g))}"` : ""}></span>` : esc(g); })();
+    const chipBar = `<div class="promo-filterbar">
+        <button type="button" class="promo-slide" data-slide="-1" aria-label="Scroll the buttons left" hidden>‹</button>
+        <div class="filters promo-filters" role="group" aria-label="Filter promoted events">${groups.map(g => `<button type="button" class="chip${g === promoFilter ? " is-active" : ""}" aria-pressed="${g === promoFilter}" data-promo-filter="${esc(g)}"${g !== "All" && g !== ORGS ? ` title="${esc(g)}"` : ""}>${chipLabel(g)}</button>`).join("")}</div>
+        <button type="button" class="promo-slide" data-slide="1" aria-label="Scroll the buttons right" hidden>›</button>
+      </div>`;
+    if (!live.length) { el.innerHTML = chipBar + '<p class="empty">There are no promoted events at the moment.</p>'; wireSlide(el); return; }
+    const card = (p, copy) => {
+      const u = safeUrl(String(p.link || "").trim()), ext = /^https:/i.test(u), go = u && u !== "#";
+      return `<article class="promo-card"${copy ? ' aria-hidden="true"' : ""}>
+        <img src="${esc(src(p.image))}" alt="${copy ? "" : esc(p.imageAlt || p.title)}" loading="lazy" decoding="async">
+        <div class="promo-copy">
+          ${(() => { const g = promoGroup(p), name = g === ORGS ? (p.org || "Student organization") : g; return name ? `<p class="promo-by">${esc(name)}</p>` : ""; })()}
+          <h3>${esc(p.title)}</h3>
+          ${p.when ? `<p class="promo-when">${esc(p.when)}</p>` : ""}
+          ${p.text ? `<p class="promo-text">${esc(p.text)}</p>` : ""}
+          ${go ? `<a class="btn btn-gold btn-sm" href="${esc(u)}"${ext ? ' target="_blank" rel="noopener"' : ""}${copy ? ' tabindex="-1"' : ""}>${esc(p.ctaLabel || (ext ? "Register" : "Learn more"))} ${ext ? "↗" : "→"}</a>` : ""}
+        </div>
+      </article>`;
+    };
+    el.innerHTML = `
+      ${chipBar}
+      <div class="promo-head"><p class="eyebrow">Promoted events</p>
+        <button type="button" class="promo-pause" aria-label="${promoPaused ? "Play" : "Pause"} the moving strip">${promoPaused ? "▶" : "❚❚"}</button></div>
+      <div class="promo-viewport" tabindex="0" aria-label="Promoted events, scroll sideways"><div class="promo-row">${items.map(p => card(p)).join("")}</div></div>`;
+    const vp = el.querySelector(".promo-viewport"), row = el.querySelector(".promo-row"), pb = el.querySelector(".promo-pause");
+    el.querySelectorAll("[data-promo-filter]").forEach(b => b.addEventListener("click", () => { promoFilter = b.dataset.promoFilter; renderPromos(); }));
+    wireSlide(el);
+    // moves only when the posters are wider than the screen; a second copy makes the loop seamless
+    const setup = () => {
+      promoStop();
+      $$(".promo-card[aria-hidden]", row).forEach(c => c.remove());
+      const moving = !spotCalm.matches && (items.length > 1 || row.scrollWidth > vp.clientWidth + 8);
+      el.classList.toggle("is-moving", moving); pb.hidden = !moving;
+      if (!moving) return;
+      // one set's width (gap included), then enough copies to always fill the screen
+      const gap = parseFloat(getComputedStyle(row).columnGap) || 16;
+      const setW = row.scrollWidth + gap;
+      const copies = Math.max(1, Math.ceil(vp.clientWidth / setW));
+      row.insertAdjacentHTML("beforeend", Array(copies).fill(items.map(p => card(p, true)).join("")).join(""));
+      promoPos = vp.scrollLeft % setW; promoLast = 0;
+      const step = now => {
+        promoRaf = requestAnimationFrame(step);
+        const dt = promoLast ? Math.min(64, now - promoLast) : 16; promoLast = now;
+        if (promoPaused || now < promoHold || el.offsetParent === null) { promoPos = vp.scrollLeft; return; }
+        promoPos += dt * 0.035;   // about 35 px a second
+        if (promoPos >= setW) promoPos -= setW;
+        vp.scrollLeft = promoPos;
+      };
+      promoRaf = requestAnimationFrame(step);
+    };
+    const hold = ms => { promoHold = performance.now() + ms; };
+    vp.addEventListener("pointerenter", () => hold(1e9));
+    vp.addEventListener("pointerleave", () => hold(600));
+    vp.addEventListener("touchstart", () => hold(1e9), { passive: true });
+    vp.addEventListener("touchend", () => hold(2500), { passive: true });
+    vp.addEventListener("wheel", () => hold(2500), { passive: true });
+    vp.addEventListener("focusin", () => hold(1e9));
+    vp.addEventListener("focusout", () => hold(600));
+    pb.addEventListener("click", () => {
+      promoPaused = !promoPaused;
+      pb.textContent = promoPaused ? "▶" : "❚❚"; pb.setAttribute("aria-label", (promoPaused ? "Play" : "Pause") + " the moving strip");
+    });
+    const imgs = $$("img", row); let left = imgs.length;
+    imgs.forEach(im => { if (im.complete) left--; else im.addEventListener("load", () => { if (--left === 0) setup(); }, { once: true }); });
+    setup();
+  };
+  let promoResize = 0;
+  addEventListener("resize", () => { clearTimeout(promoResize); promoResize = setTimeout(renderPromos, 250); });
+  // the strip lives on the Events page: measure it again each time that page opens
+  addEventListener("hashchange", () => { if (location.hash.replace("#", "").split("/")[0] === "events") setTimeout(renderPromos, 60); });
   const renderNews = filter => {
     postIds = idsFor(allPosts());
-    renderUpcoming(); renderSpotlight();
+    renderUpcoming(); renderSpotlight(); renderPromos();
+
     // Advisories is its own repository, shown only under the Advisories filter
     const advOnly = filter === "Advisories";
     const list = advOnly ? [] : allPosts().filter(p => filter === "All" || p.type === filter);
     $("#all-news").innerHTML = list.map(postCard).join("");
     $("#all-news").hidden = advOnly;
+    const NOUN = { All: "posts", Project: "projects", Event: "events", Announcement: "announcements" };
+    $("#news-empty").textContent = `There are no ${NOUN[filter] || "posts"} at the moment.`;
     $("#news-empty").hidden = advOnly || list.length > 0;
     const adv = $("#advisories");
     if (adv && $("#post-reader").hidden) { adv.hidden = !advOnly; adv.classList.add("is-alone"); }
@@ -863,7 +1002,7 @@
       && (!words.length || words.every(w => advFold([a.title, a.summary, a.number, a.category].join(" ")).includes(w))));
     $("#adv-list").innerHTML = list.slice(0, advShown).map(x => advRow(x.a)).join("");
     $("#adv-empty").hidden = list.length > 0;
-    $("#adv-empty").textContent = all.length ? "No advisories match. Try another word, category or year." : "No advisories posted yet.";
+    $("#adv-empty").textContent = all.length ? "No advisories match. Try another word, category or year." : "There are no advisories at the moment.";
     $("#adv-more-wrap").hidden = list.length <= advShown;
     $(".adv-tools").hidden = all.length < 4;
     $("#adv-jump").parentElement.hidden = !all.length;
@@ -895,7 +1034,7 @@
     const view = hasFlyer(t) ? `<button type="button" class="btn btn-primary btn-sm" data-flyer="${k}">View the flyer</button>` : "";
     const file = !t.noFile && safeUrl(t.file) ? `<a class="btn btn-ghost btn-sm" href="${esc(safeUrl(t.file))}" target="_blank" rel="noopener">Full issue ↗</a>` : "";
     if (view || file) return `<span class="trace-actions">${view}${file}</span>`;
-    return t.noFile ? "" : `<span class="trace-soon">Coming soon</span>`;
+    return "";
   };
   // flyer viewer: the printed flyer's front and back, flipped like the real page
   const flyerDlg = () => {
@@ -1091,14 +1230,14 @@
         <span class="process-owner"${dp(`members.processes.${i}.owner`)}>${esc(p.owner || "")}</span>${ACCESS_TAG[p.access] ? `<span class="access-tag">${ACCESS_TAG[p.access]}</span>` : ""}
         <strong${dp(`members.processes.${i}.title`)}>${esc(p.title)}</strong>
         <span class="process-text"${dp(`members.processes.${i}.text`)}>${esc(p.text || "")}</span>
-        <span class="process-go">${ready ? "Open file ↗" : "Link coming soon"}</span>
+        <span class="process-go">${ready ? "Open file ↗" : "Not available at the moment"}</span>
       </a>`;
     }).join("");
     if (lastAccessR) applyCards(lastAccessR);
   };
   let lastAccessR = null;
   const applyCards = R => {
-    const staff = R.owner || R.admin || R.marketing || R.comms;
+    const staff = R.owner || R.admin || R.marketing || R.comms || R.promo;
     $$("[data-access]").forEach(c => { const a = c.dataset.access; c.hidden = !(a === "staff" ? staff : a === "opro" ? (staff || R.opro) : true); });
   };
   renderProcesses();
@@ -1116,7 +1255,7 @@
   const getSession = () => {
     try {
       const s = JSON.parse(sessionStorage.getItem(SKEY) || "null");
-      if (s && s.preview && !window.CSC_SETUP_OK()) return null; // preview only in the Claude version / local testing
+      if (s && s.preview && !window.CSC_SETUP_OK()) return null; // preview only in the preview copy / local testing
       return s && s.exp > Date.now() ? s : null;
     } catch (err) { return null; }
   };
@@ -1126,7 +1265,7 @@
 
   /* ---------- member profiles: each member can personalize theirs ----------
      Saved in this browser, and also to the member's own private space when the site
-     runs as a Claude artifact (data/users/<id>/, readable only by them). */
+     runs as the preview copy (data/users/<id>/, readable only by them). */
   const PF_COLORS = { navy: "#050342", gold: "#fec00f", tiger: "#e8732a", teal: "#0f7c86", rose: "#b8325a", violet: "#5b3fa6" };
   const PF_MAX = { nickname: 40, position: 60, office: 80, committee: 80, bio: 220, pronouns: 30 };
   const pfKey = s => "csc-profile-v1:" + String((s && s.email) || "").toLowerCase();
@@ -1398,15 +1537,16 @@
         R.admin = lower(A.adminSha256).includes(h);
         R.marketing = lower(A.marketingSha256).includes(h);
         R.comms = lower(A.commsSha256).includes(h);
+        R.promo = lower(A.promoSha256).includes(h);
         R.office = lower(AUTH.officeSha256).includes(h);
         R.opro = lower(AUTH.oproSha256).includes(h);
       } catch (err) {}
     }
-    const staff = R.owner || R.admin || R.marketing || R.comms;
+    const staff = R.owner || R.admin || R.marketing || R.comms || R.promo;
     lastRoles = R; renderProfile();
     lastAccessR = R; applyCards(R);
     window.CSC_CAN_EDIT = R.owner || R.admin;   // the in-page editor changes any page text, so admins only
-    window.CSC_ACCESS = { opro: staff, staff, owner: R.owner, admin: R.admin, marketing: R.marketing, comms: R.comms };   // for scripts that load later
+    window.CSC_ACCESS = { opro: staff, staff, owner: R.owner, admin: R.admin, marketing: R.marketing, comms: R.comms, promo: !!R.promo };   // for scripts that load later
     document.dispatchEvent(new CustomEvent("csc-access", { detail: window.CSC_ACCESS }));
   };
 
@@ -1425,7 +1565,7 @@
     if (!inDomain) return false;
     const list = lower(AUTH.allowlistSha256);
     const A = (D.members && D.members.admin) || {};
-    return !list.length || list.includes(h) || ["adminSha256", "marketingSha256", "commsSha256"].some(k => lower(A[k]).includes(h));
+    return !list.length || list.includes(h) || ["adminSha256", "marketingSha256", "commsSha256", "promoSha256"].some(k => lower(A[k]).includes(h));
   };
   // re-check a saved sign-in against the current lists, so removing someone takes effect
   const recheck = async s => {
@@ -1475,7 +1615,7 @@
     document.head.appendChild(sc);
   };
   $("#hub-preview").addEventListener("click", () => {
-    if (!window.CSC_SETUP_OK()) return; // preview only in the Claude version / local testing
+    if (!window.CSC_SETUP_OK()) return; // preview only in the preview copy / local testing
     setSession({ email: "preview@" + domain, preview: true, exp: Date.now() + 3600e3 });
     renderHub();
   });
@@ -1535,10 +1675,10 @@
     F("links", "Proof", "textarea", { rows: 3, hint: "Links to the post, and Google Drive links to screenshots or photos." }),
     F("safe", "Do you feel safe right now?", "select", { req: 1, options: ["Yes", "Not sure", "No, I need help soon"] })];
   const PUB = {
-    grievance: { title: "File a grievance", kind: "Grievance desk", text: "Tell the Grievance and Student Welfare Committee about your concern.", get to() { return D.studentServices.grievanceEmail; }, toName: "Grievance and Student Welfare Committee (Office of the President)", subject: v => `[CSC Grievance] ${v.category} — ${v.subject}`, confidential: true },
-    lost: { title: "Report a lost item", kind: "Lost and found", text: "We'll match your report with found items and contact you.", get to() { return D.studentServices.lostFoundEmail; }, toName: "UST Central Student Council", subject: v => `[Lost item] ${v.item} — ${v.name}` },
-    redtag: { title: "Report a red-tagging incident", kind: "Student rights and welfare", text: "Tell the council what happened. Your report is handled confidentially.", get to() { return D.contact.main; }, toName: "UST Central Student Council", subject: v => `[CSC Red-tagging report] ${v.whom} — ${v.date}${v.safe === "No, I need help soon" ? " — NEEDS HELP SOON" : ""}`, confidential: true },
-    found: { title: "Report a found item", kind: "Lost and found", text: "Thank you for helping a fellow Thomasian. Please bring the item to the CSC office.", get to() { return D.studentServices.lostFoundEmail; }, toName: "UST Central Student Council", subject: v => `[Found item] ${v.item} — ${v.where}` }
+    grievance: { title: "File a grievance", kind: "Grievance desk", text: "Tell the Grievance and Student Welfare Committee about your concern.", get to() { return D.studentServices.grievanceEmail; }, toName: "Grievance and Student Welfare Committee (Office of the President)", subject: v => `[CSC Grievance] ${v.category} - ${v.subject}`, confidential: true },
+    lost: { title: "Report a lost item", kind: "Lost and found", text: "We'll match your report with found items and contact you.", get to() { return D.studentServices.lostFoundEmail; }, toName: "UST Central Student Council", subject: v => `[Lost item] ${v.item} - ${v.name}` },
+    redtag: { title: "Report a red-tagging incident", kind: "Student rights and welfare", text: "Tell the council what happened. Your report is handled confidentially.", get to() { return D.contact.main; }, toName: "UST Central Student Council", subject: v => `[CSC Red-tagging report] ${v.whom} - ${v.date}${v.safe === "No, I need help soon" ? " - NEEDS HELP SOON" : ""}`, confidential: true },
+    found: { title: "Report a found item", kind: "Lost and found", text: "Thank you for helping a fellow Thomasian. Please bring the item to the CSC office.", get to() { return D.studentServices.lostFoundEmail; }, toName: "UST Central Student Council", subject: v => `[Found item] ${v.item} - ${v.where}` }
   };
   const renderLfIntro = () => { $("#lf-intro").textContent = D.studentServices.lostFoundIntro; $("#lf-intro").dataset.path = "studentServices.lostFoundIntro"; };
   renderLfIntro();
@@ -1637,7 +1777,7 @@
     });
     if (!ok) { first.focus(); return; }
     const { isHR, isPub, item, fields, to } = current;
-    const subject = isPub ? item.subject(val) : `[CSC HR] ${item.title} — ${val.name}`;
+    const subject = isPub ? item.subject(val) : `[CSC HR] ${item.title} - ${val.name}`;
     const lines = fields.filter(f => val[f.id]).map(f => f.type === "textarea" ? `${f.label}:\n${val[f.id]}\n` : `${f.label}: ${val[f.id]}`);
     const body = `${item.title}\n${"-".repeat(30)}\n\n${lines.join("\n")}\n\nSent from the UST CSC website${isPub ? "" : " (Members hub)"}.`;
     const enc = encodeURIComponent;
@@ -1687,6 +1827,7 @@
     $("#ujrf-note").hidden = true;
   } else {
     link.removeAttribute("href"); link.setAttribute("aria-disabled", "true");
+    $("#ujrf-note").textContent = "The request form is not available at the moment.";
     $("#ujrf-note").hidden = false;
   }
   };
