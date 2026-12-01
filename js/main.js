@@ -1989,7 +1989,7 @@
 
   /* ---------- English / Filipino ---------- */
   const FIL = window.CSC_FIL || {};
-  const FIL_ROOTS = '.site-header, .site-footer, #search-dlg, .page[data-page="home"], .page[data-page="services"], .page[data-page="grievance"], .page[data-page="lost-found"], .page[data-page="directory"]';
+  const FIL_ROOTS = '.site-header, .site-footer, #search-dlg, .page[data-page="home"], .page[data-page="services"], .page[data-page="grievance"], .page[data-page="lost-found"], .page[data-page="directory"], .page[data-page="redtag"], #chat-fab';
   const FIL_ATTRS = ["placeholder", "aria-label", "title"];
   let filOn = false, filBusy = false;
   try { filOn = localStorage.getItem("csc-lang") === "fil"; } catch (err) {}

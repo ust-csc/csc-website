@@ -53,14 +53,14 @@ service firebase.storage {
       ]; }
 
     function accPath() { return /databases/(default)/documents/data/site/content/access; }
-    function list(name, start) {
+    function roleList(name, start) {
       return firestore.exists(accPath()) ? firestore.get(accPath()).data.value[name] : start;
     }
     function isStaff() {
-      return signedIn() && (me() in list('owners', startOwners())
-        || (atUst() && (me() in list('admins', startAdmins())
-          || me() in list('marketing', startMarketing())
-          || me() in list('comms', startComms()))));
+      return signedIn() && (me() in roleList('owners', startOwners())
+        || (atUst() && (me() in roleList('admins', startAdmins())
+          || me() in roleList('marketing', startMarketing())
+          || me() in roleList('comms', startComms()))));
     }
 
     match /uploads/{file} {
