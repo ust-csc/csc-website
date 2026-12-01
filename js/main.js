@@ -1039,7 +1039,12 @@
   };
   document.addEventListener("click", async e => {
     const b = e.target.closest(".reader-copy"); if (!b) return;
-    try { await navigator.clipboard.writeText(location.href); b.textContent = "Link copied"; } catch (err) { b.textContent = "Copy the address bar"; }
+    // a link with its own preview card in Messenger, Facebook and X (ustcsc.com/updates/?p=…)
+    const [r, sub] = location.hash.replace("#", "").split("/");
+    // ustcsc.com/updates/<post>/ opens that post (with its own card once a share page is made for it)
+    const share = ["updates", "latest"].includes(r) && sub ? `https://ustcsc.com/${r}/${encodeURIComponent(decodeURIComponent(sub))}/`
+      : ["updates", "latest", "events", "calendar"].includes(r) ? `https://ustcsc.com/${r}/` : location.href;
+    try { await navigator.clipboard.writeText(share); b.textContent = "Link copied"; } catch (err) { b.textContent = "Copy the address bar"; }
     setTimeout(() => { b.textContent = "Copy link"; }, 1800);
   });
   // photo viewer: every photo in the same story is one set, with previous / next,

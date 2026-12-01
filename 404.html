@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>UST Central Student Council</title>
+  <meta name="robots" content="noindex">
+  <script>
+    // links like ustcsc.com/updates/<post>/ for a post whose share page isn't made yet: open it on the site
+    (function () {
+      var parts = location.pathname.replace(/^\/+|\/+$/g, "").split("/");
+      var page = parts[0] || "", sub = parts[1] || "";
+      var withPost = { updates: 1, latest: 1 };
+      var known = { events: 1, calendar: 1, updates: 1, latest: 1, council: 1, services: 1, grievance: 1, redtag: 1, "lost-found": 1,
+        partners: 1, "tiger-trace": 1, downloads: 1, faqs: 1, directory: 1, promote: 1, privacy: 1, members: 1, admin: 1 };
+      var go = "/";
+      if (known[page]) go = "/#" + page + (withPost[page] && sub ? "/" + encodeURIComponent(decodeURIComponent(sub)) : "");
+      location.replace(go);
+    })();
+  </script>
+  <style>body{font:16px system-ui,sans-serif;background:#050342;color:#fff;display:grid;place-items:center;min-height:100vh;margin:0}a{color:#f8bc01}</style>
+</head>
+<body><p>This page moved. <a href="/">Go to the UST Central Student Council site</a></p></body>
+</html>

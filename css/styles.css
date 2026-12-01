@@ -2734,3 +2734,14 @@ body.te-on #chat-fab { bottom: 96px; }
 .promo-copy .btn + .promo-post { margin-left: .6rem; }
 .cal-links { display: flex; flex-wrap: wrap; gap: .4rem 1rem; margin: 0; }
 .cal-links:empty { display: none; }
+/* dark mode: big navy areas use a deep, calm navy (the brighter navy stays for buttons) */
+:root[data-theme="dark"] { --band: #12103f; }
+:root[data-theme="dark"] .page-head-accent { background: radial-gradient(900px 320px at 100% 0%, rgba(248,188,1,.09), transparent 60%), var(--band); border-bottom: 1px solid var(--line); }
+:root[data-theme="dark"] .hero-x, :root[data-theme="dark"] .latest-band, :root[data-theme="dark"] .cover-scrub, :root[data-theme="dark"] .banner-strip,
+:root[data-theme="dark"] .page-head-photo.has-photo { background-color: var(--band); }
+:root[data-theme="dark"] .ust-motto, :root[data-theme="dark"] .hr-card.is-featured, :root[data-theme="dark"] .hub-jump, :root[data-theme="dark"] .desk,
+:root[data-theme="dark"] .svc-feature, :root[data-theme="dark"] .faq-more, :root[data-theme="dark"] .bento .help:nth-child(1), :root[data-theme="dark"] .promo-ask,
+:root[data-theme="dark"] .pillars li { background: #1a1852; border-color: var(--line); }
+:root[data-theme="dark"] .bento .help:nth-child(1):hover, :root[data-theme="dark"] .svc-feature:hover { background: #211f62; }
+:root[data-theme="dark"] .trace-num, :root[data-theme="dark"] .trace-paws i, :root[data-theme="dark"] .trace-paws i::before, :root[data-theme="dark"] .trace-paws i::after { background: #262470; }
+:root[data-theme="dark"] .hero-x .o2 { opacity: .25; }
