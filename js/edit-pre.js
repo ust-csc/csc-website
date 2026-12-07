@@ -52,16 +52,16 @@ window.CSC_SETUP_OK = () => !!(window.claude && typeof window.claude.use === "fu
      runs as the preview copy, and cached here so it shows before the page draws. */
   const SHARED_CACHE = "csc-shared-content-v1";
   const COLLECTIONS = ["posts", "latest", "tigerTrace", "faqs", "downloads", "studentServices.foundItems", "members.processes", "studentServices.grievanceForm", "studentServices.lostFoundForm",
-    "writings", "announcements", "promos", "promoAsk", "advisories", "officers", "centralBoard", "adviser", "pastCouncils",
+    "writings", "announcements", "promos", "promoAsk", "advisories", "reforms", "gpoaPlan", "officers", "centralBoard", "adviser", "pastCouncils",
     "term", "tagline", "about.mission", "about.vision", "about.gpoa", "about.ebAbout", "about.cbAbout", "councilPhoto", "councilPhotoAlt", "home",
-    "serviceBoxes", "chat", "texts", "contact.main", "contact.location", "contact.lead", "contact.offices", "hashtags", "social", "lscDirectory", "calls",
+    "serviceBoxes", "chat", "texts", "hide", "contact.main", "contact.location", "contact.lead", "contact.offices", "hashtags", "social", "lscDirectory", "calls",
     "studentServices.grievanceEmail", "studentServices.redtagForm", "studentServices.lostFoundEmail", "studentServices.lostFoundIntro", "hr.email", "hr.intro",
     "ujrf.formUrl", "ujrf.orbitUrl", "ujrf.guidelinesUrl", "ujrf.hours", "ujrf.steps", "ujrf.checklist",
     "members.auth.allowlistSha256", "members.auth.oproSha256", "members.auth.officeSha256", "members.admin.ownerSha256", "members.admin.adminSha256", "members.admin.marketingSha256", "members.admin.commsSha256", "members.admin.promoSha256"];
   const clone = v => JSON.parse(JSON.stringify(v));
   const get = (obj, path) => path.split(".").reduce((o, k) => (o == null ? o : o[k]), obj);
   const BASE = {};
-  COLLECTIONS.forEach(c => { const v = get(D, c); BASE[c] = v === undefined ? (c === "writings" || c === "announcements" || c === "promos" || c === "advisories" || c === "pastCouncils" ? [] : "") : clone(v); });
+  COLLECTIONS.forEach(c => { const v = get(D, c); BASE[c] = v === undefined ? (c === "writings" || c === "announcements" || c === "promos" || c === "advisories" || c === "reforms" || c === "gpoaPlan" || c === "pastCouncils" ? [] : "") : clone(v); });
   // shared content must have the same shape as what data.js ships
   const valid = (c, v) => {
     const b = BASE[c];

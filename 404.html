@@ -12,7 +12,7 @@
       var page = parts[0] || "", sub = parts[1] || "";
       var withPost = { updates: 1, latest: 1 };
       var known = { events: 1, calendar: 1, updates: 1, latest: 1, council: 1, services: 1, grievance: 1, redtag: 1, "lost-found": 1,
-        partners: 1, "tiger-trace": 1, downloads: 1, faqs: 1, directory: 1, promote: 1, privacy: 1, members: 1, admin: 1 };
+        partners: 1, "tiger-trace": 1, reforms: 1, downloads: 1, faqs: 1, directory: 1, promote: 1, privacy: 1, members: 1, admin: 1 };
       var go = "/";
       if (known[page]) go = "/#" + page + (withPost[page] && sub ? "/" + encodeURIComponent(decodeURIComponent(sub)) : "");
       location.replace(go);

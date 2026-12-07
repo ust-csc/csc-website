@@ -106,6 +106,9 @@
     { k: "hidden", label: "Hide this position on the website", type: "check", hint: "Keeps the entry here in Admin but takes the card off The Council page, like for a vacant position." }];
   const LISTS = [
     /* ---- Access (owners only) ---- */
+    { key: "approvals", group: "Approvals", label: "Waiting for approval", kind: "approvals", adminOnly: true,
+      intro: "Changes that Marketing, Communications and Promoted events staff sent. Nothing they save goes live until the PRO or a PRO coordinator (Admin) or an owner approves it here. Check each change, then approve to publish it, or decline with a note they can see.",
+      fromData: () => ({}), toContent: () => ({}), fields: [] },
     { key: "access", group: "Access", label: "Members access", kind: "access",
       intro: "Who can open the Members hub and which parts of Admin they can use. Owners and Admin access see this tab.",
       fromData: () => { const A = D.members.auth || {}, M = D.members.admin || {};
@@ -177,8 +180,18 @@
       fromData: (X = D) => clone(X.texts && typeof X.texts === "object" ? X.texts : { en: {}, fil: {} }),
       toContent: v => ({ texts: v && typeof v === "object" ? v : { en: {}, fil: {} } }), fields: [] },
     /* ---- Council ---- */
+    { key: "hide", group: "Text", label: "Show or hide", kind: "object",
+      intro: "Hide whole pages or parts of a page from visitors without deleting anything. A hidden page leaves the menu, the footer and search, and visitors who open its link land on the home page. Signed-in staff can still open it, with a note. Untick to bring it back.",
+      fromData: (X = D) => { const h = X.hide || {}, o = {}; (h.pages || []).forEach(k => { o["p_" + k] = true; }); (h.sections || []).forEach(k => { o["s_" + k] = true; }); return o; },
+      toContent: v => { const H = window.CSC_HIDE_DEF || { PAGES: [], SECTIONS: [] };
+        return { hide: { pages: H.PAGES.map(p => p[0]).filter(k => v["p_" + k] === true), sections: H.SECTIONS.flatMap(g => g[1].map(x => x[0])).filter(k => v["s_" + k] === true) } }; },
+      fields: (() => { const H = window.CSC_HIDE_DEF || { PAGES: [], SECTIONS: [] };
+        return [{ k: "_hp", type: "heading", label: "Hide a whole page" },
+          ...H.PAGES.map(([k, label]) => ({ k: "p_" + k, label: `Hide ${label}`, type: "check" })),
+          ...H.SECTIONS.flatMap(([g, list]) => [{ k: "_h" + g, type: "heading", label: `Hide part of ${g === "Footer" ? "the footer" : g === "Latest and Calendar" ? "Latest or the Calendar" : g}` },
+            ...list.map(([k, label]) => ({ k: "s_" + k, label, type: "check" }))])]; })() },
     { key: "site", group: "Council", label: "Term & GPOA", kind: "object",
-      intro: "The academic year, the term's GPOA, and the council's mission and vision. These appear on the home page, The council page and the footer.",
+      intro: "The academic year, the term's GPOA, and the council's mission and vision. These appear on the home page, The council page and the footer. To track how far the GPOA is, use GPOA progress, the next tab.",
       fromData: (X = D) => ({ term: X.term || "", tagline: X.tagline || "", motto: (X.about.gpoa || {}).motto || "", pillars: clone((X.about.gpoa || {}).pillars || []),
         paragraphs: clone((X.about.gpoa || {}).paragraphs || []), mission: X.about.mission || "", vision: X.about.vision || "", ebAbout: X.about.ebAbout || "", cbAbout: X.about.cbAbout || "",
         councilPhoto: X.councilPhoto || "", councilPhotoAlt: X.councilPhotoAlt || "" }),
@@ -197,6 +210,19 @@
         { k: "cbAbout", label: "About the Central Board", type: "textarea", rows: 3, hint: "Shown under the Central Board heading on The Council page." },
         { k: "councilPhoto", label: "Council group photo", type: "image", shape: "cover", hint: "Shown behind the heading of The council page. A wide photo with faces in the upper half works best." },
         { k: "councilPhotoAlt", label: "Describe the group photo", hint: "Like The UST CSC Executive Board, A.Y. 2027-2028." }] },
+    { key: "gpoaPlan", group: "Council", path: "gpoaPlan", label: "GPOA progress", noun: "GPOA item", kind: "list", addTop: false,
+      intro: "The GPOA progress on The council page: each project or program in the General Plan of Action, and how far it is. The page adds up the percentages for the whole GPOA and for each pillar. Leave this empty to hide it.",
+      title: it => it.title, meta: it => [it.status || "Planned", it.status === "Ongoing" && it.progress !== "" && it.progress != null ? it.progress + "%" : "", it.pillar].filter(Boolean).join(" · "),
+      fields: [
+        { k: "title", label: "Project or program", req: 1, hint: "As written in the GPOA." },
+        { k: "pillar", label: "Pillar", hint: "One of the GPOA pillars in Term & GPOA, like Competence. Items are grouped and counted by pillar." },
+        { k: "status", label: "Status", type: "select", options: ["Planned", "Ongoing", "Done", "Not pursued"], req: 1, hint: "Done counts as 100%. Not pursued is listed but left out of the percentage." },
+        { k: "progress", label: "How far (ongoing only)", type: "number", hint: "0 to 100. Leave empty to count an ongoing item as halfway." },
+        { k: "lead", label: "Office in charge", hint: "Like Office of the Secretary or Committee on Education and Research." },
+        { k: "target", label: "When", hint: "The target, or when it was done, like 2nd term or March 2027." },
+        { k: "summary", label: "Short note", type: "textarea", maxWords: 30, rows: 2, hint: "Optional. Up to 30 words, like what is left to do." },
+        { k: "url", label: "Link", hint: "Optional. The post about it on this site (like #updates/ningning) or an https:// link." },
+      ] },
     { key: "officers", group: "Council", path: "officers", label: "Executive Board", noun: "officer", kind: "list",
       intro: "The Executive Board on The council page. An officer with an office gets a card that opens that office's coordinators and committees.",
       title: it => it.name, meta: it => (it.role || "") + (it.oic ? " · Officer-in-Charge" + (it.oicOther && it.otherRole ? ` (also ${it.otherRole})` : "") : "") + (it.hidden ? " · Hidden" : ""),
@@ -224,7 +250,8 @@
         { k: "motto", label: "GPOA motto" },
         { k: "adviser", label: "Adviser", type: "people" },
         { k: "officers", label: "Executive Board", type: "people" },
-        { k: "centralBoard", label: "Central Board", type: "people" }] },
+        { k: "centralBoard", label: "Central Board", type: "people" },
+        { k: "gpoaItems", label: "GPOA results", type: "lines", hint: "The term's GPOA progress, kept by Start a new term. One per line: Status | Pillar | Project, like Done | Competence | Ningning or Ongoing 60% | Compassion | Library drive." }] },
     /* ---- Posts ---- */
     { key: "posts", group: "Posts", path: "posts", label: "Projects, events & campaigns", noun: "post", kind: "list", addTop: true,
       intro: "Projects and events on the Updates page. Events also appear on the Events page, and the next one from today shows as Coming up. Each post opens on its own page with its photos. Announcements have their own section. To refer a student organization's event for Events around campus, use Promote your event (Events → Want your event featured?).",
@@ -351,6 +378,23 @@
         { k: "text", label: "Short text", type: "textarea" },
         { k: "url", label: "Where it goes", type: "url", req: 1, hint: "A page of this site like #grievance, #updates or #tiger-trace, or a full https:// link to another website (opens in a new tab)." },
         { k: "linkText", label: "Button text", hint: "Like Go to the Grievance desk. Leave empty for Learn more." }] },
+    { key: "reforms", group: "Posts", path: "reforms", label: "Reforms", noun: "reform", kind: "list", addTop: true,
+      intro: "The Reforms page: policy changes the council is pushing for, and where each one stands. Move a reform's status as it goes, and add a line to Progress each time something happens.",
+      title: it => it.title, meta: it => [it.status || "Proposed", it.area].filter(Boolean).join(" · "),
+      fields: [
+        { k: "title", label: "Reform", req: 1, hint: "What should change, like Extend library hours during exam week." },
+        { k: "status", label: "Status", type: "select", options: ["Proposed", "Under review", "Approved", "Implemented", "Not adopted"], req: 1, hint: "Proposed: drafted by the council. Under review: brought to the university office in charge. Approved: accepted, not yet in effect. Implemented: in effect for students." },
+        { k: "stoppedAt", label: "Stopped at (Not adopted only)", type: "select", values: [["", "Under review"], ["Proposed", "Proposed"], ["Approved", "Approved"]], hint: "For a reform that was not adopted: the step it reached." },
+        { k: "area", label: "Area", type: "select", options: ["Academics", "Student rights", "Student welfare", "Facilities", "Fees and finance", "Student services", "Governance", "Inclusivity", "Safety"] },
+        { k: "date", label: "Date proposed", type: "date" },
+        { k: "lead", label: "Led by", hint: "The CSC office or committee in charge, like Office of the Vice President." },
+        { k: "office", label: "Brought to", hint: "Optional. The university office reviewing it, like Office for Student Affairs." },
+        { k: "summary", label: "Summary", type: "textarea", req: 1, maxWords: 40, rows: 3, hint: "Shown on the card. Up to 40 words: what changes and who it helps." },
+        { k: "body", label: "Full proposal", type: "textarea", rich: 1, rows: 8, hint: "Optional. The why, the proposal and what students can expect. Leave a blank line between paragraphs." },
+        { k: "align", label: "Text alignment", type: "select", values: [["", "Justified"], ["left", "Left"], ["center", "Center"], ["right", "Right"]], hint: "How the text lines up when the reform is opened." },
+        { k: "updates", label: "Progress", type: "lines", hint: "One line per step, newest anywhere: date | what happened, like 2026-12-02 | Presented to the Office for Student Affairs. Shown as a timeline when the reform is opened." },
+        { k: "links", label: "More links", type: "links", hint: "Optional. The position paper, a survey, a related post or the memo. One per line, written as Label | link, up to 8." },
+      ] },
     { key: "tigerTrace", group: "Posts", path: "tigerTrace", label: "Tiger Trace", noun: "issue", kind: "list", addTop: true,
       intro: "One issue per month. The newest month shows as the latest issue.",
       title: it => it.title, meta: it => [it.issue ? "No. " + it.issue : "", it.month].filter(Boolean).join(" · "),
@@ -459,7 +503,8 @@
   const cleanField = (f, v) => {
     switch (f.type) {
       case "check": return v === true ? true : undefined;
-      case "number": { const n = Number(v); return Number.isFinite(n) && n > 0 ? Math.round(n) : (v === "" || v === undefined ? "" : ""); }
+      case "heading": return undefined;
+      case "number": { const n = Number(v); return v !== "" && v !== null && Number.isFinite(n) && n >= 0 ? Math.round(n) : (v === "" || v === undefined ? "" : ""); }
       case "lines": case "paras": return (Array.isArray(v) ? v : []).slice(0, 60).map(x => str(x)).filter(x => x.trim());
       case "people": return (Array.isArray(v) ? v : []).slice(0, 80).filter(p => p && typeof p === "object").map(p => ({ role: str(p.role, 200), name: str(p.name, 200) }));
       case "links": return (Array.isArray(v) ? v : []).slice(0, 8).filter(p => p && typeof p === "object").map(p => ({ label: str(p.label, 80).trim(), url: str(p.url, 500).trim() })).filter(p => p.url);
@@ -499,7 +544,7 @@
         <span>${b.map(x => esc(x.title) + ` <small class="muted">(${esc(x.who)})</small>`).join(", ")}</span></li>`).join("")}</ol></div>`;
   };
   const cleanValue = (L, v) => {
-    if (L.kind === "photos" || L.kind === "requests") return null;
+    if (L.kind === "photos" || L.kind === "requests" || L.kind === "approvals") return null;
     if (L.kind === "texts") {
       const o = { en: {}, fil: {} };
       if (!v || typeof v !== "object") return o;
@@ -639,6 +684,7 @@
         return wrap(`<select ${common}><option value="">Not part of a campaign</option>${opts.map(t => `<option value="${esc(t)}"${t === v ? " selected" : ""}>${esc(t)}</option>`).join("")}</select>`);
       }
       case "page": return wrap(`<select ${common}><option value="">No link</option>${PAGES.map(p => `<option value="${esc(p.v)}"${p.v === v ? " selected" : ""}>${esc(p.t)}</option>`).join("")}</select>`);
+      case "heading": return `<h4 class="admin-subh">${esc(f.label)}</h4>${f.hint ? `<p class="note admin-subnote">${esc(f.hint)}</p>` : ""}`;
       case "check": return `<label class="admin-check"><input type="checkbox" ${common}${v ? " checked" : ""}> ${esc(f.label)}</label>`;
       case "image": {
         const u = imgSrc(v || "");
@@ -724,6 +770,8 @@
           <label class="admin-check"><input type="checkbox" id="nt-clear" checked> Clear Executive Board and Central Board names and photos, and the group photo (positions stay)</label>
           <label class="admin-check"><input type="checkbox" id="nt-dir" checked> Clear each office's coordinators and committee members (committee names stay)</label>
           <label class="admin-check"><input type="checkbox" id="nt-adviser"> Clear the adviser too</label>
+          <label class="admin-check"><input type="checkbox" id="nt-gpoa" checked> Clear GPOA progress for the new GPOA (the results stay with this term in Past councils)</label>
+          <p class="note">Reforms carry over: they keep their status, since a reform often outlasts one term.</p>
         </div>
         <p class="admin-err" id="nt-err" hidden></p>
         <button type="button" class="btn btn-gold btn-sm" data-act="newterm">Prepare the new term</button>
@@ -794,9 +842,10 @@
         <div id="pp-body">${peopleHtml()}</div>
       </section>`;
   // menu names and icons for each group (the group keys themselves decide who sees them)
-  const GROUP_NAME = { Access: "People & access", Home: "Home page", "Contact & links": "Contact & links", Council: "The Council page", Posts: "Posts & updates", Promos: "Promoted events", Text: "Page text", "Members hub": "Members hub", Services: "Student services" };
+  const GROUP_NAME = { Approvals: "Approvals", Access: "People & access", Home: "Home page", "Contact & links": "Contact & links", Council: "The Council page", Posts: "Posts & updates", Promos: "Promoted events", Text: "Page text & show or hide", "Members hub": "Members hub", Services: "Student services" };
   const GI = d => `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="${d}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   const GROUP_ICON = {
+    Approvals: GI("M5 12.5 9.5 17 19 7.5M4 4h16v16H4z"),
     Access: GI("M16 19v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 17.5V19M10 10.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6M20 19v-1.5a3.5 3.5 0 0 0-2.5-3.35M15.5 4.6a3 3 0 0 1 0 5.8"),
     Home: GI("M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z"),
     Text: GI("M5 6V4.5h14V6M12 4.5V19.5M9 19.5h6"),
@@ -833,7 +882,7 @@
   document.addEventListener("input", e => { if (e.target.id === "admin-menufind") { menuQ = e.target.value; filterMenu(); } });
   // where each section shows on the site (opens in a new tab so unsaved work stays here)
   const VIEW_ON_SITE = { home: "#home", contact: "#directory", social: "#home", offices: "#directory", lsc: "#directory", site: "#council", officers: "#council", centralBoard: "#council", adviser: "#council", pastCouncils: "#council",
-    posts: "#updates", promos: "#events", promoAsk: "#events", promoRequests: "#promote", announcements: "#updates", writings: "#latest", advisories: "#updates", latest: "#home", tigerTrace: "#tiger-trace", processes: "#members", ujrf: "#members", faqs: "#faqs", downloads: "#downloads", grievance: "#services", services: "#services", calls: "#partners", found: "#lost-found" };
+    posts: "#updates", promos: "#events", promoAsk: "#events", promoRequests: "#promote", announcements: "#updates", writings: "#latest", advisories: "#updates", latest: "#home", tigerTrace: "#tiger-trace", reforms: "#reforms", gpoaPlan: "#council", processes: "#members", ujrf: "#members", faqs: "#faqs", downloads: "#downloads", grievance: "#services", services: "#services", calls: "#partners", found: "#lost-found" };
   const findQ = {};
   const applyFind = () => {
     const inp = $("#admin-find"); if (!inp) return;
@@ -845,13 +894,15 @@
     none.hidden = !(q && !shown); none.textContent = `Nothing matches “${inp.value.trim()}”.`;
   };
   document.addEventListener("input", e => { if (e.target.id === "admin-find") applyFind(); });
+  let apprStarted = false;
   const renderEditor = () => {
+    if (!apprStarted && mode === "live" && APR()) { apprStarted = true; setTimeout(() => { if (isFullNow()) loadApprovals(); else loadMine(); }, 0); }
     if (!canList(byKey[active])) { const first = LISTS.find(canList); if (!first) { tabsEl.innerHTML = ""; editorEl.innerHTML = '<p class="admin-empty">Your account has no Admin tabs.</p>'; return; } active = first.key; }
     const L = byKey[active], val = work[active];
     const hadFocus = document.activeElement && document.activeElement.id === "admin-menufind";
     tabsEl.innerHTML = tabsHtml(); filterMenu();
     if (hadFocus) { const f = $("#admin-menufind"); f.focus(); f.setSelectionRange(f.value.length, f.value.length); }
-    const info = L.kind === "photos" || L.kind === "requests" ? "" : shared[active] && shared[active].updatedAt
+    const info = L.kind === "photos" || L.kind === "requests" || L.kind === "approvals" ? "" : shared[active] && shared[active].updatedAt
       ? `<p class="note admin-saved" data-saved-by="${esc(shared[active].updatedBy || "")}">Last saved ${esc(when(shared[active].updatedAt))}<span class="admin-by"></span>.</p>`
       : `<p class="note">Showing the content built into the site files. Nothing has been saved here yet.</p>`;
     let body;
@@ -864,6 +915,8 @@
       body = textsHtml(val);
     } else if (L.kind === "requests") {
       body = requestsHtml();
+    } else if (L.kind === "approvals") {
+      body = approvalsHtml();
     } else if (L.kind === "object") {
       body = `<div class="admin-object">${fieldsHtml(L, val, "o")}</div>` + (L.key === "site" && isFullNow() ? newTermHtml() : "") + (L.key === "promoAsk" ? spotPlanHtml() : "");
     } else if (L.kind === "list") {
@@ -886,7 +939,7 @@
     }
     const view = VIEW_ON_SITE[L.key];
     const find = L.kind === "list" && val.length > 6 ? `<label class="admin-find"><span class="sr-only">Find in ${esc(L.label)}</span><input type="search" id="admin-find" placeholder="Find in ${esc(L.label.toLowerCase())}…" value="${esc(findQ[L.key] || "")}" autocomplete="off"></label>` : "";
-    editorEl.innerHTML = `<div class="admin-intro"><div class="admin-intro-top"><h2>${esc(L.label)}</h2>${view ? `<a class="admin-view" href="${view}" target="_blank" rel="noopener">See it on the site ↗</a>` : ""}</div><p>${esc(L.intro)}</p>${info}</div>${find}${body}`;
+    editorEl.innerHTML = `<div class="admin-intro"><div class="admin-intro-top"><h2>${esc(L.label)}</h2>${view ? `<a class="admin-view" href="${view}" target="_blank" rel="noopener">See it on the site ↗</a>` : ""}</div><p>${esc(L.intro)}</p>${info}${myApprovalHtml(L.key)}</div>${find}${body}`;
     applyFind();
     fillNames();
     refreshBar();
@@ -897,7 +950,10 @@
     const barEl = $("#admin-bar"); if (barEl) barEl.classList.toggle("is-clean", !d && !saving && !busy);
     discardBtn.disabled = !d || saving;
     saveBtn.disabled = !d || saving || busy > 0 || canWrite === false;
-    saveBtn.textContent = saving ? "Saving…" : busy ? "Uploading photo…" : mode === "live" ? "Save and publish" : "Save in this browser";
+    saveBtn.textContent = saving ? "Saving…" : busy ? "Uploading photo…" : mode === "live" ? (needsApproval() ? "Send for approval" : "Save and publish") : "Save in this browser";
+    const at = tabsEl.querySelector('[data-tab="approvals"]');
+    if (at) { let c = at.querySelector(".admin-count"); const n = (apprAll || []).filter(x => x.status === "pending").length;
+      if (n && !c) { at.insertAdjacentHTML("beforeend", `<span class="admin-count">${n}</span>`); } else if (c) { if (n) c.textContent = n; else c.remove(); } }
     $$("[data-tab]", tabsEl).forEach(b => {
       const k = b.dataset.tab, dot = b.querySelector(".admin-dot");
       if (isDirty(k) && !dot) b.insertAdjacentHTML("beforeend", '<span class="admin-dot" aria-label=" (unsaved)"></span>');
@@ -1051,7 +1107,7 @@
     const val = work[active];
     if (act.startsWith("ps-")) return;   // photo storage: handled below
     if (act.startsWith("tx-")) return;   // page text: handled below
-    if (act.startsWith("rq-")) return;   // event requests: handled below
+    if (act.startsWith("rq-") || act.startsWith("apr-")) return;   // event requests and approvals: handled below
     if (act.startsWith("acc-")) { accessAction(act, b); return; }
     if (act.startsWith("pp-")) { peopleAction(act, b); return; }
     if (act === "pick") { const inp = document.getElementById(b.dataset.pick); if (inp) inp.click(); return; }
@@ -1583,7 +1639,10 @@
     if (term === work.site.term) { err.textContent = "That's the current academic year. Type the new one."; err.hidden = false; $("#nt-term").focus(); return; }
     const pick = p => ({ role: (p.role || "") + (p.oic ? " (Officer-in-Charge" + (p.oicOther && p.otherRole ? `; also ${p.otherRole}` : "") + ")" : ""), name: p.name || "" });
     if ($("#nt-archive").checked) {
-      const entry = { term: work.site.term, motto: work.site.motto || "", adviser: work.adviser.filter(p => !p.hidden).map(pick), officers: work.officers.filter(p => !p.hidden).map(pick), centralBoard: work.centralBoard.filter(p => !p.hidden).map(pick) };
+      const gpLine = g => { const st = ["Planned", "Ongoing", "Done", "Not pursued"].includes(g.status) ? g.status : "Planned";
+        return [st === "Ongoing" && g.progress !== "" && g.progress != null && isFinite(Number(g.progress)) ? `Ongoing ${Math.round(Number(g.progress))}%` : st, String(g.pillar || "").replace(/\|/g, "/"), String(g.title || "").replace(/\|/g, "/")].join(" | "); };
+      const entry = { term: work.site.term, motto: work.site.motto || "", adviser: work.adviser.filter(p => !p.hidden).map(pick), officers: work.officers.filter(p => !p.hidden).map(pick), centralBoard: work.centralBoard.filter(p => !p.hidden).map(pick),
+        gpoaItems: (work.gpoaPlan || []).filter(g => g && g.title).map(gpLine) };
       work.pastCouncils = [entry, ...work.pastCouncils.filter(c => c.term !== entry.term)];
     }
     const TBA = "To be announced";
@@ -1598,10 +1657,11 @@
       (o.directory.committees || []).forEach(c => { c.members = []; });
     });
     if ($("#nt-adviser").checked) work.adviser.forEach(a => { a.name = TBA; a.photo = ""; });
+    if ($("#nt-gpoa").checked && work.gpoaPlan) work.gpoaPlan = [];
     work.site.term = term;
     if (motto) { work.site.motto = motto; work.site.tagline = motto; work.site.pillars = []; work.site.paragraphs = []; }
     rerender();
-    setStatus(`New term ${term} is ready to review. Check Executive Board, Central Board and Adviser, then press ${mode === "live" ? "Save and publish" : "Save"}. Nothing is live yet.`, "ok");
+    setStatus(`New term ${term} is ready to review. Check Executive Board, Central Board, Adviser and GPOA progress, then press ${mode === "live" ? "Save and publish" : "Save"}. Nothing is live yet.`, "ok");
     statusEl.scrollIntoView({ block: "center", behavior: "smooth" });
   };
 
@@ -1609,7 +1669,7 @@
   const problems = (L, val) => {
     const out = [];
     const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (L.kind === "access" || L.kind === "texts" || L.kind === "requests") return out;   // checked as each address is added; page text is cleaned instead
+    if (L.kind === "access" || L.kind === "texts" || L.kind === "requests" || L.kind === "approvals") return out;   // checked as each address is added; page text is cleaned instead
     const check = (it, at) => L.fields.forEach(f => {
       const v = getK(it, f.k);
       const empty = v === undefined || v === null || (Array.isArray(v) ? !v.length : String(v).trim() === "");
@@ -1744,7 +1804,7 @@
       const ok = await saveKeys(["promos"], { quiet: true });
       if (!ok) { work.promos = before; setStatus("Couldn't post it. Check your connection and try again.", "warn"); rerender(); return; }
       try { await R.decide(r.id, { status: "approved", decidedAt: Date.now(), decidedBy: whoAmI() }); } catch (err) {}
-      setStatus(`Posted “${r.title}” in Promoted events.`, "ok");
+      setStatus(ok === "sent" ? `Sent “${r.title}” to the PRO for final approval. It goes live once approved.` : `Posted “${r.title}” in Promoted events.`, "ok");
       reqs = null; rerender();
     }
     if (act === "rq-decline") {
@@ -1823,6 +1883,186 @@
     }
   };
 
+
+  /* ================= approvals =================
+     Only owners and Admin (the PRO and the PRO coordinators) publish directly. Anything that Marketing,
+     Communications or Promoted events staff save is sent to data/site/approvals and goes live only when
+     an owner or Admin approves it in Approvals → Waiting for approval. */
+  const APR = () => window.CSC_FIRE && window.CSC_FIRE.approvals && !(window.claude && typeof window.claude.use === "function") ? window.CSC_FIRE.approvals : null;
+  const needsApproval = () => mode === "live" && !isFullNow() && !!APR();
+  const myEmail = () => { const s = getAdmin(); return String((s && s.email && s.email !== "preview" && s.email) || (window.CSC_ACCESS && window.CSC_ACCESS.email) || "").toLowerCase(); };
+  let apprAll = null, apprBusy = false, apprMsg = "", apprMine = null;
+  const itemName = it => String((it && (it.title || it.name || it.q || it.label || it.group || it.heading || it.text)) || "").replace(/\s+/g, " ").trim().slice(0, 90);
+  const itemKey = it => JSON.stringify([itemName(it), (it && it.date) || ""]);
+  const flatList = v => Array.isArray(v) ? (v.length && v[0] && Array.isArray(v[0].items) ? v.flatMap(g => (g.items || []).map(x => Object.assign({ _g: g.group || "" }, x))) : v) : null;
+  // what changed between the live version and the one sent: added, edited, removed
+  const diffSummary = (L, before, after) => {
+    const out = [];
+    const a = flatList(before), b = flatList(after);
+    if (a && b) {
+      const am = new Map(a.map(it => [itemKey(it), JSON.stringify(it)])), bk = new Set(b.map(itemKey));
+      const gone = new Map(); a.forEach((it, i) => { if (!bk.has(itemKey(it))) gone.set(i, it); });
+      b.forEach((it, i) => {
+        const k = itemKey(it), nm = itemName(it) || "(untitled)";
+        if (!am.has(k)) {
+          // same spot as a removed item: a renamed or re-dated item, shown as one edit
+          if (gone.has(i)) { const old = itemName(gone.get(i)) || "(untitled)"; gone.delete(i); out.push({ t: "Edited", s: old === nm ? nm : old + " → " + nm }); }
+          else out.push({ t: "Added", s: nm });
+        } else if (am.get(k) !== JSON.stringify(it)) out.push({ t: "Edited", s: nm });
+      });
+      gone.forEach(it => out.push({ t: "Removed", s: itemName(it) || "(untitled)" }));
+      if (!out.length && JSON.stringify(a) !== JSON.stringify(b)) out.push({ t: "Edited", s: "the order of the list" });
+    } else if (before && after && typeof after === "object") {
+      const names = {}; (L.fields || []).forEach(f => { names[f.k] = f.label; });
+      Object.keys(Object.assign({}, before, after)).forEach(k => { if (JSON.stringify(before[k]) !== JSON.stringify(after[k])) out.push({ t: "Edited", s: names[k] || k }); });
+    } else if (JSON.stringify(before) !== JSON.stringify(after)) out.push({ t: "Edited", s: L.label });
+    return out.slice(0, 40);
+  };
+  // put a sent change on top of the live version: items keep any other approved edits made since
+  const mergeChange = (before, sent, now) => {
+    if (JSON.stringify(now) === JSON.stringify(before)) return clone(sent);
+    const a = Array.isArray(before) && !(before[0] && Array.isArray(before[0].items)) ? before : null;
+    if (!a || !Array.isArray(sent) || !Array.isArray(now)) return clone(sent);
+    const am = new Map(a.map(it => [itemKey(it), JSON.stringify(it)])), sk = new Set(sent.map(itemKey));
+    const out = now.filter(it => !(am.has(itemKey(it)) && !sk.has(itemKey(it))));
+    sent.forEach((it, i) => {
+      const k = itemKey(it); if (am.get(k) === JSON.stringify(it)) return;
+      const at = out.findIndex(x => itemKey(x) === k);
+      if (at >= 0) out[at] = clone(it); else out.splice(Math.min(i, out.length), 0, clone(it));
+    });
+    return out;
+  };
+  const liveValue = k => { const L = byKey[k]; return shared[k] ? clone(shared[k].value) : cleanValue(L, L.fromData()); };
+  const apprId = async (k, email) => k + "-" + (await sha256(email)).slice(0, 12);
+  const sendForApproval = async (keys, opts = {}) => {
+    const A = APR(); const email = myEmail();
+    if (!A || !email) { setStatus("Sign in again to send changes for approval.", "warn"); return false; }
+    for (const k of keys) { const p = problems(byKey[k], work[k]); if (p.length) { showProblems(byKey[k], p); return false; } }
+    saving = true; refreshBar();
+    const sent = [];
+    try {
+      for (const k of keys) {
+        const L = byKey[k], value = cleanValue(L, work[k]), before = liveValue(k);
+        const summary = diffSummary(L, before, value);
+        if (!summary.length) { base[k] = JSON.stringify(work[k]); continue; }
+        const id = await apprId(k, email);
+        const rec = { key: k, label: L.label, value, baseValue: before, baseAt: (shared[k] && shared[k].updatedAt) || 0,
+          by: email, byName: ((getAdmin() || {}).name || "").slice(0, 80), at: Date.now(), status: "pending", summary };
+        if (JSON.stringify(rec).length > 900000) throw Object.assign(new Error("big"), { code: "too_big", list: L.label });
+        await A.send(id, rec);
+        apprMine = Object.assign({}, apprMine || {}, { [k]: Object.assign({ id }, rec) });
+        base[k] = JSON.stringify(work[k]);
+        sent.push(L.label);
+      }
+      if (!opts.quiet) setStatus(sent.length ? `Sent for approval: ${sent.join(", ")}. It goes live once the PRO or a PRO coordinator approves it.` : "Nothing changed, so nothing was sent.", "ok");
+    } catch (err) {
+      const code = err && err.code;
+      if (code === "too_big") setStatus(`${err.list} is too large to send. Photos stored inside it are the usual cause: remove some or use smaller ones.`, "warn");
+      else if (code === "permission_denied") setStatus("Couldn't send for approval: the site didn't accept your sign-in. Ask the PRO to publish the newest Firebase rules, then sign out and in again.", "warn");
+      else setStatus("Couldn't send for approval. Check your connection and try again.", "warn");
+      saving = false; if (!opts.quiet) rerender(); else refreshBar();
+      return false;
+    }
+    saving = false; if (!opts.quiet) rerender(); else refreshBar();
+    return sent.length ? "sent" : true;
+  };
+  const loadMine = async () => {
+    const A = APR(), email = myEmail(); if (!A || !email || isFullNow()) return;
+    try { const list = await A.mine(email); apprMine = {}; list.forEach(r => { if (r.key) apprMine[r.key] = r; }); rerender(); } catch (err) { apprMine = {}; }
+  };
+  const loadApprovals = async () => {
+    const A = APR(); if (!A || apprBusy || !isFullNow()) return;
+    apprBusy = true; apprMsg = "";
+    try { apprAll = await A.all(); }
+    catch (err) { apprAll = apprAll || []; apprMsg = err && err.code === "permission_denied" ? "The site didn't accept your sign-in for reading approvals. Publish the newest Firebase rules, then sign out and in again." : "Approvals couldn't load. Check your connection and try again."; }
+    finally { apprBusy = false; if (active === "approvals") rerender(); else refreshBar(); }
+  };
+  const apprDate = t => t ? new Date(t).toLocaleString("en-PH", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
+  // the note a staff member sees on a section they sent
+  const myApprovalHtml = k => {
+    if (!apprMine || !apprMine[k] || isFullNow()) return "";
+    const r = apprMine[k];
+    if (r.status === "pending") return `<div class="apr-mine is-pending"><strong>Waiting for approval.</strong> You sent changes here ${esc(apprDate(r.at))}. They go live once the PRO or a PRO coordinator approves them.
+      <div class="apr-mine-acts"><button type="button" class="admin-mini" data-act="apr-open">Open what you sent</button><button type="button" class="admin-mini admin-danger" data-act="apr-withdraw">Withdraw</button></div></div>`;
+    if (r.status === "declined") return `<div class="apr-mine is-declined"><strong>Not approved.</strong>${r.note ? ` Note: “${esc(r.note)}”` : ""} (${esc(apprDate(r.decidedAt))})
+      <div class="apr-mine-acts"><button type="button" class="admin-mini" data-act="apr-open">Open what you sent, to fix it</button><button type="button" class="admin-mini" data-act="apr-dismiss">Dismiss</button></div></div>`;
+    if (r.status === "approved") return `<div class="apr-mine is-approved"><strong>Approved and published</strong> ${esc(apprDate(r.decidedAt))}.
+      <div class="apr-mine-acts"><button type="button" class="admin-mini" data-act="apr-dismiss">Dismiss</button></div></div>`;
+    return "";
+  };
+  const approvalsHtml = () => {
+    if (!APR()) return '<div class="admin-object"><p>Approvals work on the site\'s own address, ustcsc.com. In this copy, saves publish directly.</p></div>';
+    if (!apprAll) { loadApprovals(); return '<div class="admin-object"><p>Loading approvals…</p></div>'; }
+    const pending = apprAll.filter(r => r.status === "pending").sort((a, b) => (a.at || 0) - (b.at || 0));
+    const done = apprAll.filter(r => r.status !== "pending").sort((a, b) => (b.decidedAt || 0) - (a.decidedAt || 0)).slice(0, 20);
+    const preview = r => {
+      const L = byKey[r.key]; const b = flatList(r.value), a = flatList(r.baseValue);
+      if (!L || !b) return "";
+      const am = new Map((a || []).map(it => [itemKey(it), JSON.stringify(it)]));
+      const changed = b.filter(it => am.get(itemKey(it)) !== JSON.stringify(it)).slice(0, 6);
+      return changed.length ? `<div class="apr-items">${changed.map(it => `
+        <div class="apr-item">${it.image ? `<img src="${esc(imgSrc(it.image))}" data-fsimg="${esc(it.image)}" alt="">` : ""}
+          <div><strong>${esc(itemName(it) || "(untitled)")}</strong>${it.date ? ` <small>${esc(it.date)}${it.endDate ? " to " + esc(it.endDate) : ""}</small>` : ""}
+          ${it.summary || it.text || it.a ? `<p>${esc(plainTxt(String(it.summary || it.text || it.a)).slice(0, 220))}</p>` : ""}</div></div>`).join("")}</div>` : "";
+    };
+    const card = r => {
+      const L = byKey[r.key];
+      const moved = shared[r.key] && (shared[r.key].updatedAt || 0) > (r.baseAt || 0);
+      return `<div class="admin-object apr-card">
+        <h3>${esc((L && L.label) || r.label || r.key)}</h3>
+        <p class="rq-meta">From ${esc(r.byName ? r.byName + " (" + r.by + ")" : r.by)} · sent ${esc(apprDate(r.at))}</p>
+        <ul class="apr-sum">${(r.summary || []).map(x => `<li><span class="apr-t is-${esc(String(x.t).toLowerCase())}">${esc(x.t)}</span> ${esc(x.s)}</li>`).join("")}</ul>
+        ${preview(r)}
+        ${moved ? '<p class="note apr-warn">This section was changed after this was sent. Approving adds these changes on top of the current version.</p>' : ""}
+        ${r.status === "pending" ? `<label class="admin-field"><span class="admin-label">Note to the sender if you decline</span><input type="text" id="apr-note-${esc(r.id)}" maxlength="300"></label>
+        <div class="admin-item-actions"><button type="button" class="btn btn-primary btn-sm" data-act="apr-approve" data-id="${esc(r.id)}">Approve and publish</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-act="apr-decline" data-id="${esc(r.id)}">Decline</button></div>` : ""}
+      </div>`;
+    };
+    return (apprMsg ? `<p class="admin-empty">${esc(apprMsg)}</p>` : "") +
+      `<div class="admin-item-actions"><button type="button" class="admin-mini" data-act="apr-refresh">Refresh</button></div>` +
+      (pending.length ? pending.map(card).join("") : '<p class="admin-empty">Nothing is waiting for approval.</p>') +
+      (done.length ? `<h3 class="apr-done-h">Recently decided</h3><ul class="apr-done">${done.map(r => `<li><strong>${esc(r.label || r.key)}</strong> from ${esc(r.byName || r.by)} · <span class="apr-t is-${r.status === "approved" ? "added" : "removed"}">${r.status === "approved" ? "Approved" : "Declined"}</span> ${esc(apprDate(r.decidedAt))}${r.decidedBy ? " by " + esc(r.decidedBy) : ""}${r.note ? ` · “${esc(r.note)}”` : ""}</li>`).join("")}</ul>` : "");
+  };
+  const plainTxt = t => String(t || "").replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/[*#>_]/g, "").replace(/\s+/g, " ").trim();
+  document.addEventListener("click", async e => {
+    const b = e.target.closest('#admin-editor [data-act^="apr-"]'); if (!b) return;
+    const A = APR(); const act = b.dataset.act;
+    if (act === "apr-refresh") { apprAll = null; rerender(); return; }
+    // staff: their own sent change
+    if (act === "apr-open" || act === "apr-withdraw" || act === "apr-dismiss") {
+      const r = apprMine && apprMine[active]; if (!r) return;
+      if (act === "apr-open") { work[active] = clone(r.value); rerender(); setStatus("This is what you sent. Change it if needed, then press Send for approval again: it replaces what's waiting.", "ok"); return; }
+      if (act === "apr-withdraw" && !confirmTwice(b, "Click again to withdraw")) return;
+      try { if (A) await A.remove(r.id); delete apprMine[active]; rerender(); setStatus(act === "apr-withdraw" ? "Withdrawn. Nothing from it went live." : "Dismissed.", "ok"); }
+      catch (err) { setStatus("Couldn't do that. Check your connection and try again.", "warn"); }
+      return;
+    }
+    // approvers
+    if (!isFullNow() || !A || !apprAll) return;
+    const r = apprAll.find(x => x.id === b.dataset.id); if (!r) return;
+    const L = byKey[r.key];
+    if (act === "apr-approve") {
+      if (!L) { setStatus("This section isn't in this version of Admin. Upload the newest site files.", "warn"); return; }
+      if (isDirty(r.key)) { setStatus(`You have unsaved changes in ${L.label}. Save or discard them first, then approve.`, "warn"); return; }
+      b.disabled = true; b.textContent = "Publishing…";
+      const before = clone(work[r.key]);
+      work[r.key] = mergeChange(r.baseValue, r.value, liveValue(r.key));
+      const ok = await saveKeys([r.key], { quiet: true });
+      if (ok !== true) { work[r.key] = before; b.disabled = false; b.textContent = "Approve and publish"; setStatus("Couldn't publish it. Check your connection and try again.", "warn"); rerender(); return; }
+      try { await A.decide(r.id, { status: "approved", decidedAt: Date.now(), decidedBy: whoAmI() }); } catch (err) {}
+      apprAll = null; rerender(); setStatus(`Approved and published: ${L.label} from ${r.byName || r.by}.`, "ok");
+    }
+    if (act === "apr-decline") {
+      if (!confirmTwice(b, "Click again to decline")) return;
+      const note = ((document.getElementById("apr-note-" + r.id) || {}).value || "").trim().slice(0, 300);
+      b.disabled = true;
+      try { await A.decide(r.id, { status: "declined", note, decidedAt: Date.now(), decidedBy: whoAmI() }); setStatus(`Declined. ${r.byName || r.by} sees it as not approved${note ? ", with your note" : ""}.`, "ok"); }
+      catch (err) { setStatus("Couldn't decline it. Check your connection and try again.", "warn"); }
+      apprAll = null; rerender();
+    }
+  });
+
   /* ================= saving ================= */
   const clearInlineEdits = L => {
     if (!E || !E.store) return;
@@ -1833,6 +2073,7 @@
   };
   const saveKeys = async (keys, opts = {}) => {
     if (!keys.length || saving || busy) return false;
+    if (needsApproval()) return sendForApproval(keys, opts);
     let ok = false;
     for (const k of keys) { const p = problems(byKey[k], work[k]); if (p.length) { showProblems(byKey[k], p); return; } }
     saving = true; refreshBar();
@@ -2024,6 +2265,7 @@
   const signoutBtn = $("#admin-signout");
   signoutBtn.addEventListener("click", () => {
     if (anyDirty() && !confirmTwice(signoutBtn, "Unsaved changes. Click again to sign out")) return;
+    apprStarted = false; apprMine = null; apprAll = null;
     signoutBtn.textContent = "Sign out of Admin";
     setAdmin(null);
     try { google.accounts.id.disableAutoSelect(); } catch (err) {}

@@ -10,6 +10,7 @@ window.CSC_FIL = {
   "Updates": "Balita",
   "Latest": "Pinakabago",
   "Events": "Kaganapan",
+  "Reforms": "Mga Reporma",
   "Downloads": "Mga Download",
   "The Council": "Ang Konseho",
   "Search the site": "Maghanap sa site",

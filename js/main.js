@@ -123,7 +123,19 @@
   const GALLERY_MAX = 4;   // plus the main photo: 5 photos per story
   const gal = it => ((it && it.gallery) || []).slice(0, GALLERY_MAX);
   const dp = path => ` data-path="${path}"`;
-  const sampleTag = () => "";   // sample entries were removed; kept so older saved items still render
+  // A.Y. tag on posts from earlier terms (the academic year runs August to July)
+  const ayOf = it => {
+    const d = String((it && (it.date || (it.month ? it.month + "-01" : ""))) || ""), m = d.match(/^(\d{4})-(\d{2})/);
+    if (!m) return "";
+    const y = +m[1], start = +m[2] >= 8 ? y : y - 1;
+    return `A.Y. ${start}-${start + 1}`;
+  };
+  const ayNow = () => {
+    const m = String(D.term || "").match(/(\d{4})\D+(\d{4})/);
+    if (m) return `A.Y. ${m[1]}-${m[2]}`;
+    const t = new Date(); return ayOf({ date: `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-01` });
+  };
+  const sampleTag = it => { const a = ayOf(it); return a && a !== ayNow() ? `<span class="tag tag-ay" title="Posted by the council of ${a}">${a}</span>` : ""; };
 
   /* ---------- simple bindings ---------- */
   const renderBinds = () => {
@@ -873,17 +885,27 @@
     renderPast();
   };
   /* past councils (archived by Admin → Start a new term) */
+  // the term's GPOA results, kept as lines: Status | Pillar | Project
+  const pastGpoa = c => {
+    const items = (Array.isArray(c.gpoaItems) ? c.gpoaItems : []).map(l => String(l || "").split("|").map(x => x.trim())).filter(x => x.length && x[x.length - 1])
+      .map(x => { const st = x[0] || "Planned", m = st.match(/^ongoing\s*(\d+)/i); return { st: /^done/i.test(st) ? "Done" : /^ongoing/i.test(st) ? "Ongoing" : /^not/i.test(st) ? "Not pursued" : "Planned", p: /^done/i.test(st) ? 100 : m ? Math.min(99, +m[1]) : /^ongoing/i.test(st) ? 50 : 0, pillar: x.length > 2 ? x[1] : "", title: x[x.length - 1] }; });
+    if (!items.length) return "";
+    const live = items.filter(i => i.st !== "Not pursued"), pct = live.length ? Math.round(live.reduce((t, i) => t + i.p, 0) / live.length) : 0;
+    return `<div class="past-gpoa"><h3 class="h-sub">GPOA results: ${pct}% done</h3><p class="muted">${items.filter(i => i.st === "Done").length} of ${live.length} done</p>
+      <details class="past-gp-more"><summary>See the GPOA items (${items.length})</summary><ul class="past-gp">${items.map(i => `<li class="is-${slugify(i.st)}"><span class="gp-st">${esc(i.st === "Ongoing" ? `Ongoing ${i.p}%` : i.st)}</span><strong>${esc(i.title)}</strong>${i.pillar ? `<small class="muted">${esc(i.pillar)}</small>` : ""}</li>`).join("")}</ul></details></div>`;
+  };
   const renderPast = () => {
     const list = (D.pastCouncils || []).filter(c => c && c.term);
     $("#past-wrap").hidden = !list.length;
     const rows = arr => (arr || []).filter(p => p && (p.name || p.role)).map(p => `<li><span class="role">${esc(p.role || "")}</span><strong>${esc(p.name || "")}</strong></li>`).join("");
     $("#past-councils").innerHTML = list.map(c => `
       <details class="past">
-        <summary><strong>${esc(c.term)}</strong>${c.motto ? `<span class="muted">${esc(c.motto)}</span>` : ""}</summary>
+        <summary><strong>${esc(c.term)}</strong>${c.motto ? `<span class="muted">${esc(c.motto)}</span>` : ""}<span class="past-more" aria-hidden="true"><span class="pm-open">See more</span><span class="pm-close">See less</span></span></summary>
         <div class="past-body">
           ${(c.adviser || []).length ? `<div><h3 class="h-sub">Adviser</h3><ul class="past-people">${rows(c.adviser)}</ul></div>` : ""}
           ${(c.officers || []).length ? `<div><h3 class="h-sub">Executive Board</h3><ul class="past-people">${rows(c.officers)}</ul></div>` : ""}
           ${(c.centralBoard || []).length ? `<div><h3 class="h-sub">Central Board</h3><ul class="past-people">${rows(c.centralBoard)}</ul></div>` : ""}
+          ${pastGpoa(c)}
         </div>
       </details>`).join("");
   };
@@ -1048,7 +1070,8 @@
     const [r, sub] = location.hash.replace("#", "").split("/");
     // ustcsc.com/updates/<post>/ opens that post (with its own card once a share page is made for it)
     const share = ["updates", "latest"].includes(r) && sub ? `https://ustcsc.com/${r}/${encodeURIComponent(decodeURIComponent(sub))}/`
-      : ["updates", "latest", "events", "calendar"].includes(r) ? `https://ustcsc.com/${r}/` : location.href;
+      : r === "reforms" && sub ? `https://ustcsc.com/#reforms/${sub}`
+      : ["updates", "latest", "events", "calendar", "reforms"].includes(r) ? `https://ustcsc.com/${r}/` : location.href;
     try { await navigator.clipboard.writeText(share); b.textContent = "Link copied"; } catch (err) { b.textContent = "Copy the address bar"; }
     setTimeout(() => { b.textContent = "Copy link"; }, 1800);
   });
@@ -1200,7 +1223,7 @@
     return `<li class="adv-item${a.pinned ? " is-pinned" : ""}">
       <div class="adv-date" aria-hidden="true"><span>${mon}</span><strong>${d || ""}</strong><small>${y || ""}</small></div>
       <div class="adv-body">
-        <p class="adv-meta">${a.pinned ? '<span class="adv-pin">Pinned</span>' : ""}<span class="tag">${esc(a.category || "General")}</span>${a.number ? `<span class="adv-no">${esc(a.number)}</span>` : ""}<time datetime="${esc(a.date || "")}">${esc(fmtDate(a.date || ""))}</time></p>
+        <p class="adv-meta">${a.pinned ? '<span class="adv-pin">Pinned</span>' : ""}<span class="tag">${esc(a.category || "General")}</span>${sampleTag(a)}${a.number ? `<span class="adv-no">${esc(a.number)}</span>` : ""}<time datetime="${esc(a.date || "")}">${esc(fmtDate(a.date || ""))}</time></p>
         <h3>${esc(a.title)}</h3>
         ${a.summary ? `<p>${esc(a.summary)}</p>` : ""}
         ${u && u !== "#" ? `<p class="adv-link"><a href="${esc(u)}"${ext ? ' target="_blank" rel="noopener"' : ""}>Read the full advisory${ext ? " ↗" : ""}</a></p>` : ""}
@@ -1453,6 +1476,158 @@
     if (y) y.hidden = none;
   };
   renderTraceAll();
+
+  /* ---------- reforms: what the council is pushing for, and where each stands (Admin → Reforms) ---------- */
+  const RF_STEPS = ["Proposed", "Under review", "Approved", "Implemented"];
+  const RF_ALL = [...RF_STEPS, "Not adopted"];
+  let rfFilter = "All";
+  const rfList = () => (D.reforms || []).filter(r => r && r.title);
+  const rfIds = () => idsFor(rfList());
+  const rfStatus = r => RF_ALL.includes(r.status) ? r.status : "Proposed";
+  const rfClass = st => "is-" + slugify(st);
+  // the four steps, filled up to where the reform is
+  const rfTrack = (r, big) => {
+    const st = rfStatus(r), at = RF_STEPS.indexOf(st), stopped = st === "Not adopted";
+    const reached = stopped ? Math.max(0, RF_STEPS.indexOf(r.stoppedAt || "Under review")) : at;
+    return `<ol class="rf-track${big ? " rf-track-big" : ""}${stopped ? " is-stopped" : ""}" aria-label="Status: ${esc(st)}">${RF_STEPS.map((s, i) =>
+      `<li class="${i < reached || (i === reached && !stopped) ? "is-done" : ""}${i === reached ? " is-now" : ""}"${i === reached ? ' aria-current="step"' : ""}><span>${esc(i === reached && stopped ? "Not adopted" : s)}</span></li>`).join("")}</ol>`;
+  };
+  // progress notes, one per line: 2026-12-02 | Met with the Office for Student Affairs
+  const rfUpdates = r => (Array.isArray(r.updates) ? r.updates : String(r.updates || "").split("\n")).map(l => String(l || "").trim()).filter(Boolean).map(l => {
+    const i = l.indexOf("|"); const d = i > -1 ? l.slice(0, i).trim() : "", t = i > -1 ? l.slice(i + 1).trim() : l;
+    return { d, t, when: /^\d{4}-\d{2}-\d{2}$/.test(d) ? fmtDate(d) : d };
+  }).sort((a, b) => /^\d{4}-/.test(a.d) && /^\d{4}-/.test(b.d) ? b.d.localeCompare(a.d) : 0);
+  const rfLast = r => { const u = rfUpdates(r)[0]; return u && /^\d{4}-/.test(u.d) ? u.d : (r.date || ""); };
+  const renderReforms = () => {
+    const list = rfList(), ids = rfIds(), f = $("#rf-filters"), g = $("#rf-list"); if (!g) return;
+    const count = st => list.filter(r => rfStatus(r) === st).length;
+    const chips = ["All", ...RF_ALL.filter(st => st !== "Not adopted" || count(st))];
+    if (!chips.includes(rfFilter)) rfFilter = "All";
+    f.innerHTML = chips.map(c => `<button type="button" class="chip${c === rfFilter ? " is-active" : ""}" data-rf="${esc(c)}" aria-pressed="${c === rfFilter}">${esc(c)} <span class="rf-n">${c === "All" ? list.length : count(c)}</span></button>`).join("");
+    f.hidden = !list.length;
+    const order = st => ({ "Under review": 0, Approved: 1, Proposed: 2, Implemented: 3, "Not adopted": 4 })[st];
+    const shown = list.map((r, i) => ({ r, id: ids[i], k: (D.reforms || []).indexOf(r) }))
+      .filter(x => rfFilter === "All" || rfStatus(x.r) === rfFilter)
+      .sort((a, b) => order(rfStatus(a.r)) - order(rfStatus(b.r)) || String(rfLast(b.r)).localeCompare(String(rfLast(a.r))));
+    g.innerHTML = shown.map(({ r, id, k }) => { const last = rfLast(r); return `
+      <a class="rf-card ${rfClass(rfStatus(r))}" href="#reforms/${esc(id)}">
+        <span class="rf-top"><span class="rf-status">${esc(rfStatus(r))}</span>${r.area ? `<span class="tag">${esc(r.area)}</span>` : ""}</span>
+        <strong class="rf-title"${dp(`reforms.${k}.title`)}>${esc(r.title)}</strong>
+        <span class="rf-sum"${dp(`reforms.${k}.summary`)}>${esc(plainText(r.summary || ""))}</span>
+        ${rfTrack(r)}
+        <span class="rf-foot">${[r.lead ? "Led by " + esc(r.lead) : "", last ? "Updated " + esc(fmtDate(last)) : ""].filter(Boolean).join(" · ")}<span class="rf-go" aria-hidden="true">→</span></span>
+      </a>`; }).join("");
+    const e = $("#rf-empty");
+    e.hidden = !!shown.length;
+    e.textContent = list.length ? `No reforms are ${rfFilter.toLowerCase()} at the moment.` : "There are no reforms posted at the moment.";
+    $(".rf-legend") && ($(".rf-legend").hidden = !list.length);
+    rfOpen();
+  };
+  const rfOpen = () => {
+    const [r0, sub] = location.hash.replace("#", "").split("/"), rd = $("#rf-reader"), ix = $("#rf-index"); if (!rd) return;
+    if (r0 !== "reforms" || !sub) { rd.hidden = true; ix.hidden = false; return; }
+    const list = rfList(), i = rfIds().indexOf(decodeURIComponent(sub)), r = list[i];
+    if (!r) { rd.hidden = true; ix.hidden = false; return; }
+    const k = (D.reforms || []).indexOf(r), ups = rfUpdates(r), st = rfStatus(r);
+    rd.innerHTML = `
+      <article class="reader rf-reader" data-title="${esc(r.title)}">
+        <a class="reader-back" href="#reforms">← All reforms</a>
+        <p class="eyebrow">Reform${r.area ? " · " + esc(r.area) : ""}</p>
+        <h2 class="reader-title"${dp(`reforms.${k}.title`)}>${esc(r.title)}</h2>
+        <p class="reader-meta">${[r.lead ? "Led by " + esc(r.lead) : "", r.office ? "Brought to " + esc(r.office) : "", r.date ? "Proposed " + esc(fmtDate(r.date)) : ""].filter(Boolean).join(" · ")}</p>
+        <div class="rf-now ${rfClass(st)}"><span class="rf-status">${esc(st)}</span>${rfTrack(r, true)}</div>
+        <div class="reader-body${["left", "center", "right"].includes(r.align) ? " al-" + r.align : ""}" data-fold>${richText(r.body) || paras(plainText(r.summary))}</div>
+        ${ups.length ? `<section class="rf-updates" aria-label="Progress"><h3>Progress</h3><ol>${ups.map(u => `<li>${u.when ? `<time>${esc(u.when)}</time>` : ""}<span>${esc(u.t)}</span></li>`).join("")}</ol></section>` : ""}
+        ${moreLinksHtml(r)}
+        <div class="reader-actions">
+          <button type="button" class="btn btn-ghost btn-sm reader-copy">Copy link</button>
+          <a class="btn btn-primary btn-sm" href="#reforms">All reforms</a>
+        </div>
+      </article>`;
+    rd.hidden = false; ix.hidden = true;
+  };
+  $("#rf-filters") && $("#rf-filters").addEventListener("click", e => { const b = e.target.closest("[data-rf]"); if (!b) return; rfFilter = b.dataset.rf; renderReforms(); });
+  addEventListener("hashchange", () => { if (location.hash.replace("#", "").split("/")[0] === "reforms") rfOpen(); });
+  renderReforms();
+
+  /* ---------- GPOA progress on The council page (Admin → Council → GPOA progress) ---------- */
+  const GP_ST = ["Planned", "Ongoing", "Done", "Not pursued"];
+  let gpFilter = "All";
+  const gpItems = () => (D.gpoaPlan || []).filter(g => g && g.title);
+  const gpStatus = g => GP_ST.includes(g.status) ? g.status : "Planned";
+  const gpPct = g => { const st = gpStatus(g); if (st === "Done") return 100; if (st !== "Ongoing") return 0; const n = Number(g.progress); return isFinite(n) && g.progress !== "" && g.progress != null ? Math.max(1, Math.min(99, Math.round(n))) : 50; };
+  const gpKey = s => String(s || "").trim().toLowerCase();
+  const gpSum = list => {
+    const live = list.filter(g => gpStatus(g) !== "Not pursued");
+    const pct = live.length ? Math.round(live.reduce((t, g) => t + gpPct(g), 0) / live.length) : 0;
+    const n = st => list.filter(g => gpStatus(g) === st).length;
+    return { pct, done: n("Done"), ongoing: n("Ongoing"), planned: n("Planned"), dropped: n("Not pursued"), total: live.length,
+      donePct: live.length ? n("Done") / live.length * 100 : 0, ongPct: live.length ? live.filter(g => gpStatus(g) === "Ongoing").reduce((t, g) => t + gpPct(g), 0) / live.length : 0 };
+  };
+  const gpBar = (S, big) => `<span class="gp-bar${big ? " gp-bar-big" : ""}" role="img" aria-label="${S.pct}% done"><i class="gp-done" style="width:${S.donePct.toFixed(1)}%"></i><i class="gp-ong" style="width:${S.ongPct.toFixed(1)}%"></i></span>`;
+  const gpPillars = list => {
+    const names = (D.about.gpoa.pillars || []).map(String);
+    list.forEach(g => { const p = String(g.pillar || "").trim(); if (p && !names.some(x => gpKey(x) === gpKey(p))) names.push(p); });
+    if (list.some(g => !String(g.pillar || "").trim())) names.push("Other");
+    return names.filter(nm => list.some(g => gpKey(g.pillar || "Other") === gpKey(nm)));
+  };
+  const renderGpoaProgress = () => {
+    const wrap = $("#gpoa-progress"); if (!wrap) return;
+    const list = gpItems(); wrap.hidden = !list.length; $("#gp-jump").hidden = !list.length;
+    if (!list.length) {
+      // only Admin sees the empty section, with where to fill it in
+      const A = window.CSC_ACCESS || {};
+      if (A.owner || A.admin) {
+        wrap.hidden = false;
+        $("#gp-top").innerHTML = `<p class="gp-empty">No GPOA items yet. Add them in <a href="#admin">Admin → Council → GPOA progress</a>. Visitors won't see this section until the first item is added. Only Admin sees this note.</p>`;
+        $("#gp-filters").innerHTML = ""; $("#gp-list").innerHTML = "";
+      }
+      return;
+    }
+    const all = gpSum(list), pills = gpPillars(list);
+    $("#gp-top").innerHTML = `
+      <div class="gp-overall">
+        <p class="gp-pct"><strong>${all.pct}%</strong><span>of the GPOA done</span></p>
+        ${gpBar(all, true)}
+        <ul class="gp-legend">
+          <li class="is-done"><strong>${all.done}</strong> done</li>
+          <li class="is-ongoing"><strong>${all.ongoing}</strong> ongoing</li>
+          <li class="is-planned"><strong>${all.planned}</strong> planned</li>
+          ${all.dropped ? `<li class="is-not-pursued"><strong>${all.dropped}</strong> not pursued</li>` : ""}
+        </ul>
+      </div>
+      <div class="gp-pillars">${pills.map(nm => { const L = list.filter(g => gpKey(g.pillar || "Other") === gpKey(nm)), S = gpSum(L); return `
+        <button type="button" class="gp-pillar${gpFilter === nm ? " is-active" : ""}" data-gp="${esc(nm)}" aria-pressed="${gpFilter === nm}">
+          <span class="gp-pname">${esc(nm)}</span><span class="gp-ppct">${S.pct}%</span>
+          ${gpBar(S)}
+          <span class="gp-pcount">${S.done} of ${S.total} done${S.ongoing ? ` · ${S.ongoing} ongoing` : ""}</span>
+        </button>`; }).join("")}</div>`;
+    if (gpFilter !== "All" && !pills.includes(gpFilter)) gpFilter = "All";
+    $("#gp-filters").innerHTML = ["All", ...pills].map(c => `<button type="button" class="chip${c === gpFilter ? " is-active" : ""}" data-gp="${esc(c)}" aria-pressed="${c === gpFilter}">${esc(c)}</button>`).join("");
+    const order = { Ongoing: 0, Planned: 1, Done: 2, "Not pursued": 3 };
+    const shown = list.map(g => ({ g, k: (D.gpoaPlan || []).indexOf(g) }))
+      .filter(x => gpFilter === "All" || gpKey(x.g.pillar || "Other") === gpKey(gpFilter))
+      .sort((a, b) => order[gpStatus(a.g)] - order[gpStatus(b.g)] || gpPct(b.g) - gpPct(a.g));
+    $("#gp-list").innerHTML = shown.map(({ g, k }) => {
+      const st = gpStatus(g), p = gpPct(g), url = safeUrl(String(g.url || "").trim()), ok = url && (/^https:\/\//i.test(url) || /^#/.test(url)), ext = /^https:/i.test(url);
+      return `<li class="gp-item is-${slugify(st)}">
+        <span class="gp-st">${esc(st)}</span>
+        <span class="gp-main">
+          <strong${dp(`gpoaPlan.${k}.title`)}>${esc(g.title)}</strong>
+          ${g.summary ? `<span class="gp-sum"${dp(`gpoaPlan.${k}.summary`)}>${esc(plainText(g.summary))}</span>` : ""}
+          <span class="gp-meta">${[gpFilter === "All" && g.pillar ? esc(g.pillar) : "", g.lead ? esc(g.lead) : "", g.target ? (st === "Done" ? "Done " : "Target: ") + esc(g.target) : ""].filter(Boolean).join(" · ")}</span>
+        </span>
+        <span class="gp-side">${st === "Not pursued" ? "" : `<span class="gp-mini"><i style="width:${p}%"></i></span><span class="gp-num">${p}%</span>`}
+          ${ok ? `<a class="gp-link" href="${esc(url)}"${ext ? ' target="_blank" rel="noopener"' : ""}>${ext ? "See it ↗" : "See it →"}</a>` : ""}</span>
+      </li>`;
+    }).join("");
+  };
+  document.addEventListener("click", e => {
+    const b = e.target.closest("[data-gp]"); if (b) { gpFilter = gpFilter === b.dataset.gp && b.classList.contains("gp-pillar") ? "All" : b.dataset.gp; renderGpoaProgress(); return; }
+    const j = e.target.closest("[data-gp-go]"); if (j) { e.preventDefault(); const w = $("#gpoa-progress"); if (w) w.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }); }
+  });
+  renderGpoaProgress();
+  document.addEventListener("csc-access", () => setTimeout(renderGpoaProgress, 0));
 
   /* ---------- members hub ---------- */
   const ACCESS_TAG = { opro: "OPRO members", staff: "Admin, Marketing &amp; Comms" };
@@ -1780,7 +1955,7 @@
     lastRoles = R; renderProfile();
     lastAccessR = R; applyCards(R);
     window.CSC_CAN_EDIT = R.owner || R.admin;   // the in-page editor changes any page text, so admins only
-    window.CSC_ACCESS = { opro: staff, staff, owner: R.owner, admin: R.admin, marketing: R.marketing, comms: R.comms, promo: !!R.promo };   // for scripts that load later
+    window.CSC_ACCESS = { opro: staff, staff, owner: R.owner, admin: R.admin, marketing: R.marketing, comms: R.comms, promo: !!R.promo, email: (s && !s.preview && s.email) ? String(s.email).toLowerCase() : "" };   // for scripts that load later
     document.dispatchEvent(new CustomEvent("csc-access", { detail: window.CSC_ACCESS }));
   };
 
@@ -2333,7 +2508,7 @@
 
   /* ---------- re-render the content lists (used by the Admin page and live updates) ---------- */
   window.CSC_RENDER = () => {
-    [renderHomeCover, renderProcesses, renderGrievance, renderBinds, renderAbout, renderPeople, renderFaqs, renderDownloads, renderCalls, renderLatest, () => renderNews(newsFilter), renderTraceAll, renderFound, renderWritings, renderAdvisories, renderServices, renderChat, renderSocial, renderContact, renderUjrf, renderHrIntro, renderLfIntro,
+    [renderHomeCover, renderProcesses, renderGrievance, renderBinds, renderAbout, renderPeople, renderFaqs, renderDownloads, renderCalls, renderLatest, () => renderNews(newsFilter), renderTraceAll, renderReforms, renderGpoaProgress, renderFound, renderWritings, renderAdvisories, renderServices, renderChat, renderSocial, renderContact, renderUjrf, renderHrIntro, renderLfIntro,
      () => { const [r, s] = location.hash.replace("#", "").split("/"); if (r === "updates") openPostReader(s); if (r === "latest") openWritingReader(s); }]
       .forEach(fn => { try { fn(); } catch (err) { console.warn("render", err); } });
     newsChips.forEach(b => { const on = b.dataset.filter === newsFilter; b.classList.toggle("is-active", on); b.setAttribute("aria-pressed", String(on)); });
@@ -2424,10 +2599,12 @@
     ["#latest", "Latest", "Statements, articles and essays by the council"],
     ["#updates", "Advisory repository", "Class suspensions, schedule changes and other official advisories"],
     ["#events", "Events", "Upcoming and past council events"],
+    ["#reforms", "Reforms", "Policy reforms the council is pushing for, and where each one stands: proposed, under review, approved, implemented"],
     ["#tiger-trace", "Tiger Trace", "The council's monthly transparency series"],
     ["#downloads", "Downloads", "Constitution, handbooks, forms and guides"],
     ["#faqs", "FAQs", "Frequently asked questions"],
     ["#council", "The Council", "Executive Board, Central Board, adviser and the Council Directory"],
+    ["#council", "GPOA progress", "How far the council is on its General Plan of Action: done, ongoing and planned projects by pillar"],
     ["#members", "Members hub", "For CSC officers and staff"],
     ["#privacy", "Data Privacy Notice", "How the CSC handles your personal information under the Data Privacy Act of 2012 (RA 10173): rights, consent, privacy"]
   ];
@@ -2441,6 +2618,7 @@
     (D.advisories || []).forEach(a => a && add("Advisory", a.title, a.summary, /^https:/i.test(safeUrl(a.url || "")) ? safeUrl(a.url) : "#updates", [a.number, a.category, a.date && fmtDate(a.date)].join(" ")));
     D.faqs.forEach(g => g.items.forEach(it => add("FAQ", it.q, it.a, "#faqs", g.group)));
     D.downloads.forEach(g => g.items.forEach(it => { const u = safeUrl(it.url); add("Download", it.title, it.text, u && u !== "#" ? u : "#downloads", g.group); }));
+    { const rl = (D.reforms || []).filter(r => r && r.title), ri = idsFor(rl); rl.forEach((r, k) => add("Reform", r.title, r.summary, "#reforms/" + ri[k], [r.area, r.status, r.lead, r.office, r.body].join(" "))); }
     (D.tigerTrace || []).forEach(t => add("Tiger Trace", `No. ${t.issue}: ${t.title}`, t.summary, "#tiger-trace", monthName(t.month)));
     const person = (p, where) => { if (p && p.name && !p.hidden) add("Person", p.name, [p.role, p.oic ? "Officer-in-Charge" : "", p.note].filter(Boolean).join(" · "), "#council", [where, p.office].join(" ")); };
     (D.officers || []).forEach(p => person(p, "Executive Board"));
@@ -2449,7 +2627,8 @@
     (D.officers || []).forEach(o => { const d = o.directory || {}; (d.coordinators || []).forEach(n => add("Person", n, `Coordinator · ${o.office}`, "#council", "")); (d.committees || []).forEach(c => (c.members || []).forEach(m => add("Person", m.name, `${m.role || "Director"}, ${c.name}`, "#council", o.office))); });
     (D.contact.offices || []).forEach(o => o.lines.forEach(l => add("Office", `${o.office}${l.label && l.label !== "Main" ? " · " + l.label : ""}`, l.email, "#directory", "email contact")));
     (D.lscDirectory || []).forEach(c => add("Student council", c.name, c.email, "#directory", "local student council lsc email"));
-    return out;
+    const off = window.CSC_HIDDEN_ROUTES ? window.CSC_HIDDEN_ROUTES() : [];
+    return out.filter(r => !off.includes(String(r.href || "").replace(/^#/, "").split("/")[0]));
   };
   const sDlg = $("#search-dlg"), sIn = $("#search-input"), sRes = $("#search-results"), sStat = $("#search-status");
   let sIdx = [], sSel = -1, sLast = null;
@@ -2649,4 +2828,69 @@ document.addEventListener("click", e => { const a = e.target.closest && e.target
   const flip = () => set(root.dataset.theme === "dark" ? "light" : "dark", true);
   if (btn) btn.addEventListener("click", flip);
   document.querySelectorAll("[data-theme-toggle]").forEach(m => m.addEventListener("click", flip));
+})();
+
+/* header: keep everything on one row when it fits; otherwise give the links their own row */
+(() => {
+  const hd = document.querySelector(".site-header"); if (!hd) return;
+  const brand = hd.querySelector(".brand"), mb = hd.querySelector(".members-btn"); if (!brand || !mb) return;
+  const fit = () => {
+    const was = hd.classList.contains("nav-stack");
+    hd.classList.remove("nav-stack");
+    let stack = false;
+    if (innerWidth > 760) {
+      const b = brand.getBoundingClientRect(), m = mb.getBoundingClientRect();
+      stack = m.top > b.top + b.height / 2 || m.right > hd.getBoundingClientRect().right + 1;
+    }
+    if (stack) hd.classList.add("nav-stack");
+  };
+  let t = 0; const later = () => { cancelAnimationFrame(t); t = requestAnimationFrame(fit); };
+  addEventListener("resize", later);
+  if (window.ResizeObserver) new ResizeObserver(later).observe(mb);
+  new MutationObserver(rs => { if (rs.some(r => r.target !== hd)) later(); }).observe(hd, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["hidden", "class"] });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(later);
+  fit();
+})();
+
+/* ---------- show or hide whole pages and sections (Admin → Page text → Show or hide) ---------- */
+(() => {
+  const D = window.CSC_DATA || {};
+  const PAGES = [["latest", "Latest"], ["events", "Events"], ["calendar", "Calendar"], ["reforms", "Reforms"], ["tiger-trace", "Tiger Trace"], ["downloads", "Downloads"], ["faqs", "FAQs"],
+    ["grievance", "Grievance desk"], ["redtag", "Report a red-tagging incident"], ["lost-found", "Lost and Found"], ["partners", "Partners"], ["directory", "Office directory"], ["promote", "Promote your event"]];
+  const SECTIONS = [
+    ["Home page", [["homeBand", "Moving band", ".marquee"], ["homeCover", "Cover banner", "#cover-scrub"], ["homeHelp", "What can we help you with?", "[data-sec=homeHelp]"],
+      ["homeTrace", "Tiger Trace box", "[data-sec=homeTrace]"], ["homeStories", "In the loop, on campus", "[data-sec=homeStories]"], ["homeWritings", "Latest writing", "#home-writings-wrap"], ["homeMeet", "Meet the council", ".listen"]]],
+    ["Updates", [["upSpot", "Spotlight", "#spotlight"], ["upComing", "Coming up", "#upcoming"], ["upPast", "Past events", "#past-news"], ["upAdv", "Advisories", "#advisories"]]],
+    ["Events", [["evSpot", "Events spotlight", ".ev-spot-wrap"], ["evCampus", "Events around campus", "#promo-band"], ["evCsc", "CSC events", ".ev-csc"]]],
+    ["Latest and Calendar", [["ltPast", "Latest: Past campaigns", "#writings-past"], ["calPast", "Calendar: Past events", "#cal-past"]]],
+    ["The Council page", [["coMv", "Mission and vision", "[data-sec=coMv]"], ["coGpoa", "GPOA motto", "[data-sec=coGpoa]"], ["coGp", "GPOA progress", "#gpoa-progress"], ["coCb", "Central Board", "[data-sec=coCb]"],
+      ["coAdv", "Adviser", "[data-sec=coAdv]"], ["coDir", "Council Directory button", ".dir-end"], ["coPast", "Past councils", "#past-wrap"]]],
+    ["Reforms", [["rfLegend", "The four steps", ".rf-legend"]]],
+    ["Footer", [["ftSocial", "Social media buttons", "#social-links"]]]];
+  window.CSC_HIDE_DEF = { PAGES, SECTIONS };
+  const H = () => (window.CSC_DATA && window.CSC_DATA.hide) || {};
+  const pagesOff = () => { const h = H(); return PAGES.map(p => p[0]).filter(k => (h.pages || []).includes(k)); };
+  window.CSC_HIDDEN_ROUTES = pagesOff;
+  const isAdmin = () => { const A = window.CSC_ACCESS || {}; return !!(A.owner || A.admin || A.staff); };
+  const apply = () => {
+    const h = H(), offS = h.sections || [], offP = pagesOff();
+    document.querySelectorAll(".csc-off").forEach(e => e.classList.remove("csc-off"));
+    SECTIONS.forEach(([, list]) => list.forEach(([k, , sel]) => { if (offS.includes(k)) document.querySelectorAll(sel).forEach(e => e.classList.add("csc-off")); }));
+    offP.forEach(r => document.querySelectorAll(`a[href="#${r}"], a[href^="#${r}/"], [data-route="${r}"]`).forEach(a => {
+      if (a.closest('[data-page="admin"], .reader-body, .rich, .admin-bar')) return;
+      (a.closest(".site-footer li, .help, .trace-feature") || a).classList.add("csc-off");
+    }));
+    // a hidden page: visitors go to the home page; Admin still sees it, with a note
+    const r = location.hash.replace("#", "").split("/")[0];
+    const note = document.getElementById("csc-off-note");
+    if (offP.includes(r)) {
+      if (!isAdmin()) { location.replace("#home"); return; }
+      if (!note) { const n = document.createElement("p"); n.id = "csc-off-note"; n.className = "csc-off-note"; n.textContent = "This page is hidden from visitors. Only signed-in staff can open it. Turn it back on in Admin → Page text → Show or hide."; document.querySelector(`.page[data-page="${r}"]`)?.prepend(n); }
+    } else if (note) note.remove();
+  };
+  window.CSC_HIDE_APPLY = apply;
+  addEventListener("hashchange", () => setTimeout(apply, 0));
+  document.addEventListener("csc-access", () => setTimeout(apply, 0));
+  const r0 = window.CSC_RENDER; if (typeof r0 === "function") window.CSC_RENDER = (...a) => { const v = r0(...a); try { apply(); } catch (e) {} return v; };
+  apply();
 })();

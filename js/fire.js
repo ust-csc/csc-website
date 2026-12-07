@@ -308,8 +308,18 @@
     setLscList: list => withFs(fs => fs.doc("data/lscPromoters").set({ list, updatedAt: Date.now() }))
   };
 
+  /* ---------- approvals: staff changes wait here until the PRO or a PRO coordinator approves them ---------- */
+  const AP = "data/site/approvals";
+  const approvals = {
+    send: (id, data) => withFs(fs => fs.doc(AP + "/" + id).set(data)),
+    mine: email => withFs(async fs => rows(await fs.collection(AP).where("by", "==", email).get())),
+    all: () => withFs(async fs => rows(await fs.collection(AP).get())),
+    decide: (id, patch) => withFs(fs => fs.doc(AP + "/" + id).update(patch)),
+    remove: id => withFs(fs => fs.doc(AP + "/" + id).delete())
+  };
+
   window.CSC_FIRE = {
-    photoList, deletePhotos, requests,
+    photoList, deletePhotos, requests, approvals,
     use: name => Promise.resolve(name === "db" ? db : name === "user" ? user : name === "assets" ? assets : null),
     signIn, signOut,
     signedIn: async () => !!(await authed()),

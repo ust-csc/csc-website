@@ -693,6 +693,11 @@ window.CSC_DATA = {
   // Tiger Trace - monthly series, one issue per month. Newest first.
   // month: "YYYY-MM". file: link to the issue (PDF in assets/ or a Google Drive link).
   tigerTrace: [],
+  reforms: [],
+  // GPOA progress on The council page (Admin → Council → GPOA progress)
+  gpoaPlan: [],
+  // pages and sections hidden from visitors (Admin → Page text → Show or hide)
+  hide: { pages: [], sections: [] },
 
   // Members hub - internal processes. Point each url at a file or folder in
   // Google Drive shared ONLY with CSC members (UST accounts). The site lists

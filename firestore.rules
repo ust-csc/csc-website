@@ -69,10 +69,15 @@ service cloud.firestore {
 
     // Marketing: posts only. Communications: posts and services.
     // Owners and Admin: everything (only owners can add or remove owners).
+    // Publishing: owners and Admin (the PRO and the PRO coordinators) only.
+    // Marketing, Communications and Promoted events staff send changes for approval instead (below).
     function canSave(key) {
-      return isAdmin()
-        || (key in ['promos', 'promoAsk'] && isPromo())
-        || (key in ['posts', 'announcements', 'writings', 'advisories', 'latest', 'tigerTrace'] && (isMarketing() || isComms()))
+      return isAdmin();
+    }
+    // what staff may send for approval, by section
+    function canPropose(key) {
+      return (key in ['promos', 'promoAsk'] && isPromo())
+        || (key in ['posts', 'announcements', 'writings', 'advisories', 'latest', 'tigerTrace', 'reforms'] && (isMarketing() || isComms()))
         || (key in ['faqs', 'downloads', 'grievance', 'found', 'calls', 'services'] && isComms());
     }
 
@@ -82,13 +87,23 @@ service cloud.firestore {
         == (resource == null ? startOwners() : resource.data.value.owners);
     }
 
+    // approvals: staff changes wait here; owners and Admin approve or decline them
+    match /data/site/approvals/{id} {
+      allow read: if isAdmin() || (signedIn() && resource.data.by == request.auth.token.email.lower());
+      allow create, update: if isAdmin()
+        || (signedIn() && request.resource.data.by == request.auth.token.email.lower() && request.resource.data.status == 'pending'
+            && canPropose(request.resource.data.key)
+            && (resource == null || resource.data.by == request.auth.token.email.lower()));
+      allow delete: if isAdmin() || (signedIn() && resource.data.by == request.auth.token.email.lower());
+    }
+
     // the site's content: everyone can read it; the right people can save it
     match /data/site/content/{key} {
       allow read: if true;
       allow create, update: if key in ['access', 'home', 'site', 'officers', 'centralBoard', 'adviser',
-            'pastCouncils', 'posts', 'announcements', 'promos', 'promoAsk', 'writings', 'advisories', 'latest', 'tigerTrace', 'processes',
+            'pastCouncils', 'posts', 'announcements', 'promos', 'promoAsk', 'writings', 'advisories', 'latest', 'tigerTrace', 'reforms', 'gpoaPlan', 'processes',
             'faqs', 'downloads', 'grievance', 'found', 'calls', 'services',
-            'contact', 'social', 'offices', 'lsc', 'ujrf', 'chat', 'texts']
+            'contact', 'social', 'offices', 'lsc', 'ujrf', 'chat', 'texts', 'hide']
         && request.resource.data.keys().hasOnly(['value', 'updatedAt', 'updatedBy'])
         && canSave(key)
         && (key != 'access' || isOwner() || ownersKept());

@@ -49,6 +49,7 @@
         <a href="#updates" data-route="updates">Updates</a>
         <a href="#latest" data-route="latest">Latest</a>
         <a href="#events" data-route="events">Events</a>
+        <a href="#reforms" data-route="reforms">Reforms</a>
         <a href="#tiger-trace" data-route="tiger-trace">Tiger Trace</a>
         <a href="#downloads" data-route="downloads">Downloads</a>
         <a href="#faqs" data-route="faqs">FAQs</a>
@@ -97,7 +98,7 @@
 
       <section class="section home-video" id="home-video" aria-label="Featured video" hidden></section>
 
-      <div class="wrap section">
+      <div class="wrap section" data-sec="homeHelp">
         <p class="eyebrow">One Thomasian community</p>
         <h2 class="display-2">What can we help you with?</h2>
         <div class="help-grid bento">
@@ -128,7 +129,7 @@
         </div>
       </div>
 
-      <div class="wrap section">
+      <div class="wrap section" data-sec="homeTrace">
         <a class="trace-feature" href="#tiger-trace">
           <span class="trace-paws" aria-hidden="true"><i></i><i></i><i></i></span>
           <span class="trace-copy">
@@ -142,7 +143,7 @@
 
       <div class="latest-band">
         <div class="bg-layers" aria-hidden="true"><span class="orb o2"></span><span class="grain"></span></div>
-        <div class="wrap section">
+        <div class="wrap section" data-sec="homeStories">
           <p class="eyebrow">Discover</p>
           <h2 class="display-2">In the loop, on campus.</h2>
           <p class="lead">Where to bring a concern, how to get involved, and how the council stays accountable.</p>
@@ -180,7 +181,7 @@
           <h1>Get to know your council</h1>
         </div>
       </div>
-      <div class="wrap section two-col">
+      <div class="wrap section two-col" data-sec="coMv">
         <div class="statement">
           <h2>Mission</h2>
           <p data-bind="mission"></p>
@@ -190,13 +191,14 @@
           <p data-bind="vision"></p>
         </div>
       </div>
-      <div class="wrap section">
+      <div class="wrap section" data-sec="coGpoa">
         <div class="motto-grid">
           <div class="gpoa">
             <p class="eyebrow">GPOA motto, <span data-bind="term"></span></p>
             <h2 data-bind="gpoaMotto"></h2>
             <ul class="pillars" id="pillars" aria-label="The 3Cs"></ul>
             <div id="gpoa-text"></div>
+            <p class="gp-jump" id="gp-jump" hidden><a class="see-more" href="#council" data-gp-go>See how far the GPOA is →</a></p>
           </div>
           <div class="motto-side">
             <aside class="ust-motto">
@@ -208,6 +210,16 @@
           </div>
         </div>
       </div>
+      <div class="wrap section gp-wrap" id="gpoa-progress" hidden>
+        <h2 class="council-h">GPOA progress <span class="muted" data-bind="term"></span></h2>
+        <p class="board-about">How far the council is on the projects and programs in its General Plan of Action.</p>
+        <div class="gp-top" id="gp-top"></div>
+        <div class="trace-head gp-head">
+          <h3>Every GPOA item</h3>
+          <div class="filters" role="group" aria-label="Filter GPOA items by pillar" id="gp-filters"></div>
+        </div>
+        <ul class="gp-list" id="gp-list"></ul>
+      </div>
       <div class="wrap section">
         <h2 class="council-h">Executive Board <span class="muted" data-bind="term"></span></h2>
         <p class="board-about" data-bind="ebAbout"></p>
@@ -216,12 +228,12 @@
         </div>
         <div class="people-grid people-center" id="officers"></div>
       </div>
-      <div class="wrap section">
+      <div class="wrap section" data-sec="coCb">
         <h2 class="council-h">Central Board <span class="muted" data-bind="term"></span></h2>
         <p class="board-about" data-bind="cbAbout"></p>
         <div class="people-grid people-center" id="central-board"></div>
       </div>
-      <div class="wrap section">
+      <div class="wrap section" data-sec="coAdv">
         <h2 class="council-h">Adviser</h2>
         <div class="people-grid people-center" id="adviser"></div>
       </div>
@@ -490,6 +502,33 @@
         </div>
         <ol class="trace-issues" id="trace-issues" reversed></ol>
         <p class="empty" id="trace-empty" hidden>There are no Tiger Trace issues at the moment.</p>
+      </div>
+    </section>
+
+    <section class="page" data-page="reforms" hidden>
+      <div class="page-head page-head-accent">
+        <div class="wrap">
+          <p class="eyebrow">Policy and advocacy</p>
+          <h1>Reforms</h1>
+          <p class="lead">The changes the council is pushing for, and where each one stands.</p>
+        </div>
+      </div>
+      <div class="wrap section">
+        <div id="rf-reader" hidden></div>
+        <div id="rf-index">
+          <ol class="rf-legend" aria-label="How a reform moves">
+            <li><strong>Proposed</strong><span>Drafted by the council</span></li>
+            <li><strong>Under review</strong><span>Brought to the university office in charge</span></li>
+            <li><strong>Approved</strong><span>Accepted, waiting to take effect</span></li>
+            <li><strong>Implemented</strong><span>In effect for students</span></li>
+          </ol>
+          <div class="trace-head">
+            <h2>All reforms</h2>
+            <div class="filters" role="group" aria-label="Filter reforms" id="rf-filters"></div>
+          </div>
+          <div class="rf-grid" id="rf-list"></div>
+          <p class="empty" id="rf-empty" hidden>There are no reforms posted at the moment.</p>
+        </div>
       </div>
     </section>
 
@@ -1004,6 +1043,7 @@
           <li><a href="#latest">Latest</a></li>
           <li><a href="#events">Events</a></li>
           <li><a href="#calendar">Calendar</a></li>
+          <li><a href="#reforms">Reforms</a></li>
           <li><a href="#tiger-trace">Tiger Trace</a></li>
         </ul>
       </nav>
