@@ -56,6 +56,11 @@
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://ustcsc.com/reforms/</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://ustcsc.com/tiger-trace/</loc>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
