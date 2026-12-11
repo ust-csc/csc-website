@@ -1,6 +1,7 @@
 /* UST CSC Website - "Promote your event" for local student councils.
  *
- * A council signs in with its UST email from the Council Directory, sends its pubmat
+ * A council signs in with its UST email from the Council Directory (an organization, with the email
+ * registered for it in Admin), sends its pubmat
  * and details, and sees whether each request is waiting, posted or not approved.
  * Owners and Admin approve requests in Admin (Promoted events → Event requests).
  * Firestore rules check the email and the request; this file only shows the form.
@@ -15,7 +16,7 @@
   const AUTH = (D.members && D.members.auth) || {};
   const KEY = "csc-lsc-session";
   const MAX_MB = Number(D.photoMaxMb) || 10;
-  let me = null;
+  let me = null, mineList = [], editing = null;
 
   const fire = () => window.CSC_FIRE && window.CSC_FIRE.requests ? window.CSC_FIRE : null;
   const councilOf = email => (D.lscDirectory || []).find(c => c && String(c.email || "").trim().toLowerCase() === email);
@@ -41,12 +42,82 @@
     const c = claimsOf(resp && resp.credential), email = String(c.email || "").toLowerCase();
     if (!email || c.email_verified === false) { msg("Sign-in didn't complete. Please try again."); return; }
     const council = councilOf(email), csc = !council && await isCscStaff(email).catch(() => false);
-    if (!council && !csc) { msg(`${email} isn't listed for a local student council in the Office directory. Email ${helpMail()} to have your council's email added or changed.`); return; }
     msg("");
-    if (fire()) await fire().signIn(resp.credential);
-    me = { email, council: council ? council.name : "UST Central Student Council", csc: !!csc, exp: Date.now() + 8 * 3600e3 };
+    if (!fire()) { $("#pr-off").hidden = false; return; }
+    await fire().signIn(resp.credential);
+    let org = null;
+    if (!council && !csc) {
+      try { org = await fire().orgs.get(email); } catch (err) { org = null; }
+      if (!org) { openAsk(email); return; }   // not registered: ask the CSC to register it, or to change an old email to it
+    }
+    // org.kind "lsc": a council officer's own email, added next to the council's directory email
+    const asOrg = !!org && (org.kind || "org") === "org";
+    me = { email, council: council ? council.name : org ? org.name : "UST Central Student Council", csc: !!csc, org: asOrg, exp: Date.now() + 8 * 3600e3 };
     setSession(me); show();
   };
+
+  /* ---------- not registered yet: ask to register this email, or to change an old one to it ---------- */
+  let askEmail = "";
+  const askKind = () => ((document.querySelector('input[name="pr-ask-kind"]:checked') || {}).value) || "org";
+  const paintAskKind = () => {
+    const org = askKind() === "org";
+    $("#pr-ask-org-f").hidden = !org; $("#pr-ask-proof-f").hidden = !org; $("#pr-ask-lsc-f").hidden = org;
+    $("#pr-ask-old-hint").textContent = org ? "Only if your organization is changing its email. Leave empty for a new registration." : "Leave empty to add this email next to your council's current one, so more officers can send. Type the council's current email only to replace it.";
+  };
+  const ASK_STATUS = { pending: ["Waiting for approval", "is-pending"], approved: ["Approved", "is-ok"], declined: ["Not approved", "is-no"] };
+  const openAsk = async (email, justSent) => {
+    askEmail = email;
+    $("#pr-login").hidden = true; $("#pr-app").hidden = true; $("#pr-ask").hidden = false;
+    $("#pr-ask-email").textContent = email;
+    const sel = $("#pr-ask-lsc");
+    sel.innerHTML = '<option value="">Pick your council</option>' + (D.lscDirectory || []).filter(x => x && x.name).map(x => `<option>${esc(x.name)}</option>`).join("");
+    paintAskKind();
+    const st = $("#pr-ask-status"); st.hidden = true;
+    let had = null; try { had = await fire().emailAsks.mine(email); } catch (err) {}
+    if (had && justSent) { st.innerHTML = '<p><strong>Sent.</strong> The CSC will review it. To check on it, sign in here again with this email.</p>'; st.hidden = false; }
+    else if (had) {
+      const [label, cls] = ASK_STATUS[had.status] || ASK_STATUS.pending;
+      st.innerHTML = `<p><strong>You already asked</strong> for ${esc(had.name)}${had.replaces ? `, replacing ${esc(had.replaces)}` : ""}. <span class="pr-badge ${cls}">${label}</span></p>`
+        + (had.status === "declined" && had.note ? `<p class="pr-note">${esc(had.note)}</p>` : "")
+        + (had.status === "approved" ? "<p>Sign out, then sign in again to start sending events.</p>" : had.status === "pending" ? "<p>You can send the form again to correct it.</p>" : "<p>Fix what the note says, then send the form again.</p>");
+      st.hidden = false;
+      const r = document.querySelector(`input[name="pr-ask-kind"][value="${had.kind === "lsc" ? "lsc" : "org"}"]`); if (r) r.checked = true;
+      paintAskKind();
+      if (had.kind === "lsc") sel.value = had.name; else $("#pr-ask-org").value = had.name || "";
+      $("#pr-ask-old").value = had.replaces || ""; $("#pr-ask-proof").value = had.proofUrl || "";
+      $("#pr-ask-person").value = had.person || ""; $("#pr-ask-pos").value = had.position || "";
+    }
+  };
+  document.querySelectorAll('input[name="pr-ask-kind"]').forEach(r => r.addEventListener("change", paintAskKind));
+  const askErr = t => { const e = $("#pr-ask-err"); e.textContent = t; e.hidden = !t; };
+  $("#pr-ask-form").addEventListener("submit", async e => {
+    e.preventDefault(); askErr("");
+    if (!askEmail || !fire()) return;
+    const kind = askKind(), v = id => $(id).value.trim().replace(/\s+/g, " ");
+    const name = kind === "org" ? v("#pr-ask-org") : $("#pr-ask-lsc").value, old = v("#pr-ask-old").toLowerCase(), proof = v("#pr-ask-proof");
+    const person = v("#pr-ask-person"), position = v("#pr-ask-pos");
+    if (!name) return askErr(kind === "org" ? "Add your organization's full name." : "Pick your council.");
+    if (old && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(old)) return askErr("Check the old email.");
+    if (old && old === askEmail) return askErr("The old email is the same as the one you signed in with.");
+    if (kind === "lsc" && !/@ust\.edu\.ph$/.test(askEmail)) return askErr("A council's email must be a UST email (@ust.edu.ph). Sign in with it instead.");
+    if (kind === "org" && !/^https:\/\/\S+$/i.test(proof)) return askErr("Add the link to your organization's official page, starting with https://.");
+    if (!person || !position) return askErr("Add your name and position.");
+    const btn = $("#pr-ask-send"); btn.disabled = true; btn.textContent = "Sending…";
+    try {
+      await fire().emailAsks.send(askEmail, { kind, name: name.slice(0, 120), person: person.slice(0, 80), position: position.slice(0, 80), status: "pending", at: Date.now(),
+        ...(old ? { replaces: old.slice(0, 200) } : {}), ...(kind === "org" && proof ? { proofUrl: proof.slice(0, 500) } : {}) });
+      await openAsk(askEmail, true);
+      $("#pr-ask-status").scrollIntoView({ block: "center", behavior: "smooth" });
+    } catch (ex) { askErr(ex && ex.code === "permission_denied" ? "The site didn't accept this. Sign out, sign in again with this email, then try once more." : "It couldn't be sent. Check your connection and try again."); }
+    finally { btn.disabled = false; btn.textContent = "Send for approval"; }
+  });
+  const leaveAsk = async () => {
+    askEmail = ""; $("#pr-ask").hidden = true;
+    if (fire()) await fire().signOut().catch(() => {});
+    try { google.accounts.id.disableAutoSelect(); } catch (err) {}
+    show();
+  };
+  $("#pr-ask-out").addEventListener("click", leaveAsk);
   const startGoogle = () => {
     if (!fire()) { $("#pr-off").hidden = false; $("#pr-login").hidden = true; return; }
     if (!AUTH.googleClientId) { msg("Sign-in isn't available right now. Please try again in a few minutes."); return; }
@@ -70,39 +141,77 @@
     const ul = $("#pr-mine"); if (!me || !fire()) return;
     ul.innerHTML = '<li class="muted">Loading…</li>';
     try {
-      const list = (await fire().requests.mine(me.email)).sort((a, b) => (b.at || 0) - (a.at || 0));
+      // this email's requests, plus the ones other officers of the same council or organization sent
+      const own = await fire().requests.mine(me.email);
+      const team = me.csc ? [] : await fire().requests.group(me.org ? "org" : "council", me.council).catch(() => []);
+      const byId = {}; [...own, ...team].forEach(r => { byId[r.id] = r; });
+      const all = Object.values(byId), resent = new Set(all.map(r => r.resentFrom).filter(Boolean));
+      mineList = all;
+      const list = all.filter(r => !(r.status === "declined" && resent.has(r.id))).sort((a, b) => (b.at || 0) - (a.at || 0));
+      const seenKey = "csc-seen-req:" + me.email; let seen = 0; try { seen = JSON.parse(localStorage.getItem(seenKey) || "0") || 0; } catch (err) {}
+      const isNew = r => r.status !== "pending" && (r.decidedAt || 0) > seen && seen > 0;
+      setTimeout(() => { try { localStorage.setItem(seenKey, JSON.stringify(Date.now())); } catch (err) {} }, 1500);   // seen now
       ul.innerHTML = list.length ? list.map(r => {
         const [label, cls] = STATUS[r.status] || STATUS.pending;
         return `<li class="pr-req">
-          <div><strong>${esc(r.title)}</strong><span class="muted">${esc(r.when || "")}</span>
+          <div><strong>${esc(r.title)}</strong>${isNew(r) ? ' <span class="pr-new">New</span>' : ""}<span class="muted">${esc(r.when || "")}${r.submittedBy && r.submittedBy !== me.email ? ` · sent by ${esc(r.submittedBy)}` : ""}</span>
             ${r.status === "declined" && r.note ? `<span class="pr-note">${esc(r.note)}</span>` : ""}</div>
           <span class="pr-badge ${cls}">${label}</span>
-          ${r.status === "pending" ? `<button type="button" class="admin-mini" data-pr-withdraw="${esc(r.id)}">Withdraw</button>` : ""}
+          ${r.status === "pending" && r.submittedBy === me.email ? `<button type="button" class="admin-mini" data-pr-withdraw="${esc(r.id)}">Withdraw</button>` : ""}
+          ${r.status === "declined" ? `<button type="button" class="btn btn-primary btn-sm" data-pr-edit="${esc(r.id)}">Edit and send again</button>` : ""}
         </li>`;
-      }).join("") : `<li class="muted">${me && me.csc ? "You haven't sent any requests yet." : "There are no requests from your council at the moment."}</li>`;
+      }).join("") : `<li class="muted">${me && me.csc ? "You haven't sent any requests yet." : `There are no requests from your ${me && me.org ? "organization" : "council"} at the moment.`}</li>`;
     } catch (err) { ul.innerHTML = '<li class="muted">Your requests couldn\'t load. Sign out, sign in again, then try once more.</li>'; }
   };
   const show = () => {
     me = me || getSession();
-    $("#pr-login").hidden = !!me; $("#pr-app").hidden = !me;
+    if (!me && askEmail) return;   // the register form stays open
+    $("#pr-login").hidden = !!me; $("#pr-app").hidden = !me; $("#pr-ask").hidden = true;
     if (!me) { startGoogle(); return; }   // set up each time: other pages use the same Google button script
     $("#pr-council").textContent = me.council; $("#pr-email").textContent = me.email;
     $("#pr-csc").hidden = !me.csc;
+    $("#pr-change").hidden = !!me.csc;
     $("#pr-for").hidden = !me.csc;
     $("#pr-proof-req").hidden = false;
     $("#pr-proof-hint").textContent = me.csc
       ? "The organization's own post of the pubmat, like on their Facebook page. Approvers check it, and the event's button opens it."
-      : "Your council's own post of the pubmat, like on its Facebook page. The CSC checks it before approving, and the event's button opens it.";
+      : `Your ${me.org ? "organization's" : "council's"} own post of the pubmat, like on its Facebook page. The CSC checks it before approving, and the event's button opens it.`;
     $("#pr-council").textContent = me.csc ? "UST Central Student Council" : me.council;
     paintMine();
   };
+  $("#pr-change-go").addEventListener("click", () => $("#pr-signout").click());
   $("#pr-signout").addEventListener("click", async () => {
-    setSession(null); me = null;
+    setSession(null); me = null; mineList = []; editing = null; const pe = $("#pr-editing"); if (pe) pe.hidden = true;
     if (fire()) await fire().signOut().catch(() => {});
     try { google.accounts.id.disableAutoSelect(); } catch (err) {}
     show();
   });
+  const imgUrl = u => /^fsimg:/i.test(u || "") ? (window.CSC_IMG ? window.CSC_IMG(u) : "") : u;
+  const setEditing = r => {
+    editing = r ? { id: r.id, image: r.image, imageAlt: r.imageAlt || "" } : null;
+    const box = $("#pr-editing");
+    if (!r) { box.hidden = true; $("#pr-send").textContent = "Send for approval"; return; }
+    box.innerHTML = `<strong>Editing “${esc(r.title)}”</strong>${r.note ? `<span>The note said: ${esc(r.note)}</span>` : ""}<span>Change what's needed, then send it again. The same pubmat is kept unless you choose a new one.</span>
+      <button type="button" class="admin-mini" id="pr-edit-cancel">Cancel editing</button>`;
+    box.hidden = false; $("#pr-send").textContent = "Send again for approval";
+  };
+  const fillFrom = r => {
+    const f = $("#pr-form"); f.reset();
+    const put = (id, v) => { const el = $(id); if (el) el.value = v || ""; };
+    put("#pr-title", r.title); put("#pr-proof", r.proofUrl || r.link); put("#pr-alt", r.imageAlt); put("#pr-text", r.text);
+    put("#pr-date", r.date); put("#pr-until", r.showUntil); put("#pr-when", r.when);   // the date line comes back as it was
+    if (r.when) { const d = f.querySelector("details.pr-more"); if (d) d.open = true; }
+    const cta = f.querySelector(`input[name="pr-cta"][value="${r.ctaLabel === "Register" ? "Register" : "Learn more"}"]`); if (cta) cta.checked = true;
+    const sp = $("#pr-spot"); if (sp) sp.checked = !!r.spotlight;
+    if (me.csc) { put("#pr-org", r.org); put("#pr-org-contact", r.orgContact); }
+    const pv = $("#pr-preview"), u = imgUrl(r.image); if (u) { pv.src = u; pv.hidden = false; }
+    setEditing(r); paintWhen();
+    $("#pr-editing").scrollIntoView({ block: "start", behavior: "smooth" });
+  };
+  document.addEventListener("click", e => { if (e.target.closest("#pr-edit-cancel")) { setEditing(null); $("#pr-form").reset(); $("#pr-preview").hidden = true; paintWhen(); } });
   $("#pr-mine").addEventListener("click", async e => {
+    const ed = e.target.closest("[data-pr-edit]");
+    if (ed) { const r = mineList.find(x => x.id === ed.dataset.prEdit); if (r) fillFrom(r); return; }
     const b = e.target.closest("[data-pr-withdraw]"); if (!b || !fire()) return;
     if (b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = "Click again to withdraw"; return; }
     b.disabled = true;
@@ -134,9 +243,9 @@
   const paintHelp = () => {
     const a = document.getElementById("pr-help-mail"); if (!a) return;
     const to = helpMail();
-    const body = "Council:\nNew or working council email:\nName and position of the officer sending this:\n\nWhat happened when you tried to sign in:\n";
+    const body = "Council or organization:\nEmail you tried to sign in with:\nName and position of the officer sending this:\n\nWhat happened when you tried to sign in:\n";
     a.textContent = to;
-    a.href = `mailto:${to}?subject=${encodeURIComponent("Council email for Promote your event")}&body=${encodeURIComponent(body)}`;
+    a.href = `mailto:${to}?subject=${encodeURIComponent("Sign-in email for Promote your event")}&body=${encodeURIComponent(body)}`;
   };
   paintHelp();
   document.addEventListener("csc-rendered", paintHelp);
@@ -186,9 +295,9 @@
     const until = $("#pr-until").value || last || day1, when = whenLine();
     const today = new Date(Date.now() + 8 * 36e5).toISOString().slice(0, 10);
     if (!title) return err("Add the event's name.");
-    if (!f) return err("Add the event's pubmat.");
-    if (!/^image\/(jpeg|png|webp)$/.test(f.type)) return err("Use a JPG, PNG or WebP picture for the pubmat.");
-    if (f.size > MAX_MB * 1024 * 1024) return err(`The pubmat is over ${MAX_MB} MB. Use a smaller file.`);
+    if (!f && !(editing && editing.image)) return err("Add the event's pubmat.");
+    if (f && !/^image\/(jpeg|png|webp)$/.test(f.type)) return err("Use a JPG, PNG or WebP picture for the pubmat.");
+    if (f && f.size > MAX_MB * 1024 * 1024) return err(`The pubmat is over ${MAX_MB} MB. Use a smaller file.`);
     const org = me.csc ? val("#pr-org") : "", orgContact = me.csc ? val("#pr-org-contact") : "";
     if (me.csc && !org) return err("Add the name of the organization you're sending this for.");
     if (orgContact && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(orgContact)) return err("Check the organization's contact email.");
@@ -206,24 +315,26 @@
     if (when.length > 160) return err("The date line is too long. Shorten the place.");
     const btn = $("#pr-send"); btn.disabled = true; btn.textContent = "Sending…";
     try {
-      const assets = await fire().use("assets");
-      const up = assets && await assets.upload(await shrink(f), { type: "image/jpeg" });
+      let up = null;
+      if (f) { const assets = await fire().use("assets"); up = assets && await assets.upload(await shrink(f), { type: "image/jpeg" }); }
+      else up = { url: editing.image };   // sending again with the same pubmat
       if (!up || !up.url) throw Object.assign(new Error("upload"), { code: "upload" });
       await fire().requests.submit({
         title, image: up.url, imageAlt: val("#pr-alt").slice(0, 200), when: when.slice(0, 160), text: val("#pr-text").slice(0, 300),
-        link: proof.slice(0, 500), ctaLabel: ((document.querySelector('input[name="pr-cta"]:checked') || {}).value || "Learn more").slice(0, 40), date: day1, showUntil: until, spotlight: !!($("#pr-spot") && $("#pr-spot").checked), council: me.csc ? "" : me.council.slice(0, 200),
-        ...(me.csc ? { org: org.slice(0, 120), orgContact: orgContact.slice(0, 200) } : {}),
+        link: proof.slice(0, 500), ctaLabel: ((document.querySelector('input[name="pr-cta"]:checked') || {}).value || "Learn more").slice(0, 40), date: day1, showUntil: until, spotlight: !!($("#pr-spot") && $("#pr-spot").checked), council: me.csc || me.org ? "" : me.council.slice(0, 200),
+        ...(me.csc ? { org: org.slice(0, 120), orgContact: orgContact.slice(0, 200) } : me.org ? { org: me.council.slice(0, 120) } : {}),
         ...(proof ? { proofUrl: proof.slice(0, 500) } : {}),
-        submittedBy: me.email, status: "pending", at: Date.now()
+        submittedBy: me.email, status: "pending", at: Date.now(), ...(editing ? { resentFrom: editing.id } : {})
       });
+      const wasEditing = !!editing; setEditing(null);
       $("#pr-form").reset(); $("#pr-preview").hidden = true; paintWhen();
-      const d = $("#pr-done"); d.textContent = "Sent. The CSC will review your request; its status shows below."; d.hidden = false;
+      const d = $("#pr-done"); d.textContent = wasEditing ? "Sent again. The CSC will review it; its status shows below." : "Sent. The CSC will review your request; its status shows below."; d.hidden = false;
       paintMine();
     } catch (ex) {
       err(ex && ex.code === "permission_denied"
-        ? "The site didn't accept this request. Sign out and sign in again with your council's email, then try once more."
+        ? `The site didn't accept this request. Sign out and sign in again with your ${me && me.org ? "organization's" : "council's"} email, then try once more.`
         : "Your request couldn't be sent. Check your connection and try again.");
-    } finally { btn.disabled = false; btn.textContent = "Send for approval"; }
+    } finally { btn.disabled = false; btn.textContent = editing ? "Send again for approval" : "Send for approval"; }
   });
 
   /* ---------- open when the page is opened ---------- */

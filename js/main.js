@@ -220,6 +220,32 @@
   renderAbout();
 
   /* ---------- contact ---------- */
+  /* ---------- Local student councils page (#councils): logo, name, email, Facebook ---------- */
+  const lcLabel = n => /council/i.test(n) ? n : n + " Student Council";
+  const lcInit = n => n.replace(/^(AMV|UST)\s*-?\s*/i, "").split(/[\s-]+/).filter(w => /^[A-Za-z]/.test(w) && !/^(of|and|the|for|in)$/i.test(w)).slice(0, 2).map(w => w[0].toUpperCase()).join("") || "SC";
+  const FB_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M13.5 21v-7.5h2.5l.4-3h-2.9V8.6c0-.9.3-1.5 1.5-1.5h1.5V4.4c-.3 0-1.2-.1-2.2-.1-2.2 0-3.7 1.3-3.7 3.8v2.4H8v3h2.6V21h2.9z"/></svg>';
+  const MAIL_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v12H4zM4 7l8 6 8-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>';
+  const renderCouncils = () => {
+    const grid = $("#lc-grid"); if (!grid) return;
+    const q = ($("#lc-find") || {}).value ? $("#lc-find").value.trim().toLowerCase() : "";
+    const all = (D.lscDirectory || []).filter(c => c && c.name).slice().sort((a, b) => a.name.localeCompare(b.name));
+    const list = q ? all.filter(c => (c.name + " " + (c.email || "")).toLowerCase().includes(q)) : all;
+    grid.innerHTML = list.map(c => {
+      const lg = c.logo || (D.lscLogos || {})[c.name] || "", img = lg ? src(lg) : "";
+      const fb = safeUrl(String(c.facebook || "").trim()), hasFb = /^https:\/\//i.test(fb);
+      return `<li class="lc-card">
+        <div class="lc-top">${img ? `<img class="lc-logo" src="${esc(img)}" alt=""${/^fsimg:/i.test(lg) ? ` data-fsimg="${esc(lg)}"` : ""} loading="lazy">` : `<span class="lc-logo lc-init" aria-hidden="true">${esc(lcInit(c.name))}</span>`}
+          <h2 class="lc-name">${esc(lcLabel(c.name))}</h2></div>
+        <div class="lc-links">
+          ${c.email ? `<a class="lc-btn" href="mailto:${esc(c.email)}">${MAIL_SVG}<span>${esc(c.email).replace("@", "<wbr>@")}</span></a>
+          <button type="button" class="copy" data-email="${esc(c.email)}" aria-label="Copy the ${esc(lcLabel(c.name))} email">Copy</button>` : ""}
+          ${hasFb ? `<a class="lc-btn lc-fb" href="${esc(fb)}" target="_blank" rel="noopener">${FB_SVG}<span>Facebook page</span><span aria-hidden="true">↗</span></a>` : ""}
+        </div>
+      </li>`;
+    }).join("");
+    $("#lc-empty").hidden = !!list.length || !all.length;
+  };
+  document.addEventListener("input", e => { if (e.target && e.target.id === "lc-find") renderCouncils(); });
   const renderContact = () => {
   const C = D.contact;
   // blank details stay off the footer
@@ -249,8 +275,12 @@
     <li><span class="lsc-name">${esc(c.name)}</span>
       <a class="dir-email" href="mailto:${esc(c.email)}">${esc(c.email).replace("@", "<wbr>@")}</a>
       <button type="button" class="copy" data-email="${esc(c.email)}" aria-label="Copy the ${esc(c.name)} student council email">Copy</button></li>`).join("");
-  ["#lsc-head", "#lsc-list"].forEach(x => { $(x).hidden = !lsc.length; });
-  $(".lsc-lead").hidden = !lsc.length;
+  // the full list lives on its own page (#councils); here only when that page is hidden
+  const lcOff = (window.CSC_HIDDEN_ROUTES ? window.CSC_HIDDEN_ROUTES() : []).includes("councils");
+  ["#lsc-head", "#lsc-list"].forEach(x => { $(x).hidden = !lsc.length || !lcOff; });
+  $(".lsc-lead").hidden = !lsc.length || !lcOff;
+  $("#lsc-go").hidden = !lsc.length;
+  renderCouncils();
   };
   renderContact();
   /* ---------- Student Services boxes ---------- */
@@ -433,11 +463,35 @@
   // an event, project or campaign whose last day has passed
   const postEnded = p => p && ["Event", "Project", "Campaign"].includes(p.type) && (() => { const d = ISO.test(p.endDate || "") ? p.endDate : p.date; return ISO.test(d || "") && d < todayIso(); })();
   let postIds = idsFor(allPosts());
+  /* ---------- "New" marks for students: posts from the last few days that weren't here on their last visit ---------- */
+  const NEW_SINCE = (() => {
+    const today = new Date(Date.now() + 8 * 36e5).toISOString().slice(0, 10), back = n => new Date(Date.now() + 8 * 36e5 - n * 864e5).toISOString().slice(0, 10);
+    let since = null;
+    try {
+      since = sessionStorage.getItem("csc-new-since");
+      if (!since) { since = localStorage.getItem("csc-last-visit") || back(3); sessionStorage.setItem("csc-new-since", since); localStorage.setItem("csc-last-visit", today); }
+    } catch (err) { since = back(3); }
+    const floor = back(7);   // nothing older than a week counts as new
+    return since < floor ? floor : since;
+  })();
+  const isNewPost = p => p && ISO.test(p.date || "") && p.date >= NEW_SINCE && p.date <= new Date(Date.now() + 8 * 36e5).toISOString().slice(0, 10) && !postEnded(p);
+  // for the bell in the header (notify.js)
+  window.CSC_NEW_POSTS = () => allPosts().map((p, k) => [p, k]).filter(([p]) => isNewPost(p))
+    .map(([p, k]) => ({ id: "post:" + (postIds[k] || k), title: p.title, sub: `${p.type}${p.date ? " · " + fmtDate(p.date) : ""}`, href: "#updates/" + (postIds[k] || "") }));
+  const paintNewDot = () => {
+    const n = allPosts().filter(isNewPost).length;
+    const tg = $(".nav-toggle"); if (tg) tg.classList.toggle("has-new", n > 0);
+    $$('#site-nav a[href="#updates"]').forEach(a => {
+      let d = a.querySelector(".nav-new");
+      if (n && !d) { a.insertAdjacentHTML("beforeend", `<span class="nav-new" aria-label=" (${n} new)"></span>`); }
+      else if (!n && d) d.remove();
+    });
+  };
   const postCard = p => { const k = allPosts().indexOf(p), id = postIds[k]; const img = artImg(p.image, p.imageAlt || "", "card-photo"); return `
     <article class="card card-link-wrap">
       ${img ? `<div class="card-art card-art-photo">${img}${gal(p).length ? `<span class="card-count">${gal(p).length + 1} photos</span>` : ""}${p.video ? '<span class="card-video" aria-label="Has a video">▶ Video</span>' : ""}</div>` : (p.video ? '<div class="art-frame card-art card-art-video"><span>▶</span><small>Video</small></div>' : "")}
       <div class="card-body">
-        <p class="card-meta"><span class="tag">${esc(p.type)}</span> ${sampleTag(p)} ${timeHtml(p)}${docLinks(p).length ? ' <span class="card-docs">Documentation</span>' : ""}</p>
+        <p class="card-meta">${isNewPost(p) ? '<span class="tag tag-new">New</span> ' : ""}<span class="tag">${esc(p.type)}</span> ${sampleTag(p)} ${timeHtml(p)}${docLinks(p).length ? ' <span class="card-docs">Documentation</span>' : ""}</p>
         ${p.campaign && p.type !== "Campaign" ? `<p class="card-camp">Campaign: ${esc(p.campaign)}</p>` : ""}
         <h3><a class="card-link" href="#updates/${esc(id)}"${dp(`posts.${k}.title`)}>${esc(p.title)}</a></h3>
         <p${dp(`posts.${k}.summary`)}>${esc(plainText(p.summary))}</p>
@@ -568,15 +622,23 @@
     if (!slides.length) { el.hidden = true; el.innerHTML = ""; return; }
     el.hidden = false; st.at = Math.min(st.at, slides.length - 1);
     el.innerHTML = `
+      ${slides.length > 1 && slides[0].from ? `<div class="spot-bars" aria-hidden="true">${slides.map((_, i) => `<span class="spot-bar${i < st.at ? " is-done" : ""}${i === st.at ? " is-on" : ""}"></span>`).join("")}</div>` : ""}
       <div class="spot-track" aria-live="off">
         ${slides.map((x, i) => `
           <article class="spot-slide${i === st.at ? " is-on" : ""}${x.poster && x.img ? " has-poster" : ""}" role="group" aria-roledescription="slide" aria-label="${i + 1} of ${slides.length}" ${i === st.at ? "" : 'aria-hidden="true" inert'}>
+            ${x.from && x.img ? `
+            <div class="spot-art" aria-hidden="false">
+              <img class="spot-glow" src="${esc(x.img)}" alt="" aria-hidden="true" decoding="async">
+              <img class="spot-poster" src="${esc(x.img)}" alt="${esc(x.alt || x.title)}" decoding="async">
+            </div>` : `
             ${x.img ? `<img class="spot-bg${x.poster ? " is-blur" : ""}" src="${esc(x.img)}" alt="" decoding="async">` : '<div class="spot-bg spot-bg-plain"></div>'}
             ${x.poster && x.img ? `<img class="spot-poster" src="${esc(x.img)}" alt="${esc(x.alt || x.title)}" decoding="async">` : ""}
-            <div class="spot-veil" aria-hidden="true"></div>
+            <div class="spot-veil" aria-hidden="true"></div>`}
+            ${x.from ? `<p class="spot-from spot-from-top" aria-hidden="true">${x.from.logo ? `<img src="${esc(x.from.logo)}" alt="" decoding="async">` : `<span class="spot-from-i">${esc(x.from.init)}</span>`}<span>${esc(x.from.name)}</span></p>` : ""}
             <div class="spot-copy">
-              <p class="spot-tag">${x.tag}</p>
+              ${x.from ? `<p class="spot-from">${x.from.logo ? `<img src="${esc(x.from.logo)}" alt="" decoding="async">` : `<span class="spot-from-i" aria-hidden="true">${esc(x.from.init)}</span>`}<span><small>From</small>${esc(x.from.name)}</span></p>` : `<p class="spot-tag">${x.tag}</p>`}
               <h2 class="spot-title">${esc(x.title)}</h2>
+              ${x.facts ? `<ul class="spot-facts">${x.facts}</ul>` : ""}
               ${x.sum ? `<p class="spot-sum">${esc(x.sum)}</p>` : ""}
               <p class="spot-actions">${x.href ? `<a class="btn btn-gold" href="${esc(x.href)}"${x.ext ? ' target="_blank" rel="noopener"' : ""}>${esc(x.label || "Learn more")}${x.ext ? " ↗" : ""}</a>` : ""}${x.extra || ""}</p>
             </div>
@@ -584,6 +646,7 @@
       </div>
       ${slides.length > 1 ? `
       <div class="spot-ui">
+        <span class="spot-count" aria-hidden="true"><b>${st.at + 1}</b> / ${slides.length}</span>
         <button type="button" class="spot-btn" data-spot="prev" aria-label="Previous">‹</button>
         <div class="spot-dots">${slides.map((_, i) => `<button type="button" class="spot-dot${i === st.at ? " is-on" : ""}" data-spot-go="${i}" aria-label="Show ${i + 1} of ${slides.length}"${i === st.at ? ' aria-current="true"' : ""}></button>`).join("")}</div>
         <button type="button" class="spot-btn" data-spot="next" aria-label="Next">›</button>
@@ -593,18 +656,29 @@
       const ss = $$(".spot-slide", el), dots = $$(".spot-dot", el); if (!ss.length) return;
       st.at = (i + ss.length) % ss.length;
       ss.forEach((s2, j) => { const on = j === st.at; s2.classList.toggle("is-on", on); if (on) { s2.removeAttribute("aria-hidden"); s2.removeAttribute("inert"); } else { s2.setAttribute("aria-hidden", "true"); s2.setAttribute("inert", ""); } });
+      { const c = el.querySelector(".spot-count b"); if (c) c.textContent = st.at + 1; }
+      $$(".spot-bar", el).forEach((b2, j) => { b2.classList.toggle("is-done", j < st.at); b2.classList.remove("is-on"); if (j === st.at) { void b2.offsetWidth; b2.classList.add("is-on"); } });
       dots.forEach((d2, j) => { d2.classList.toggle("is-on", j === st.at); if (j === st.at) d2.setAttribute("aria-current", "true"); else d2.removeAttribute("aria-current"); });
     };
-    const start = () => { clearInterval(st.timer); st.timer = null; if (slides.length > 1 && !st.paused && !spotCalm.matches) st.timer = setInterval(() => { if (el.offsetParent !== null) show(st.at + 1); }, 6000); };
+    const start = () => {
+      clearInterval(st.timer); st.timer = null;
+      if (slides.length > 1 && !st.paused && !spotCalm.matches) st.timer = setInterval(() => { if (el.offsetParent !== null) show(st.at + 1); }, 6000);
+      el.classList.toggle("is-still", !st.timer);
+      const on = el.querySelector(".spot-bar.is-on"); if (on && st.timer) { on.classList.remove("is-on"); void on.offsetWidth; on.classList.add("is-on"); }   // the bar fills in step with the timer
+    };
+    const story = () => el.classList.contains("is-ev") && matchMedia("(max-width: 760px)").matches;
     el.onclick = e => {
-      const btn = e.target.closest("[data-spot],[data-spot-go]"); if (!btn) return;
+      const btn = e.target.closest("[data-spot],[data-spot-go]");
+      // like a story: tap the left side for the previous event, the right side for the next
+      if (!btn && story() && slides.length > 1 && !e.target.closest("a, button")) { const r = el.getBoundingClientRect(); show(st.at + (e.clientX - r.left < r.width / 3 ? -1 : 1)); start(); return; }
+      if (!btn) return;
       if (btn.dataset.spotGo != null) { show(+btn.dataset.spotGo); start(); return; }
       const act = btn.dataset.spot;
       if (act === "prev") show(st.at - 1); else if (act === "next") show(st.at + 1);
       else if (act === "pause") { st.paused = !st.paused; btn.textContent = st.paused ? "▶" : "❚❚"; btn.setAttribute("aria-label", st.paused ? "Play the slides" : "Pause the slides"); }
       start();
     };
-    el.onmouseenter = () => { clearInterval(st.timer); st.timer = null; };
+    el.onmouseenter = () => { if (story()) return; clearInterval(st.timer); st.timer = null; el.classList.add("is-still"); };
     el.onmouseleave = start; el.onfocusin = el.onmouseenter; el.onfocusout = start;
     let x0 = null;
     el.ontouchstart = e => { x0 = e.touches[0].clientX; };
@@ -631,6 +705,8 @@
   const logoOf = name => { const u = logoRaw(name); return u ? src(u) : ""; };
   // a council's promo goes under its own button; every organization shares one
   const promoGroup = p => { const by = String(p.by || ""); if (by === "org") return ORGS; return (D.lscDirectory || []).some(c => c && c.name === by) ? by : by ? ORGS : ""; };
+  // a council's name as shown on its events: "College of Architecture" reads "College of Architecture Student Council"
+  const lscLabel = name => !name || /council/i.test(name) ? name : name + " Student Council";
   const promoStop = () => { cancelAnimationFrame(promoRaf); promoRaf = 0; };
   // "Want your event featured?": councils sign in; organizations use the form OPRO sets in Admin
   // "How the Events spotlight works": one notice for councils and organizations, worded from the Admin settings
@@ -639,8 +715,7 @@
     const every = { day: "every day", "3days": "every 3 days", week: "every week" }[cfg.spotEvery] || "every day";
     const html = `<ul>
         <li><strong>What it is:</strong> the big slides at the top of the Events page.</li>
-        <li><strong>Local student councils:</strong> tick “Also ask for a spot in the Events spotlight” when you send your event.</li>
-        <li><strong>Student organizations:</strong> ask for a spot in the request form.</li>
+        <li><strong>Councils and organizations:</strong> tick “Also ask for a spot in the Events spotlight” when you send your event.</li>
         <li><strong>Approval:</strong> the CSC reviews each request. Your event can still be posted without a spot.</li>
         <li><strong>Taking turns:</strong> ${size} events show at a time. If more are approved, a new batch of ${size} shows ${every}.</li>
         <li><strong>How long:</strong> until your event's last day.</li>
@@ -649,12 +724,7 @@
   };
   const renderPromoAsk = () => {
     renderSpotHow();
-    const a = $("#promo-org"); if (!a) return;
-    const f = safeUrl(String((D.promoAsk || {}).orgForm || "").trim()), ok = /^https:/i.test(f);
-    if (ok) { a.href = f; a.target = "_blank"; a.rel = "noopener"; a.classList.remove("is-off"); a.removeAttribute("aria-disabled"); }
-    else { a.removeAttribute("href"); a.removeAttribute("target"); a.classList.add("is-off"); a.setAttribute("aria-disabled", "true"); }
-    $("#promo-org-text").textContent = ok ? "Fill out the request form with your event's details and pubmat." : "The request form for organizations is not available at the moment.";
-    $("#promo-org-go").textContent = ok ? "Open the request form ↗" : "";
+    // student organizations sign in on Promote your event with their registered email, like councils
   };
   // the logo buttons slide sideways; arrows show when there are more than fit
   const wireSlide = el => {
@@ -702,15 +772,21 @@
     return { size, days, batches, at, next: batches.length > 1 ? new Date(nextMs) : null, slides, rest };
   };
   window.CSC_SPOT_PLAN = () => { const pl = spotPlan(); return { size: pl.size, days: pl.days, at: pl.at, next: pl.next,
-    batches: pl.batches.map(b => b.map(p => ({ title: p.title, who: promoGroup(p) === ORGS ? (p.org || "Student organization") : promoGroup(p) || "UST CSC", date: p.date || "" }))) }; };
+    batches: pl.batches.map(b => b.map(p => ({ title: p.title, who: promoGroup(p) === ORGS ? (p.org || "Student organization") : lscLabel(promoGroup(p)) || "UST CSC", date: p.date || "" }))) }; };
   const renderEvSpot = live => {
     const el = $("#ev-spot"); if (!el) return;
     const pick = spotPlan(live).slides;
+    el.classList.add("is-ev");
     spotlightIn(el, pick.map(p => {
-      const g = promoGroup(p), who = g === ORGS ? (p.org || "Student organization") : g || "UST Central Student Council";
+      const g = promoGroup(p), who = g === ORGS ? (p.org || "Student organization") : lscLabel(g) || "UST Central Student Council";
       const pu = safeUrl(String(p.postUrl || "").trim()), u = safeUrl(String(p.link || "").trim()) || pu, ext = /^https:/i.test(u), go = u && u !== "#";
       const hasPost = /^https:/i.test(pu) && pu !== u;
-      return { img: src(p.image), poster: true, alt: p.imageAlt || "", title: p.title, sum: plainText(p.spotLine || p.text || ""), href: go ? u : "", ext, label: p.ctaLabel || (ext ? "Register" : "Learn more"),
+      const lg = g === ORGS ? "" : g ? logoOf(g) : src("assets/csc-logo-transparent.png");
+      const init = who.replace(/^(UST|The)\s+/i, "").split(/[\s-]+/).filter(w => /^[A-Za-z]/.test(w) && !/^(of|and|the|for)$/i.test(w)).slice(0, 2).map(w => w[0].toUpperCase()).join("") || "★";
+      const when = p.when || (p.date && ISO.test(p.date) ? fmtDate(p.date) : "");
+      const ICO = { cal: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3.5 10h17M8 3v4M16 3v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>' };
+      return { from: { name: who, logo: lg, init }, facts: when ? `<li>${ICO.cal}<span>${esc(when)}</span></li>` : "",
+        img: src(p.image), poster: true, alt: p.imageAlt || "", title: p.title, sum: plainText(p.spotLine || p.text || ""), href: go ? u : "", ext, label: p.ctaLabel || (ext ? "Register" : "Learn more"),
         extra: hasPost ? `<a class="btn btn-ghost-light" href="${esc(pu)}" target="_blank" rel="noopener">Official post ↗</a>` : "",
         tag: `<span>${esc(who)}</span>${p.when ? ` · ${esc(p.when)}` : p.date && ISO.test(p.date) ? ` · ${esc(fmtDate(p.date))}` : ""}` };
     }), "events");
@@ -741,7 +817,7 @@
         ${src(p.image) ? `<img src="${esc(src(p.image))}" alt="${copy ? "" : esc(p.imageAlt || p.title)}" loading="lazy" decoding="async">`
           : `<div class="promo-noimg" aria-hidden="true"><img src="assets/csc-logo-transparent.png" alt=""></div>`}
         <div class="promo-copy">
-          ${(() => { const g = promoGroup(p), name = g === ORGS ? (p.org || "Student organization") : g || (p.cscPost ? "UST Central Student Council" : ""); return name ? `<p class="promo-by">${esc(name)}</p>` : ""; })()}
+          ${(() => { const g = promoGroup(p), name = g === ORGS ? (p.org || "Student organization") : lscLabel(g) || (p.cscPost ? "UST Central Student Council" : ""); return name ? `<p class="promo-by">${esc(name)}</p>` : ""; })()}
           <h3>${esc(p.title)}</h3>
           ${p.when ? `<p class="promo-when">${esc(p.when)}</p>` : ""}
           ${p.text ? `<p class="promo-text">${esc(p.text)}</p>` : ""}
@@ -822,6 +898,7 @@
     $("#all-news").hidden = advOnly;
     cardSlider($("#all-news"), "news-" + filter);
     { const box = $("#all-news").parentElement; if (box.classList.contains("slider-box")) box.hidden = advOnly; }
+    paintNewDot();
     const NOUN = { All: "posts", Project: "projects", Campaign: "campaigns", Event: "events", Announcement: "announcements" };
     $("#news-empty").textContent = filter === "Event" ? "There are no upcoming events at the moment." : filter === "Project" ? "There are no current projects at the moment." : filter === "Campaign" ? "There are no current campaigns at the moment." : `There are no ${NOUN[filter] || "posts"} at the moment.`;
     $("#news-empty").hidden = advOnly || list.length > 0;
@@ -1478,18 +1555,36 @@
   renderTraceAll();
 
   /* ---------- reforms: what the council is pushing for, and where each stands (Admin → Reforms) ---------- */
-  const RF_STEPS = ["Proposed", "Under review", "Approved", "Implemented"];
-  const RF_ALL = [...RF_STEPS, "Not adopted"];
+  // each reform can have its own steps (a constitution revision differs from a policy request); else the usual four
+  const RF_DEFAULT = ["Proposed", "Under review", "Approved", "Implemented"];
   let rfFilter = "All";
   const rfList = () => (D.reforms || []).filter(r => r && r.title);
   const rfIds = () => idsFor(rfList());
-  const rfStatus = r => RF_ALL.includes(r.status) ? r.status : "Proposed";
-  const rfClass = st => "is-" + slugify(st);
-  // the four steps, filled up to where the reform is
+  const rfSteps = r => { const a = (Array.isArray(r.stages) ? r.stages : []).map(x => String(x || "").trim()).filter(x => x && x !== "Not adopted"); return a.length ? [...new Set(a)] : RF_DEFAULT; };
+  const rfStatus = r => r.status === "Not adopted" || rfSteps(r).includes(r.status) ? r.status : rfSteps(r)[0];
+  const rfAt = r => rfSteps(r).indexOf(rfStatus(r));
+  // done / in progress / not adopted, for the filters and the order
+  const rfGroup = r => rfStatus(r) === "Not adopted" ? "Not adopted" : rfAt(r) === rfSteps(r).length - 1 ? "Completed" : "In progress";
+  // colour by how far along: first step, middle, nearly there, done, stopped
+  const rfClass = r => {
+    const n = rfSteps(r).length, i = rfAt(r);
+    if (rfStatus(r) === "Not adopted") return "is-not-adopted";
+    if (i === n - 1) return "is-implemented";
+    if (i === 0) return "is-proposed";
+    return i === n - 2 && n > 2 ? "is-approved" : "is-under-review";
+  };
+  // the card's footer: the title of the step the reform is on, or the step where it stopped
+  const rfStage = r => {
+    const steps = rfSteps(r);
+    if (rfStatus(r) === "Not adopted") return "Stopped at " + (steps.includes(r.stoppedAt) ? r.stoppedAt : steps[0]);
+    return rfStatus(r);
+  };
+  // the card's label: In progress, Completed or Not adopted (the footer names the step)
+  const rfLabel = r => rfGroup(r);
   const rfTrack = (r, big) => {
-    const st = rfStatus(r), at = RF_STEPS.indexOf(st), stopped = st === "Not adopted";
-    const reached = stopped ? Math.max(0, RF_STEPS.indexOf(r.stoppedAt || "Under review")) : at;
-    return `<ol class="rf-track${big ? " rf-track-big" : ""}${stopped ? " is-stopped" : ""}" aria-label="Status: ${esc(st)}">${RF_STEPS.map((s, i) =>
+    const steps = rfSteps(r), st = rfStatus(r), stopped = st === "Not adopted";
+    const reached = stopped ? Math.max(0, steps.indexOf(r.stoppedAt || steps[0])) : steps.indexOf(st);
+    return `<ol class="rf-track${big ? " rf-track-big" : ""}${stopped ? " is-stopped" : ""}" style="--rf-n:${steps.length}" aria-label="Status: ${esc(st)}, stage ${reached + 1} of ${steps.length}">${steps.map((s, i) =>
       `<li class="${i < reached || (i === reached && !stopped) ? "is-done" : ""}${i === reached ? " is-now" : ""}"${i === reached ? ' aria-current="step"' : ""}><span>${esc(i === reached && stopped ? "Not adopted" : s)}</span></li>`).join("")}</ol>`;
   };
   // progress notes, one per line: 2026-12-02 | Met with the Office for Student Affairs
@@ -1500,27 +1595,29 @@
   const rfLast = r => { const u = rfUpdates(r)[0]; return u && /^\d{4}-/.test(u.d) ? u.d : (r.date || ""); };
   const renderReforms = () => {
     const list = rfList(), ids = rfIds(), f = $("#rf-filters"), g = $("#rf-list"); if (!g) return;
-    const count = st => list.filter(r => rfStatus(r) === st).length;
-    const chips = ["All", ...RF_ALL.filter(st => st !== "Not adopted" || count(st))];
+    const count = g => list.filter(r => rfGroup(r) === g).length;
+    const chips = ["All", ...["In progress", "Completed", "Not adopted"].filter(g => g !== "Not adopted" || count(g))];
     if (!chips.includes(rfFilter)) rfFilter = "All";
     f.innerHTML = chips.map(c => `<button type="button" class="chip${c === rfFilter ? " is-active" : ""}" data-rf="${esc(c)}" aria-pressed="${c === rfFilter}">${esc(c)} <span class="rf-n">${c === "All" ? list.length : count(c)}</span></button>`).join("");
     f.hidden = !list.length;
-    const order = st => ({ "Under review": 0, Approved: 1, Proposed: 2, Implemented: 3, "Not adopted": 4 })[st];
+    const order = r => ({ "In progress": 0, Completed: 1, "Not adopted": 2 })[rfGroup(r)];
+    const share = r => rfAt(r) / Math.max(1, rfSteps(r).length - 1);
     const shown = list.map((r, i) => ({ r, id: ids[i], k: (D.reforms || []).indexOf(r) }))
-      .filter(x => rfFilter === "All" || rfStatus(x.r) === rfFilter)
-      .sort((a, b) => order(rfStatus(a.r)) - order(rfStatus(b.r)) || String(rfLast(b.r)).localeCompare(String(rfLast(a.r))));
+      .filter(x => rfFilter === "All" || rfGroup(x.r) === rfFilter)
+      .sort((a, b) => order(a.r) - order(b.r) || share(b.r) - share(a.r) || String(rfLast(b.r)).localeCompare(String(rfLast(a.r))));
     g.innerHTML = shown.map(({ r, id, k }) => { const last = rfLast(r); return `
-      <a class="rf-card ${rfClass(rfStatus(r))}" href="#reforms/${esc(id)}">
-        <span class="rf-top"><span class="rf-status">${esc(rfStatus(r))}</span>${r.area ? `<span class="tag">${esc(r.area)}</span>` : ""}</span>
+      <a class="rf-card ${rfClass(r)}" href="#reforms/${esc(id)}">
+        <span class="rf-top"><span class="rf-status">${esc(rfLabel(r))}</span>${r.area ? `<span class="tag">${esc(r.area)}</span>` : ""}</span>
         <strong class="rf-title"${dp(`reforms.${k}.title`)}>${esc(r.title)}</strong>
         <span class="rf-sum"${dp(`reforms.${k}.summary`)}>${esc(plainText(r.summary || ""))}</span>
         ${rfTrack(r)}
-        <span class="rf-foot">${[r.lead ? "Led by " + esc(r.lead) : "", last ? "Updated " + esc(fmtDate(last)) : ""].filter(Boolean).join(" · ")}<span class="rf-go" aria-hidden="true">→</span></span>
+        <span class="rf-foot">${[esc(rfStage(r)), r.lead ? "Led by " + esc(r.lead) : "", last ? "Updated " + esc(fmtDate(last)) : ""].filter(Boolean).join(" · ")}<span class="rf-go" aria-hidden="true">→</span></span>
       </a>`; }).join("");
     const e = $("#rf-empty");
     e.hidden = !!shown.length;
     e.textContent = list.length ? `No reforms are ${rfFilter.toLowerCase()} at the moment.` : "There are no reforms posted at the moment.";
-    $(".rf-legend") && ($(".rf-legend").hidden = !list.length);
+    // the four-step guide fits only when every reform uses the usual steps
+    $(".rf-legend") && ($(".rf-legend").hidden = !list.length || list.some(r => rfSteps(r) !== RF_DEFAULT));
     rfOpen();
   };
   const rfOpen = () => {
@@ -1535,7 +1632,7 @@
         <p class="eyebrow">Reform${r.area ? " · " + esc(r.area) : ""}</p>
         <h2 class="reader-title"${dp(`reforms.${k}.title`)}>${esc(r.title)}</h2>
         <p class="reader-meta">${[r.lead ? "Led by " + esc(r.lead) : "", r.office ? "Brought to " + esc(r.office) : "", r.date ? "Proposed " + esc(fmtDate(r.date)) : ""].filter(Boolean).join(" · ")}</p>
-        <div class="rf-now ${rfClass(st)}"><span class="rf-status">${esc(st)}</span>${rfTrack(r, true)}</div>
+        <div class="rf-now ${rfClass(r)}"><span class="rf-status">${esc(st)}</span>${rfTrack(r, true)}</div>
         <div class="reader-body${["left", "center", "right"].includes(r.align) ? " al-" + r.align : ""}" data-fold>${richText(r.body) || paras(plainText(r.summary))}</div>
         ${ups.length ? `<section class="rf-updates" aria-label="Progress"><h3>Progress</h3><ol>${ups.map(u => `<li>${u.when ? `<time>${esc(u.when)}</time>` : ""}<span>${esc(u.t)}</span></li>`).join("")}</ol></section>` : ""}
         ${moreLinksHtml(r)}
@@ -2398,7 +2495,7 @@
       if (!p || p.hidden || !p.title || !ISO.test(p.date || "")) return;
       const g = promoGroup(p), pu = safeUrl(String(p.postUrl || "").trim()), u = safeUrl(String(p.link || "").trim()) || pu;
       out.push({ title: p.title, start: p.date, end: ISO.test(p.showUntil || "") && p.showUntil >= p.date ? p.showUntil : p.date,
-        kind: g === ORGS ? "org" : g ? "lsc" : "csc", who: g === ORGS ? (p.org || "Student organization") : g || "UST Central Student Council",
+        kind: g === ORGS ? "org" : g ? "lsc" : "csc", who: g === ORGS ? (p.org || "Student organization") : lscLabel(g) || "UST Central Student Council",
         time: "", line: p.when || "", place: "", post: /^https:/i.test(pu) && pu !== u ? pu : "", href: u && u !== "#" ? u : "#events", ext: /^https:/i.test(u || ""), type: "Event" });
     });
     return out.sort((a, b) => a.start.localeCompare(b.start) || a.title.localeCompare(b.title));
@@ -2626,7 +2723,7 @@
     (D.adviser || []).forEach(p => person(p, "Adviser"));
     (D.officers || []).forEach(o => { const d = o.directory || {}; (d.coordinators || []).forEach(n => add("Person", n, `Coordinator · ${o.office}`, "#council", "")); (d.committees || []).forEach(c => (c.members || []).forEach(m => add("Person", m.name, `${m.role || "Director"}, ${c.name}`, "#council", o.office))); });
     (D.contact.offices || []).forEach(o => o.lines.forEach(l => add("Office", `${o.office}${l.label && l.label !== "Main" ? " · " + l.label : ""}`, l.email, "#directory", "email contact")));
-    (D.lscDirectory || []).forEach(c => add("Student council", c.name, c.email, "#directory", "local student council lsc email"));
+    (D.lscDirectory || []).forEach(c => add("Student council", c.name, c.email, "#councils", "local student council lsc email facebook"));
     const off = window.CSC_HIDDEN_ROUTES ? window.CSC_HIDDEN_ROUTES() : [];
     return out.filter(r => !off.includes(String(r.href || "").replace(/^#/, "").split("/")[0]));
   };
@@ -2822,9 +2919,8 @@ document.addEventListener("click", e => { const a = e.target.closest && e.target
     if (save) try { localStorage.setItem("csc-theme", t); } catch (_) {}
   };
   let saved = null; try { saved = localStorage.getItem("csc-theme"); } catch (_) {}
-  const mq = window.matchMedia ? matchMedia("(prefers-color-scheme: dark)") : null;
-  set(saved || (mq && mq.matches ? "dark" : "light"), false);
-  if (mq && mq.addEventListener) mq.addEventListener("change", e => { let s = null; try { s = localStorage.getItem("csc-theme"); } catch (_) {} if (!s) set(e.matches ? "dark" : "light", false); });
+  // light mode is the standard; dark only when the visitor picks it with the moon button
+  set(saved === "dark" ? "dark" : "light", false);
   const flip = () => set(root.dataset.theme === "dark" ? "light" : "dark", true);
   if (btn) btn.addEventListener("click", flip);
   document.querySelectorAll("[data-theme-toggle]").forEach(m => m.addEventListener("click", flip));
@@ -2856,7 +2952,7 @@ document.addEventListener("click", e => { const a = e.target.closest && e.target
 (() => {
   const D = window.CSC_DATA || {};
   const PAGES = [["latest", "Latest"], ["events", "Events"], ["calendar", "Calendar"], ["reforms", "Reforms"], ["tiger-trace", "Tiger Trace"], ["downloads", "Downloads"], ["faqs", "FAQs"],
-    ["grievance", "Grievance desk"], ["redtag", "Report a red-tagging incident"], ["lost-found", "Lost and Found"], ["partners", "Partners"], ["directory", "Office directory"], ["promote", "Promote your event"]];
+    ["grievance", "Grievance desk"], ["redtag", "Report a red-tagging incident"], ["lost-found", "Lost and Found"], ["partners", "Partners"], ["directory", "Office directory"], ["councils", "Local Student Councils"], ["promote", "Promote your event"]];
   const SECTIONS = [
     ["Home page", [["homeBand", "Moving band", ".marquee"], ["homeCover", "Cover banner", "#cover-scrub"], ["homeHelp", "What can we help you with?", "[data-sec=homeHelp]"],
       ["homeTrace", "Tiger Trace box", "[data-sec=homeTrace]"], ["homeStories", "In the loop, on campus", "[data-sec=homeStories]"], ["homeWritings", "Latest writing", "#home-writings-wrap"], ["homeMeet", "Meet the council", ".listen"]]],
@@ -2893,4 +2989,33 @@ document.addEventListener("click", e => { const a = e.target.closest && e.target
   document.addEventListener("csc-access", () => setTimeout(apply, 0));
   const r0 = window.CSC_RENDER; if (typeof r0 === "function") window.CSC_RENDER = (...a) => { const v = r0(...a); try { apply(); } catch (e) {} return v; };
   apply();
+})();
+
+/* ---------- visit counts: GoatCounter (no cookies, no personal data), set in Admin → Visit counts ---------- */
+(function () {
+  let started = false, lastPath = "";
+  const start = () => {
+    if (started) return;
+    const code = String(((window.CSC_DATA || {}).visits || {}).goat || "").trim().toLowerCase();
+    if (!/^[a-z0-9][a-z0-9-]{1,40}$/.test(code)) return;
+    if (window.claude || location.protocol === "file:" || /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) return;   // only the real site counts
+    started = true;
+    const s = document.createElement("script");
+    s.async = true; s.src = "https://gc.zgo.at/count.js";
+    s.setAttribute("data-goatcounter", `https://${code}.goatcounter.com/count`);
+    s.setAttribute("data-goatcounter-settings", JSON.stringify({ no_onload: true }));
+    document.head.appendChild(s);
+    addEventListener("hashchange", count);
+    count();
+  };
+  // each #page counts as its own page, like /#events; a post's own address counts under its page
+  const count = () => {
+    const route = location.hash.replace(/^#/, "").split("/")[0] || "home";
+    const path = "/#" + route; if (path === lastPath) return; lastPath = path;
+    const go = () => { try { window.goatcounter.count({ path, title: document.title, event: false }); } catch (err) {} };
+    if (window.goatcounter && window.goatcounter.count) go();
+    else { let n = 0; const t = setInterval(() => { if (window.goatcounter && window.goatcounter.count) { clearInterval(t); go(); } else if (++n > 40) clearInterval(t); }, 250); }
+  };
+  start();
+  document.addEventListener("csc-rendered", start);   // the code saved in Admin arrives with the site's content
 })();

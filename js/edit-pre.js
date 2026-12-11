@@ -54,7 +54,7 @@ window.CSC_SETUP_OK = () => !!(window.claude && typeof window.claude.use === "fu
   const COLLECTIONS = ["posts", "latest", "tigerTrace", "faqs", "downloads", "studentServices.foundItems", "members.processes", "studentServices.grievanceForm", "studentServices.lostFoundForm",
     "writings", "announcements", "promos", "promoAsk", "advisories", "reforms", "gpoaPlan", "officers", "centralBoard", "adviser", "pastCouncils",
     "term", "tagline", "about.mission", "about.vision", "about.gpoa", "about.ebAbout", "about.cbAbout", "councilPhoto", "councilPhotoAlt", "home",
-    "serviceBoxes", "chat", "texts", "hide", "contact.main", "contact.location", "contact.lead", "contact.offices", "hashtags", "social", "lscDirectory", "calls",
+    "serviceBoxes", "chat", "visits", "texts", "hide", "contact.main", "contact.location", "contact.lead", "contact.offices", "hashtags", "social", "lscDirectory", "calls",
     "studentServices.grievanceEmail", "studentServices.redtagForm", "studentServices.lostFoundEmail", "studentServices.lostFoundIntro", "hr.email", "hr.intro",
     "ujrf.formUrl", "ujrf.orbitUrl", "ujrf.guidelinesUrl", "ujrf.hours", "ujrf.steps", "ujrf.checklist",
     "members.auth.allowlistSha256", "members.auth.oproSha256", "members.auth.officeSha256", "members.admin.ownerSha256", "members.admin.adminSha256", "members.admin.marketingSha256", "members.admin.commsSha256", "members.admin.promoSha256"];

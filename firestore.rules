@@ -66,6 +66,13 @@ service cloud.firestore {
     function lscPath() { return /databases/$(database)/documents/data/lscPromoters; }
     function isLsc() { return signedIn() && atUst() && exists(lscPath())
         && request.auth.token.email.lower() in get(lscPath()).data.list; }
+    // student organizations: one document per registered email, added in Admin (any Google email, not only UST)
+    function orgPath() { return /databases/$(database)/documents/data/site/orgs/$(request.auth.token.email.lower()); }
+    function isOrg() { return signedIn() && exists(orgPath()); }
+    function myOrg() { return get(orgPath()).data; }
+    // an organization's email, or a council officer's extra email (kind 'lsc'), both added in Admin
+    function orgKind() { return myOrg().get('kind', 'org'); }
+    function myCouncil() { return get(lscPath()).data.get('names', {}).get(request.auth.token.email.lower(), '-'); }
 
     // Marketing: posts only. Communications: posts and services.
     // Owners and Admin: everything (only owners can add or remove owners).
@@ -103,7 +110,7 @@ service cloud.firestore {
       allow create, update: if key in ['access', 'home', 'site', 'officers', 'centralBoard', 'adviser',
             'pastCouncils', 'posts', 'announcements', 'promos', 'promoAsk', 'writings', 'advisories', 'latest', 'tigerTrace', 'reforms', 'gpoaPlan', 'processes',
             'faqs', 'downloads', 'grievance', 'found', 'calls', 'services',
-            'contact', 'social', 'offices', 'lsc', 'ujrf', 'chat', 'texts', 'hide']
+            'contact', 'social', 'offices', 'lsc', 'ujrf', 'chat', 'visits', 'texts', 'hide']
         && request.resource.data.keys().hasOnly(['value', 'updatedAt', 'updatedBy'])
         && canSave(key)
         && (key != 'access' || isOwner() || ownersKept());
@@ -124,8 +131,11 @@ service cloud.firestore {
 
     // event requests: councils send theirs, Marketing staff refer organizations'; owners, Admin and Promoted events access approve
     match /data/site/promoRequests/{id} {
-      allow create: if (isLsc() || isAdmin() || isPromo() || isMarketing())
-        && request.resource.data.keys().hasOnly(['title', 'image', 'imageAlt', 'when', 'text', 'link', 'ctaLabel', 'date', 'showUntil', 'spotlight', 'council', 'org', 'orgContact', 'proofUrl', 'submittedBy', 'status', 'at'])
+      allow create: if (isLsc() || isAdmin() || isPromo() || isMarketing()
+          || (isOrg() && orgKind() == 'org' && request.resource.data.get('org', '') == myOrg().name && request.resource.data.council == '')
+          || (isOrg() && orgKind() == 'lsc' && request.resource.data.council == myOrg().name && !('org' in request.resource.data)))
+        && request.resource.data.keys().hasOnly(['title', 'image', 'imageAlt', 'when', 'text', 'link', 'ctaLabel', 'date', 'showUntil', 'spotlight', 'council', 'org', 'orgContact', 'proofUrl', 'submittedBy', 'status', 'at', 'resentFrom'])
+        && (!('resentFrom' in request.resource.data) || (request.resource.data.resentFrom is string && request.resource.data.resentFrom.size() <= 60))
         && (!('proofUrl' in request.resource.data) || (request.resource.data.proofUrl is string && request.resource.data.proofUrl.size() <= 500 && request.resource.data.proofUrl.matches('https://.*')))
         && ('proofUrl' in request.resource.data)
         && (!('org' in request.resource.data) || (request.resource.data.org is string && request.resource.data.org.size() <= 120))
@@ -142,11 +152,46 @@ service cloud.firestore {
         && request.resource.data.council is string && request.resource.data.council.size() <= 200
         && (!('date' in request.resource.data) || (request.resource.data.date is string && request.resource.data.date.size() <= 10))
         && (!('spotlight' in request.resource.data) || request.resource.data.spotlight is bool);
-      allow read: if isAdmin() || isPromo() || (signedIn() && resource.data.submittedBy == request.auth.token.email.lower());
+      // the sender, and the other officers of the same council or organization
+      allow read: if isAdmin() || isPromo() || (signedIn() && resource.data.submittedBy == request.auth.token.email.lower())
+        || (isLsc() && resource.data.council == myCouncil())
+        || (isOrg() && orgKind() == 'org' && resource.data.get('org', '') == myOrg().name)
+        || (isOrg() && orgKind() == 'lsc' && resource.data.council == myOrg().name);
       // approving and declining: owners, Admin and Promoted events access (Marketing Director, PRO coordinators, PRO); Marketing staff only refer
       allow update: if (isAdmin() || isPromo())
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'note', 'decidedAt', 'decidedBy']);
       allow delete: if isAdmin() || isPromo() || (signedIn() && resource.data.submittedBy == request.auth.token.email.lower() && resource.data.status == 'pending');
+    }
+
+    // registered student organizations: Admin and Promoted events access keep the list; each organization reads only its own
+    match /data/site/orgs/{email} {
+      allow read: if isAdmin() || isPromo() || (signedIn() && request.auth.token.email.lower() == email);
+      allow write: if (isAdmin() || isPromo())
+        && (request.method == 'delete' || (request.resource.data.keys().hasOnly(['name', 'email', 'ay', 'addedAt', 'addedBy', 'kind'])
+          && request.resource.data.get('kind', 'org') in ['org', 'lsc']
+          && request.resource.data.email == email && request.resource.data.name is string
+          && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 120));
+    }
+
+    // asks to register a sign-in email or change one: sent while signed in with that email (one per email)
+    function askOk() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['kind', 'name', 'replaces', 'person', 'position', 'proofUrl', 'email', 'status', 'at'])
+        && d.kind in ['org', 'lsc'] && d.status == 'pending'
+        && d.email == request.auth.token.email.lower()
+        && d.name is string && d.name.size() > 0 && d.name.size() <= 120
+        && d.person is string && d.person.size() > 0 && d.person.size() <= 80
+        && d.position is string && d.position.size() > 0 && d.position.size() <= 80
+        && (!('replaces' in d) || (d.replaces is string && d.replaces.size() <= 200))
+        && (!('proofUrl' in d) || (d.proofUrl is string && d.proofUrl.size() <= 500 && d.proofUrl.matches('https://.*')))
+        && d.at is int;
+    }
+    match /data/site/emailAsks/{email} {
+      allow read: if isAdmin() || isPromo() || (signedIn() && request.auth.token.email.lower() == email);
+      allow create: if signedIn() && request.auth.token.email.lower() == email && askOk();
+      allow update: if (signedIn() && request.auth.token.email.lower() == email && askOk())
+        || ((isAdmin() || isPromo()) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'note', 'decidedAt', 'decidedBy']));
+      allow delete: if isAdmin() || isPromo() || (signedIn() && request.auth.token.email.lower() == email);
     }
 
     // which emails count as local student councils (they're public in the Council Directory)

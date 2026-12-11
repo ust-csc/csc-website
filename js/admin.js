@@ -104,6 +104,9 @@
     { k: "oicOther", label: "This OIC also holds another position", type: "check", hint: "Tick when the Officer-in-Charge is already an officer in another position, like the Vice President serving as OIC Auditor." },
     { k: "otherRole", label: "Their other position", hint: "Like Vice President. Used only when the box above is ticked; the card then says Also the Vice President." },
     { k: "hidden", label: "Hide this position on the website", type: "check", hint: "Keeps the entry here in Admin but takes the card off The Council page, like for a vacant position." }];
+  // a reform's own steps, or the usual four
+  const RF_DEFAULT = ["Proposed", "Under review", "Approved", "Implemented"];
+  const rfStagesOf = it => { const a = (Array.isArray(it && it.stages) ? it.stages : []).map(x => String(x || "").trim()).filter(x => x && x !== "Not adopted"); return a.length ? [...new Set(a)] : RF_DEFAULT; };
   const LISTS = [
     /* ---- Access (owners only) ---- */
     { key: "approvals", group: "Approvals", label: "Waiting for approval", kind: "approvals", adminOnly: true,
@@ -153,14 +156,21 @@
       fields: [
         { k: "office", label: "Office", req: 1, hint: "Like Office of the Secretary." },
         { k: "lines", label: "Emails", type: "emails", req: 1 }] },
-    { key: "lsc", group: "Contact & links", path: "lscDirectory", label: "Local student councils", noun: "council", kind: "list",
-      intro: "The local student councils and their emails, listed in the Council Directory.",
+    { key: "lsc", group: "Contact & links", path: "lscDirectory", label: "Local Student Councils", noun: "council", kind: "list",
+      intro: "The local student councils on the Local Student Councils page: name, logo, email and Facebook page. The email is also what each council signs in with on Promote your event.",
       title: it => it.name, meta: it => it.email,
       fromData: (X = D) => clone((X.lscDirectory || []).map(c => Object.assign({}, c, { logo: c.logo || (X.lscLogos || {})[c.name] || "" }))),
       fields: [
         { k: "name", label: "Council", req: 1, hint: "Like AMV - College of Accountancy." },
         { k: "logo", label: "Council logo", type: "image", shape: "logo", hint: "The council's own logo. It shows on the council's button in Events around campus. A PNG with a transparent background looks best. Without a logo, the button shows the council's name." },
-        { k: "email", label: "Email", type: "email", req: 1 }] },
+        { k: "email", label: "Email", type: "email", req: 1 },
+        { k: "facebook", label: "Facebook page", type: "url", hint: "The council's official Facebook page (https://www.facebook.com/…). Leave empty if it has none." }] },
+    { key: "visits", group: "Contact & links", label: "Visit counts", kind: "object", adminOnly: true,
+      intro: "Count visits to each page with GoatCounter, a free counter that uses no cookies and keeps no personal data. Make a free account at goatcounter.com (pick a code like ustcsc), then type the code here and save. See the numbers on your GoatCounter page, like https://ustcsc.goatcounter.com.",
+      fromData: (X = D) => ({ goat: ((X.visits || {}).goat) || "" }),
+      toContent: v => ({ visits: { goat: String(v.goat || "").trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\.goatcounter\.com.*$/, "") } }),
+      fields: [
+        { k: "goat", label: "GoatCounter code", hint: "Only the code, like ustcsc (from ustcsc.goatcounter.com). Leave empty to turn counting off." }] },
     { key: "chat", group: "Contact & links", label: "Chat with us", kind: "object",
       intro: "The button that opens a Messenger chat with the CSC Facebook Page. It shows on Student Services, and can also float at the corner of every page. Make sure someone answers the page's inbox.",
       fromData: (X = D) => { const C = X.chat || {}; return { enabled: C.enabled === true ? true : undefined, floating: C.floating === true ? true : undefined, url: C.url || "", label: C.label || "", hours: C.hours || "" }; },
@@ -281,6 +291,7 @@
         { k: "links", label: "More links", type: "links", hint: "Optional. Other postings about this, like the mechanics, registration, photo album or a related post on this site. One per line, written as Label | link, up to 8. They show as buttons under the story." },
       ] },
     { key: "promos", group: "Promos", path: "promos", label: "Promoted events", noun: "promo", kind: "list", addTop: true,
+      fromData: (X = D) => clone((X.promos || []).filter(p => p && !p.sample)),   // the Claude preview's sample events never get saved
       intro: "The moving strip of event posters on the Events page, under Events around campus. Add an event's pubmat with a button to register or learn more. Each promo leaves the strip after its last day.",
       title: it => it.title, meta: it => [it.when, it.showUntil ? "until " + it.showUntil : ""].filter(Boolean).join(" · "),
       fields: [
@@ -301,18 +312,20 @@
         { k: "org", label: "Organization name", hint: "For a student organization's event, like UST Debate Society. Shown on the poster." },
         { k: "hidden", label: "Hide this promo", type: "check", hint: "Takes it off the strip without deleting it." }] },
     { key: "promoAsk", group: "Promos", label: "Feature requests", kind: "object",
-      intro: "The \"Want your event featured?\" box under Events around campus. Local student councils sign in to send their events; student organizations use the form below.",
+      intro: "The \"Want your event featured?\" box under Events around campus. Local student councils and registered student organizations sign in on Promote your event to send their events.",
       fromData: (X = D) => ({ orgForm: ((X.promoAsk || {}).orgForm) || "", helpEmail: ((X.promoAsk || {}).helpEmail) || "", spotSize: String((X.promoAsk || {}).spotSize || "5"), spotEvery: (X.promoAsk || {}).spotEvery || "day" }),
       toContent: v => ({ promoAsk: { orgForm: String(v.orgForm || "").trim(), helpEmail: String(v.helpEmail || "").trim(), spotSize: String(v.spotSize || "5"), spotEvery: v.spotEvery || "day" } }),
       fields: [
-        { k: "orgForm", label: "Request form for student organizations", type: "url", hint: "The Google Form link (https://…) where organizations send their event's details and pubmat. Leave empty if it isn't open; the box then says so." },
-        { k: "helpEmail", label: "Contact for council sign-in problems", type: "email", hint: "Shown on the Promote your event sign-in, for councils whose email doesn't work or has changed. Leave empty to use the CSC's main email. Update the council's email in Local student councils when they write." },
+        { k: "helpEmail", label: "Contact for sign-in problems", type: "email", hint: "Shown on the Promote your event sign-in, for councils and organizations who can't sign in at all. Leave empty to use the CSC's main email. Email changes and new organizations arrive in Promos → Organizations and emails." },
         { k: "spotSize", label: "Events spotlight: slides per batch", type: "select", values: [["5", "5 slides"], ["3", "3 slides"], ["4", "4 slides"], ["6", "6 slides"], ["8", "8 slides"], ["10", "10 slides"]],
           hint: "Events marked for the spotlight take turns in batches of this size. Empty slides are filled with the next upcoming events." },
         { k: "spotEvery", label: "Events spotlight: new batch every", type: "select", values: [["day", "Day"], ["3days", "3 days"], ["week", "Week"]],
           hint: "When more events are marked than fit, the next batch shows after this long, so every event gets its turn." }] },
     { key: "promoRequests", group: "Promos", label: "Event requests", kind: "requests",
       intro: "Events that local student councils sent, and student organizations' events that Marketing staff referred. Approve one to post it in Events around campus right away, or decline it with a note they can see. Owners, Admin and people with Promoted events access (the Marketing Director, the PRO coordinators and the PRO) can approve. Marketing staff can refer, but not approve.",
+      fromData: () => ({}), toContent: () => ({}), fields: [] },
+    { key: "orgs", group: "Promos", label: "Organizations and emails", kind: "orgs",
+      intro: "The emails that can sign in on Promote your event besides each council's Office directory email: student organizations (more than one email each is fine) and council officers' UST emails. Also the asks to register or change an email. Approved organizations change every academic year: remove last year's and add this year's. Organization emails stay private; only Admin and Promoted events access see them.",
       fromData: () => ({}), toContent: () => ({}), fields: [] },
     { key: "announcements", group: "Posts", path: "announcements", label: "Announcements", noun: "announcement", kind: "list", addTop: true,
       intro: "Announcements on the Updates page, under All and Announcements. Each opens on its own page with its photos. For class suspensions and other official notices, use Advisories.",
@@ -379,12 +392,13 @@
         { k: "url", label: "Where it goes", type: "url", req: 1, hint: "A page of this site like #grievance, #updates or #tiger-trace, or a full https:// link to another website (opens in a new tab)." },
         { k: "linkText", label: "Button text", hint: "Like Go to the Grievance desk. Leave empty for Learn more." }] },
     { key: "reforms", group: "Posts", path: "reforms", label: "Reforms", noun: "reform", kind: "list", addTop: true,
-      intro: "The Reforms page: policy changes the council is pushing for, and where each one stands. Move a reform's status as it goes, and add a line to Progress each time something happens.",
-      title: it => it.title, meta: it => [it.status || "Proposed", it.area].filter(Boolean).join(" · "),
+      intro: "The Reforms page: policy changes the council is pushing for, and where each one stands. Each reform has its own stages (a constitution revision goes through different stages from a policy request). Move its current stage as it goes, and add a line to Progress each time something happens.",
+      title: it => it.title, meta: it => [it.status || rfStagesOf(it)[0], it.area].filter(Boolean).join(" · "),
       fields: [
         { k: "title", label: "Reform", req: 1, hint: "What should change, like Extend library hours during exam week." },
-        { k: "status", label: "Status", type: "select", options: ["Proposed", "Under review", "Approved", "Implemented", "Not adopted"], req: 1, hint: "Proposed: drafted by the council. Under review: brought to the university office in charge. Approved: accepted, not yet in effect. Implemented: in effect for students." },
-        { k: "stoppedAt", label: "Stopped at (Not adopted only)", type: "select", values: [["", "Under review"], ["Proposed", "Proposed"], ["Approved", "Approved"]], hint: "For a reform that was not adopted: the step it reached." },
+        { k: "stages", label: "Stages", type: "lines", hint: "The stages this reform goes through, one per line, in order. Leave empty to use Proposed, Under review, Approved, Implemented. A constitution revision, for example: Drafted, Central Board first reading, Central Board approval, Ratification by the student body, In effect. Rename, add or remove stages any time." },
+        { k: "status", label: "Current stage", type: "select", options: it => [...rfStagesOf(it), "Not adopted"], req: 1, hint: "Where the reform is now. The last stage means it is done. Edit Stages above to change this list." },
+        { k: "stoppedAt", label: "Stage it reached (Not adopted only)", type: "select", values: it => [["", "(first stage)"], ...rfStagesOf(it).map(x => [x, x])], hint: "For a reform that was not adopted: the last stage it reached before it stopped." },
         { k: "area", label: "Area", type: "select", options: ["Academics", "Student rights", "Student welfare", "Facilities", "Fees and finance", "Student services", "Governance", "Inclusivity", "Safety"] },
         { k: "date", label: "Date proposed", type: "date" },
         { k: "lead", label: "Led by", hint: "The CSC office or committee in charge, like Office of the Vice President." },
@@ -544,7 +558,7 @@
         <span>${b.map(x => esc(x.title) + ` <small class="muted">(${esc(x.who)})</small>`).join(", ")}</span></li>`).join("")}</ol></div>`;
   };
   const cleanValue = (L, v) => {
-    if (L.kind === "photos" || L.kind === "requests" || L.kind === "approvals") return null;
+    if (L.kind === "photos" || L.kind === "requests" || L.kind === "orgs" || L.kind === "approvals") return null;
     if (L.kind === "texts") {
       const o = { en: {}, fil: {} };
       if (!v || typeof v !== "object") return o;
@@ -672,8 +686,9 @@
       case "steps": return wrap(`<textarea ${common} rows="6" placeholder="Submit the UJRF: One form per project…">${esc((v || []).map(p => `${p.title}: ${p.text}`).join("\n"))}</textarea><small class="admin-hint">One step per line, written as Step name: what happens.</small>`, true);
       case "contacts": return wrap(`<textarea ${common} rows="4" spellcheck="false" placeholder="Juan Dela Cruz | Director for Partnerships | juan.delacruz@ust.edu.ph">${esc((v || []).map(p => [p.name, p.role, p.email, p.phone].filter((x, i) => i < 3 || x).join(" | ")).join("\n"))}</textarea><small class="admin-hint">One person per line: Name | Position | email. A phone number can go last, after another |.</small>`, true);
       case "people": return wrap(`<textarea ${common} rows="5" placeholder="President: Juan Dela Cruz">${esc((v || []).map(p => `${p.role}: ${p.name}`).join("\n"))}</textarea><small class="admin-hint">One person per line, written as Position: Name.</small>`, true);
-      case "select": if (f.values) return wrap(`<select ${common}>${f.values.map(([val, lab]) => `<option value="${esc(val)}"${val === (v || "") ? " selected" : ""}>${esc(lab)}</option>`).join("")}</select>`);
-        return wrap(`<select ${common}>${f.options.map(o => `<option${o === v ? " selected" : ""}>${esc(o)}</option>`).join("")}${v && !f.options.includes(v) ? `<option selected>${esc(v)}</option>` : ""}</select>`);
+      case "select": if (f.values) { const vals = typeof f.values === "function" ? f.values(it) : f.values; return wrap(`<select ${common}>${vals.map(([val, lab]) => `<option value="${esc(val)}"${val === (v || "") ? " selected" : ""}>${esc(lab)}</option>`).join("")}</select>`); }
+        { const opts = typeof f.options === "function" ? f.options(it) : f.options;
+        return wrap(`<select ${common}>${opts.map(o => `<option${o === v ? " selected" : ""}>${esc(o)}</option>`).join("")}${v && !opts.includes(v) && typeof f.options !== "function" ? `<option selected>${esc(v)}</option>` : ""}</select>`); }
       case "campaign": {
         const camps = [...(work.posts || []).filter(p => p && p.type === "Campaign" && p.title).map(p => p.title),
           ...(work.writings || []).filter(w => w && (w.kind === "Campaign" || w.kind === "Advocacy") && w.title).map(w => w.title)];
@@ -772,6 +787,7 @@
           <label class="admin-check"><input type="checkbox" id="nt-adviser"> Clear the adviser too</label>
           <label class="admin-check"><input type="checkbox" id="nt-gpoa" checked> Clear GPOA progress for the new GPOA (the results stay with this term in Past councils)</label>
           <p class="note">Reforms carry over: they keep their status, since a reform often outlasts one term.</p>
+          <p class="note">Registered student organizations stay until you remove them: renew the list in Promos → Organizations and emails.</p>
         </div>
         <p class="admin-err" id="nt-err" hidden></p>
         <button type="button" class="btn btn-gold btn-sm" data-act="newterm">Prepare the new term</button>
@@ -882,7 +898,7 @@
   document.addEventListener("input", e => { if (e.target.id === "admin-menufind") { menuQ = e.target.value; filterMenu(); } });
   // where each section shows on the site (opens in a new tab so unsaved work stays here)
   const VIEW_ON_SITE = { home: "#home", contact: "#directory", social: "#home", offices: "#directory", lsc: "#directory", site: "#council", officers: "#council", centralBoard: "#council", adviser: "#council", pastCouncils: "#council",
-    posts: "#updates", promos: "#events", promoAsk: "#events", promoRequests: "#promote", announcements: "#updates", writings: "#latest", advisories: "#updates", latest: "#home", tigerTrace: "#tiger-trace", reforms: "#reforms", gpoaPlan: "#council", processes: "#members", ujrf: "#members", faqs: "#faqs", downloads: "#downloads", grievance: "#services", services: "#services", calls: "#partners", found: "#lost-found" };
+    posts: "#updates", promos: "#events", promoAsk: "#events", promoRequests: "#promote", orgs: "#promote", announcements: "#updates", writings: "#latest", advisories: "#updates", latest: "#home", tigerTrace: "#tiger-trace", reforms: "#reforms", gpoaPlan: "#council", processes: "#members", ujrf: "#members", faqs: "#faqs", downloads: "#downloads", grievance: "#services", services: "#services", calls: "#partners", found: "#lost-found" };
   const findQ = {};
   const applyFind = () => {
     const inp = $("#admin-find"); if (!inp) return;
@@ -896,13 +912,15 @@
   document.addEventListener("input", e => { if (e.target.id === "admin-find") applyFind(); });
   let apprStarted = false;
   const renderEditor = () => {
+    { let go = null; try { go = sessionStorage.getItem("csc-admin-go"); if (go) sessionStorage.removeItem("csc-admin-go"); } catch (err) {}
+      if (go && byKey[go] && canList(byKey[go])) active = go; }   // opened from a notice: go straight to that tab
     if (!apprStarted && mode === "live" && APR()) { apprStarted = true; setTimeout(() => { if (isFullNow()) loadApprovals(); else loadMine(); }, 0); }
     if (!canList(byKey[active])) { const first = LISTS.find(canList); if (!first) { tabsEl.innerHTML = ""; editorEl.innerHTML = '<p class="admin-empty">Your account has no Admin tabs.</p>'; return; } active = first.key; }
     const L = byKey[active], val = work[active];
     const hadFocus = document.activeElement && document.activeElement.id === "admin-menufind";
     tabsEl.innerHTML = tabsHtml(); filterMenu();
     if (hadFocus) { const f = $("#admin-menufind"); f.focus(); f.setSelectionRange(f.value.length, f.value.length); }
-    const info = L.kind === "photos" || L.kind === "requests" || L.kind === "approvals" ? "" : shared[active] && shared[active].updatedAt
+    const info = L.kind === "photos" || L.kind === "requests" || L.kind === "orgs" || L.kind === "approvals" ? "" : shared[active] && shared[active].updatedAt
       ? `<p class="note admin-saved" data-saved-by="${esc(shared[active].updatedBy || "")}">Last saved ${esc(when(shared[active].updatedAt))}<span class="admin-by"></span>.</p>`
       : `<p class="note">Showing the content built into the site files. Nothing has been saved here yet.</p>`;
     let body;
@@ -915,6 +933,8 @@
       body = textsHtml(val);
     } else if (L.kind === "requests") {
       body = requestsHtml();
+    } else if (L.kind === "orgs") {
+      body = orgsHtml();
     } else if (L.kind === "approvals") {
       body = approvalsHtml();
     } else if (L.kind === "object") {
@@ -961,6 +981,7 @@
     });
   };
   const rerender = () => { const y = scrollY; renderEditor(); scrollTo(0, y); };
+  window.CSC_ADMIN_GO = k => { if (byKey[k] && canList(byKey[k])) { active = k; renderEditor(); } };
 
   // where a field or button points: "o" (the object), "3" (item), "1.2" (group 1, item 2), "g1" (group 1)
   const objAt = at => {
@@ -1084,12 +1105,17 @@
   editorEl.addEventListener("change", e => {
     if (e.target.matches("[data-imglink]")) { rerender(); return; }
     if (e.target.matches("[data-f]") && e.target.type !== "file") e.target.dispatchEvent(new Event("input", { bubbles: true }));
+    if (e.target.matches('[data-f="stages"]')) {
+      const at = e.target.dataset.at; rerender();
+      // a step that was renamed or removed: the current step moves to what the list now shows
+      ["status", "stoppedAt"].forEach(k => { const sel = $(`[data-at="${at}"][data-f="${k}"]`, editorEl); if (sel) sel.dispatchEvent(new Event("input", { bubbles: true })); });
+    }
   });
   editorEl.addEventListener("toggle", e => {
     const d = e.target; if (!d.matches || !d.matches(".admin-item")) return;
     d.open ? openKeys.add(d.dataset.openKey) : openKeys.delete(d.dataset.openKey);
   }, true);
-  const blank = L => cleanItem(L, L.fields.reduce((o, f) => { o[f.k] = f.type === "select" ? (f.values ? f.values[0][0] : f.options[0]) : ""; return o; }, {}));
+  const blank = L => cleanItem(L, L.fields.reduce((o, f) => { o[f.k] = f.type === "select" ? (f.values ? (typeof f.values === "function" ? f.values({}) : f.values)[0][0] : (typeof f.options === "function" ? f.options({}) : f.options)[0]) : ""; return o; }, {}));
   const focusFirst = key => requestAnimationFrame(() => {
     const d = $(`.admin-item[data-open-key="${key}"]`, editorEl) || $(`[data-at="${key}"][data-f]`, editorEl);
     const f = d && (d.matches("[data-f]") ? d : $("input:not([type=file]):not([type=checkbox]), select, textarea", d));
@@ -1107,7 +1133,7 @@
     const val = work[active];
     if (act.startsWith("ps-")) return;   // photo storage: handled below
     if (act.startsWith("tx-")) return;   // page text: handled below
-    if (act.startsWith("rq-") || act.startsWith("apr-")) return;   // event requests and approvals: handled below
+    if (act.startsWith("rq-") || act.startsWith("apr-") || act.startsWith("og-")) return;   // event requests, approvals, organizations: handled below
     if (act.startsWith("acc-")) { accessAction(act, b); return; }
     if (act.startsWith("pp-")) { peopleAction(act, b); return; }
     if (act === "pick") { const inp = document.getElementById(b.dataset.pick); if (inp) inp.click(); return; }
@@ -1669,7 +1695,7 @@
   const problems = (L, val) => {
     const out = [];
     const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (L.kind === "access" || L.kind === "texts" || L.kind === "requests" || L.kind === "approvals") return out;   // checked as each address is added; page text is cleaned instead
+    if (L.kind === "access" || L.kind === "texts" || L.kind === "requests" || L.kind === "orgs" || L.kind === "approvals") return out;   // checked as each address is added; page text is cleaned instead
     const check = (it, at) => L.fields.forEach(f => {
       const v = getK(it, f.k);
       const empty = v === undefined || v === null || (Array.isArray(v) ? !v.length : String(v).trim() === "");
@@ -1738,8 +1764,14 @@
   // the sign-in list for councils follows the Council Directory
   const syncLsc = async () => {
     const R = REQ(); if (!R || !isFullNow()) return;
-    const want = lscEmails();
-    try { const have = await R.lscList(); if (JSON.stringify((have || []).slice().sort()) !== JSON.stringify(want)) await R.setLscList(want); lscCount = want.length; }
+    const want = lscEmails(), names = {};
+    (D.lscDirectory || []).forEach(c => { const e = String((c && c.email) || "").trim().toLowerCase(); if (want.includes(e)) names[e] = c.name; });
+    try {
+      const have = await R.lscList(), hadNames = R.lscNames ? await R.lscNames().catch(() => ({})) : {};
+      const same = JSON.stringify((have || []).slice().sort()) === JSON.stringify(want) && JSON.stringify(Object.entries(hadNames).sort()) === JSON.stringify(Object.entries(names).sort());
+      if (!same) await R.setLscList(want, names);
+      lscCount = want.length;
+    }
     catch (err) { lscCount = null; }
   };
   let lscSynced = false;
@@ -1814,6 +1846,176 @@
       try { await R.decide(r.id, { status: "declined", note, decidedAt: Date.now(), decidedBy: whoAmI() }); setStatus(`Declined “${r.title}”. The council sees it as not approved${note ? ", with your note" : ""}.`, "ok"); }
       catch (err) { setStatus("Couldn't decline it. Check your connection and try again.", "warn"); }
       reqs = null; rerender();
+    }
+  });
+
+
+  /* ================= student organizations and email asks ================= */
+  let ogList = null, ogAsks = null, ogBusy = false, ogMsg = "", ogEdit = "";
+  const OGF = () => window.CSC_FIRE && window.CSC_FIRE.orgs && !(window.claude && typeof window.claude.use === "function") ? window.CSC_FIRE : null;
+  const ayCur = () => String(((work.site || {}).term) || D.term || ((D.site || {}).term) || "").trim();
+  const okMail = e => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
+  const loadOg = async () => {
+    const F = OGF(); if (!F || ogBusy) return;
+    ogBusy = true; ogMsg = "";
+    try { const [a, b] = await Promise.all([F.orgs.all(), F.emailAsks.all()]); ogList = a; ogAsks = b; }
+    catch (err) { ogList = ogList || []; ogAsks = ogAsks || []; ogMsg = err && err.code === "permission_denied" ? "The site didn't accept your sign-in for this list. Publish the newest Firebase rules, then sign out and in again." : "The list couldn't load. Check your connection and try again."; }
+    finally { ogBusy = false; if (active === "orgs") rerender(); }
+  };
+  const orgsHtml = () => {
+    if (!OGF()) return '<div class="admin-object"><p>Organizations and email asks work on the site\'s own address, ustcsc.com.</p></div>';
+    if (!ogList) { loadOg(); return '<div class="admin-object"><p>Loading…</p></div>'; }
+    const full = isFullNow();
+    const pend = (ogAsks || []).filter(a => a.status === "pending").sort((a, b) => (a.at || 0) - (b.at || 0));
+    const done = (ogAsks || []).filter(a => a.status !== "pending").sort((a, b) => (b.decidedAt || 0) - (a.decidedAt || 0)).slice(0, 20);
+    const askCard = a => `
+      <div class="admin-object rq-card og-ask">
+        <div class="rq-body">
+          <h3>${esc(a.name)} <span class="pr-badge is-pending">${a.kind === "lsc" ? "Council" : "Organization"}</span></h3>
+          <p class="rq-meta">${a.replaces ? `Change email: <strong>${esc(a.replaces)}</strong> → <strong>${esc(a.email)}</strong>` : `Register: <strong>${esc(a.email)}</strong>`} · sent ${esc(reqDate(a.at))}</p>
+          ${a.kind === "lsc" && a.replaces ? (c => `<p><strong>Current email in the Office directory:</strong> ${c ? esc(c.email || "none") : "this council isn't listed"}${c && a.replaces && String(c.email || "").toLowerCase() !== a.replaces ? ' <span class="pr-badge is-no">Doesn\'t match the old email they typed</span>' : ""}</p>`)((work.lsc || []).find(x => x && x.name === a.name)) : ""}
+          <p><strong>Sent by:</strong> ${esc(a.person || "")}, ${esc(a.position || "")} (signed in with ${esc(a.email)})</p>
+          ${a.proofUrl && /^https:\/\//i.test(a.proofUrl) ? `<p class="rq-proof"><strong>Official page:</strong> <a href="${esc(a.proofUrl)}" target="_blank" rel="noopener">${esc(a.proofUrl.replace(/^https:\/\/(www\.)?/i, "").slice(0, 60))} ↗</a><br><small>Check that it's a recognized organization for this academic year.</small></p>` : ""}
+          ${a.kind === "lsc" && !a.replaces ? '<p class="note">Approving adds this as another sign-in email for the council. The Office directory doesn\'t change.</p>' : ""}
+          ${a.kind === "lsc" && a.replaces && !full ? '<p class="note">Only Admin (the PRO and the PRO coordinators) can change a council\'s email, since it also changes the Office directory.</p>' : ""}
+          <div class="admin-field is-wide"><label for="og-note-${esc(a.id)}">Note if you decline</label>
+            <input type="text" id="og-note-${esc(a.id)}" maxlength="300" placeholder="${a.kind === "lsc" ? "Like Please send this from your council's UST email." : "Like Your organization isn't on this year's recognized list yet."}"></div>
+          <div class="admin-item-actions">
+            <button type="button" class="btn btn-primary btn-sm" data-act="og-approve" data-id="${esc(a.id)}"${a.kind === "lsc" && a.replaces && !full ? " disabled" : ""}>Approve</button>
+            <button type="button" class="admin-mini admin-danger" data-act="og-decline" data-id="${esc(a.id)}">Decline</button>
+          </div>
+        </div>
+      </div>`;
+    const all = (ogList || []).slice().sort((a, b) => String(a.name).localeCompare(String(b.name)) || String(a.email).localeCompare(String(b.email)));
+    const list = all.filter(o => (o.kind || "org") === "org"), extra = all.filter(o => o.kind === "lsc");
+    const row = o => ogEdit === o.id ? `
+        <li class="og-row is-edit">
+          <input type="text" id="og-e-name" value="${esc(o.name)}" maxlength="120" aria-label="Organization name">
+          <input type="email" id="og-e-email" value="${esc(o.email)}" maxlength="200" aria-label="Email">
+          <input type="text" id="og-e-ay" value="${esc(o.ay || "")}" maxlength="20" aria-label="Academic year" placeholder="A.Y. 2026-2027">
+          <span class="og-acts"><button type="button" class="btn btn-primary btn-sm" data-act="og-esave" data-id="${esc(o.id)}">Save</button>
+          <button type="button" class="admin-mini" data-act="og-ecancel">Cancel</button></span></li>`
+      : `<li class="og-row"><span class="og-name"><strong>${esc(o.kind === "lsc" ? lscName(o.name) : o.name)}</strong><span class="muted">${esc(o.email)}${o.ay ? " · " + esc(o.ay) : ""}</span></span>
+          <span class="og-acts"><button type="button" class="admin-mini" data-act="og-edit" data-id="${esc(o.id)}">Edit</button>
+          <button type="button" class="admin-mini admin-danger" data-act="og-del" data-id="${esc(o.id)}">Remove</button></span></li>`;
+    return `<div class="admin-object rq-top">
+        <p>${pend.length ? `<strong>${pend.length} email ${pend.length === 1 ? "ask" : "asks"} waiting.</strong>` : "There are no email asks waiting at the moment."}
+          ${list.length} registered ${list.length === 1 ? "organization" : "organizations"}.</p>
+        <button type="button" class="admin-mini" data-act="og-refresh"${ogBusy ? " disabled" : ""}>${ogBusy ? "Loading…" : "Refresh"}</button>
+        ${ogMsg ? `<p class="note">${esc(ogMsg)}</p>` : ""}
+      </div>
+      ${pend.length ? `<h3 class="tx-h">Email asks <span>(${pend.length})</span></h3>` + pend.map(askCard).join("") : ""}
+      <h3 class="tx-h">Registered organizations <span>(${list.length})</span></h3>
+      <div class="admin-object og-add">
+        <h4 class="og-h">Add a sign-in email</h4>
+        <p class="muted">An organization can have more than one email: add each officer's. A council signs in with its Office directory email; add officers' UST emails here so more than one person can send.</p>
+        <div class="admin-fields">
+          <div class="admin-field"><label for="og-kind">This email is for</label><select id="og-kind"><option value="org">A student organization</option><option value="lsc">A council officer (another email for a council)</option></select></div>
+          <div class="admin-field" id="og-name-f"><label for="og-name">Organization's full name</label><input type="text" id="og-name" maxlength="120" placeholder="Like UST Architecture Society"></div>
+          <div class="admin-field" id="og-lsc-f" hidden><label for="og-lsc">Council</label><select id="og-lsc">${(D.lscDirectory || []).filter(c => c && c.name).map(c => `<option>${esc(c.name)}</option>`).join("")}</select></div>
+          <div class="admin-field"><label for="og-email">Email they sign in with</label><input type="email" id="og-email" maxlength="200" placeholder="Any Google account email"></div>
+          <div class="admin-field"><label for="og-ay">Academic year</label><input type="text" id="og-ay" maxlength="20" value="${esc(ayCur())}"></div>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" data-act="og-add">Add</button>
+        <details class="og-many"><summary>Add many at once</summary>
+          <p class="muted">One per line: the organization's name, a bar, then its email. Like UST Debate Society | debsoc@gmail.com</p>
+          <textarea id="og-many" rows="6"></textarea>
+          <button type="button" class="btn btn-primary btn-sm" data-act="og-addmany">Add all</button>
+        </details>
+        <p class="admin-err" id="og-err" hidden></p>
+      </div>
+      ${list.length ? `<ul class="og-list">${list.map(row).join("")}</ul>` : '<p class="admin-empty">No organizations registered yet. Add them above, or approve their asks.</p>'}
+      <h3 class="tx-h">More council emails <span>(${extra.length})</span></h3>
+      ${extra.length ? `<ul class="og-list">${extra.map(row).join("")}</ul>` : '<p class="admin-empty">None yet. Each council signs in with its Office directory email; officers\' emails added here work too.</p>'}
+      ${list.length ? `<div class="admin-object og-reset"><p><strong>New academic year?</strong> Remove every registered organization, then add this year's recognized list. Removed organizations can ask to register again.</p>
+        <button type="button" class="admin-mini admin-danger" data-act="og-clear">Remove all ${list.length} organizations</button></div>` : ""}
+      ${done.length ? `<h3 class="tx-h">Decided asks <span>(${done.length})</span></h3>
+      <ul class="rq-done">${done.map(a => `<li><strong>${esc(a.name)}</strong> <span class="muted">${esc(a.email)}${a.replaces ? " (replaces " + esc(a.replaces) + ")" : ""} · ${a.status === "approved" ? "approved" : "declined"} ${esc(reqDate(a.decidedAt))}${a.decidedBy ? " by " + esc(a.decidedBy) : ""}</span>${a.status === "declined" && a.note ? `<br><span class="muted">Note: ${esc(a.note)}</span>` : ""}
+        <button type="button" class="admin-mini" data-act="og-forget" data-id="${esc(a.id)}">Clear</button></li>`).join("")}</ul>` : ""}`;
+  };
+  const ogErr = t => { const e = document.getElementById("og-err"); if (e) { e.textContent = t; e.hidden = !t; } if (t) setStatus(t, "warn"); };
+  const ogRec = (name, ay, kind) => ({ name: String(name).trim().replace(/\s+/g, " ").slice(0, 120), ay: String(ay || "").trim().slice(0, 20), kind: kind === "lsc" ? "lsc" : "org", addedAt: Date.now(), addedBy: whoAmI() });
+  const lscName = n => /council/i.test(n) ? n : n + " Student Council";
+  document.addEventListener("change", e => { if (e.target && e.target.id === "og-kind") { const l = e.target.value === "lsc"; $("#og-name-f").hidden = l; $("#og-lsc-f").hidden = !l; } });
+  document.addEventListener("click", async e => {
+    const b = e.target.closest('#admin-editor [data-act^="og-"]'); if (!b) return;
+    const F = OGF(); if (!F || !(isFullNow() || roleNow().promo)) return;
+    const act = b.dataset.act, id = b.dataset.id || "";
+    const again = () => { ogList = null; ogAsks = null; rerender(); };
+    try {
+      if (act === "og-refresh") return again();
+      if (act === "og-edit") { ogEdit = id; return rerender(); }
+      if (act === "og-ecancel") { ogEdit = ""; return rerender(); }
+      if (act === "og-add") {
+        const kind = $("#og-kind").value, name = kind === "lsc" ? $("#og-lsc").value : $("#og-name").value.trim(), email = $("#og-email").value.trim().toLowerCase(), ay = $("#og-ay").value;
+        if (!name) return ogErr(kind === "lsc" ? "Pick the council." : "Add the organization's name.");
+        if (kind === "lsc" && !/@ust\.edu\.ph$/.test(email)) return ogErr("A council officer's email must be a UST email (@ust.edu.ph).");
+        if (!okMail(email)) return ogErr("Check the email.");
+        if ((ogList || []).some(o => o.id === email)) return ogErr(`${email} is already registered.`);
+        b.disabled = true; await F.orgs.set(email, ogRec(name, ay, kind));
+        setStatus(`Added ${email} for ${name}. It can sign in on Promote your event now.`, "ok"); return again();
+      }
+      if (act === "og-addmany") {
+        const lines = $("#og-many").value.split(/\n/).map(l => l.trim()).filter(Boolean), bad = [], add = [];
+        lines.forEach(l => { const m = l.split("|"); const n = (m[0] || "").trim(), em = (m[1] || "").trim().toLowerCase(); if (n && okMail(em)) add.push([n, em]); else bad.push(l); });
+        if (bad.length) return ogErr(`Check ${bad.length === 1 ? "this line" : "these lines"}: ${bad.slice(0, 3).join("; ")}`);
+        if (!add.length) return ogErr("Type at least one line.");
+        b.disabled = true; const ay = ayCur();
+        for (const [n, em] of add) await F.orgs.set(em, ogRec(n, ay));
+        setStatus(`Added ${add.length} ${add.length === 1 ? "organization" : "organizations"}.`, "ok"); return again();
+      }
+      if (act === "og-esave") {
+        const o = (ogList || []).find(x => x.id === id); if (!o) return;
+        const name = $("#og-e-name").value.trim(), email = $("#og-e-email").value.trim().toLowerCase(), ay = $("#og-e-ay").value;
+        if (!name) return ogErr("Add the organization's name.");
+        if (!okMail(email)) return ogErr("Check the email.");
+        if (email !== o.id && (ogList || []).some(x => x.id === email)) return ogErr(`${email} is already registered.`);
+        b.disabled = true;
+        await F.orgs.set(email, Object.assign(ogRec(name, ay, o.kind), { addedAt: o.addedAt || Date.now(), addedBy: o.addedBy || whoAmI() }));
+        if (email !== o.id) await F.orgs.remove(o.id);   // a new email: the old one stops working
+        ogEdit = ""; setStatus(`Saved ${name}.`, "ok"); return again();
+      }
+      if (act === "og-del") {
+        if (!confirmTwice(b, "Click again to remove")) return;
+        await F.orgs.remove(id); setStatus("Removed. That email can't send events anymore.", "ok"); return again();
+      }
+      if (act === "og-clear") {
+        if (!confirmTwice(b, "Click again to remove all")) return;
+        b.disabled = true; for (const o of (ogList || []).filter(x => (x.kind || "org") === "org")) await F.orgs.remove(o.id);
+        setStatus("Removed every registered organization. Add this year's list.", "ok"); return again();
+      }
+      if (act === "og-forget") { await F.emailAsks.remove(id); return again(); }
+      const a = (ogAsks || []).find(x => x.id === id); if (!a) return;
+      if (act === "og-decline") {
+        if (!confirmTwice(b, "Click again to decline")) return;
+        const note = ((document.getElementById("og-note-" + a.id) || {}).value || "").trim().slice(0, 300);
+        await F.emailAsks.decide(a.id, { status: "declined", note, decidedAt: Date.now(), decidedBy: whoAmI() });
+        setStatus(`Declined. ${a.email} sees it as not approved${note ? ", with your note" : ""}.`, "ok"); return again();
+      }
+      if (act === "og-approve") {
+        b.disabled = true; b.textContent = "Approving…";
+        if (a.kind === "lsc" && !a.replaces) {
+          await F.orgs.set(a.email, ogRec(a.name, ayCur(), "lsc"));   // another email for the council; the directory stays
+        } else if (a.kind === "lsc") {
+          if (!isFullNow()) return;
+          const list = clone(work.lsc || []), i = list.findIndex(c => c && c.name === a.name);
+          if (i < 0) { b.disabled = false; b.textContent = "Approve"; return ogErr(`${a.name} isn't in Local Student Councils. Add it there first.`); }
+          const before = work.lsc; list[i] = Object.assign({}, list[i], { email: a.email }); work.lsc = list;
+          const ok = await saveKeys(["lsc"], { quiet: true });
+          if (!ok) { work.lsc = before; b.disabled = false; b.textContent = "Approve"; return ogErr("Couldn't change the council's email. Check your connection and try again."); }
+          await syncLsc();
+        } else {
+          const old = String(a.replaces || "").toLowerCase(), had = (ogList || []).find(o => o.id === old);
+          await F.orgs.set(a.email, ogRec(a.name, (had && had.ay) || ayCur(), "org"));
+          if (had) await F.orgs.remove(had.id);   // the old email stops working
+        }
+        await F.emailAsks.decide(a.id, { status: "approved", decidedAt: Date.now(), decidedBy: whoAmI() });
+        setStatus(a.replaces ? `Changed ${a.name}'s email to ${a.email}.` : `Registered ${a.email} for ${a.name}. It can sign in now.`, "ok");
+        return again();
+      }
+    } catch (err) {
+      b.disabled = false;
+      ogErr(err && err.code === "permission_denied" ? "The site didn't accept this. Publish the newest Firebase rules, then sign out and in again." : "That didn't go through. Check your connection and try again.");
     }
   });
 

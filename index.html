@@ -27,7 +27,7 @@
   <link rel="apple-touch-icon" href="assets/csc-logo.png">
   <link rel="icon" type="image/png" href="assets/favicon.png">
   <link rel="stylesheet" href="css/styles.css">
-  <script>try{var t=localStorage.getItem("csc-theme");if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t;}catch(e){}</script>
+  <script>try{var t=localStorage.getItem("csc-theme");document.documentElement.dataset.theme=t==="dark"?"dark":"light";}catch(e){document.documentElement.dataset.theme="light";}</script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -60,9 +60,14 @@
       <button type="button" class="search-btn" id="search-open" aria-label="Search the site" aria-haspopup="dialog" title="Search (press /)"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
       <button type="button" class="lang-btn" data-lang-toggle aria-label="Basahin sa Filipino" title="English / Filipino"><span class="lang-on">EN</span><span class="lang-sep">|</span><span class="lang-off">FIL</span></button>
       <button type="button" class="theme-btn" id="theme-btn" aria-label="Switch to dark mode" title="Light / dark"><svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" fill="currentColor"/></svg><svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></g></svg></button>
+      <button type="button" class="bell-btn" id="bell-btn" aria-label="Notifications" aria-expanded="false" aria-controls="bell-panel" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0-6 6v3.2L4.3 15a1 1 0 0 0 .9 1.5h13.6a1 1 0 0 0 .9-1.5L18 12.2V9a6 6 0 0 0-6-6zM9.5 18.5a2.5 2.5 0 0 0 5 0"/></svg><span class="bell-count" hidden></span></button>
       <a href="#members" class="members-btn" data-route="members">
         <span class="lock" aria-hidden="true"></span><span class="mb-avatar" id="mb-avatar" aria-hidden="true" hidden></span> <span>Members<span class="mb-long"> hub</span></span>
       </a>
+      <div class="bell-panel" id="bell-panel" role="dialog" aria-label="Notifications" hidden>
+        <div class="bell-head"><strong>Notifications</strong><button type="button" class="bell-close" aria-label="Close">×</button></div>
+        <ul class="bell-list" id="bell-list"></ul>
+      </div>
     </div>
   </header>
 
@@ -374,10 +379,10 @@
                 <span>Sign in with your council's UST email and send your pubmat.</span>
                 <span class="promo-way-go">Sign in to send →</span>
               </a>
-              <a class="promo-way" id="promo-org" href="#events">
+              <a class="promo-way" id="promo-org" href="#promote">
                 <strong>Student organizations</strong>
-                <span id="promo-org-text">Fill out the request form with your event's details and pubmat.</span>
-                <span class="promo-way-go" id="promo-org-go">Open the request form ↗</span>
+                <span id="promo-org-text">Sign in with your organization's registered email and send your pubmat. Not registered yet? Sign in to ask.</span>
+                <span class="promo-way-go" id="promo-org-go">Sign in to send →</span>
               </a>
             </div>
             <details class="spot-how" data-spot-how>
@@ -402,29 +407,74 @@
     <section class="page" data-page="promote" hidden>
       <div class="page-head">
         <div class="wrap">
-          <p class="eyebrow">Local student councils</p>
+          <p class="eyebrow">Councils and organizations</p>
           <h1>Promote your event</h1>
-          <p class="lead">Local student councils can ask the CSC to feature an event in Events around campus on the Events page. Sign in with your council's UST email, then send your pubmat and details. The CSC reviews each request before it's posted.</p>
+          <p class="lead">Local student councils and student organizations can ask the CSC to feature an event in Events around campus on the Events page. Sign in with your council's or organization's registered email, then send your pubmat and details. The CSC reviews each request before it's posted.</p>
         </div>
       </div>
       <div class="wrap section">
         <div class="login-card" id="pr-login">
           <img src="assets/csc-logo.png" alt="" class="login-logo" width="72" height="72">
-          <h2>Sign in with your council's email</h2>
-          <p class="muted">Use the email listed for your council in the <a href="#directory">Office directory</a>. You'll sign in on Google's own page, so this site never sees your password.</p>
+          <h2>Sign in with your registered email</h2>
+          <p class="muted">Councils use the email listed in <a href="#councils">Local Student Councils</a>. Organizations use the email the CSC registered for them. You'll sign in on Google's own page, so this site never sees your password.</p>
           <div class="gsi-slot" id="pr-gsi"></div>
           <p class="login-msg" id="pr-msg" role="alert" hidden></p>
-          <div class="pr-help">
-            <strong>Can't sign in, or your council has a new email?</strong>
-            <p>Email <a id="pr-help-mail" href="#">the CSC</a> with your council's name and the email to use. Send it from your council's new email or an officer's UST email. Once the Office directory is updated, you can sign in here.</p>
+          <div class="pr-asks">
+            <details class="pr-ask-q">
+              <summary>Want your organization's email registered?</summary>
+              <ol>
+                <li>Sign in above with the email your organization will use.</li>
+                <li>A short form opens. Fill in your organization's name and a link to its official page.</li>
+                <li>The CSC checks it. Once it's approved, sign in with that email to send your events.</li>
+              </ol>
+              <p class="muted">Registered organizations are renewed each academic year, so ask again if yours was removed. More than one officer can sign in: each one asks with their own email.</p>
+            </details>
+            <details class="pr-ask-q">
+              <summary>Want to change your council's or organization's email?</summary>
+              <ol>
+                <li>Sign in above with the new email.</li>
+                <li>In the form that opens, type the old email it replaces.</li>
+                <li>Once the CSC approves it, the new email works and the old one stops.</li>
+              </ol>
+            </details>
+            <p class="pr-help">Can't sign in at all? Email <a id="pr-help-mail" href="#">the CSC</a>.</p>
           </div>
+        </div>
+        <div class="login-card pr-ask" id="pr-ask" hidden>
+          <h2 id="pr-ask-h">Register this email</h2>
+          <p class="muted"><strong id="pr-ask-email"></strong> isn't registered yet. Send this form and the CSC will review it.</p>
+          <div class="pr-ask-status" id="pr-ask-status" hidden></div>
+          <form class="pr-form" id="pr-ask-form" novalidate>
+            <fieldset class="pr-field pr-choice"><legend class="pr-lab">This email is for <span class="req">*</span></legend>
+              <div class="pr-pills">
+                <label><input type="radio" name="pr-ask-kind" value="org" checked> <span>A student organization</span></label>
+                <label><input type="radio" name="pr-ask-kind" value="lsc"> <span>A local student council</span></label>
+              </div></fieldset>
+            <label class="pr-field" id="pr-ask-org-f"><span class="pr-lab">Organization's full name <span class="req">*</span></span><input type="text" id="pr-ask-org" maxlength="120" autocomplete="off"><small>Like UST Architecture Society.</small></label>
+            <label class="pr-field" id="pr-ask-lsc-f" hidden><span class="pr-lab">Council <span class="req">*</span></span><select id="pr-ask-lsc"></select></label>
+            <label class="pr-field"><span class="pr-lab">Old email it replaces</span><input type="email" id="pr-ask-old" maxlength="200" autocomplete="off"><small id="pr-ask-old-hint">Only if you're changing your email. Leave empty for a new registration.</small></label>
+            <label class="pr-field" id="pr-ask-proof-f"><span class="pr-lab">Link to the organization's official page <span class="req">*</span></span><input type="url" id="pr-ask-proof" maxlength="500" placeholder="https://www.facebook.com/..."><small>So the CSC can check that the organization and this email are real.</small></label>
+            <div class="pr-row">
+              <label class="pr-field"><span class="pr-lab">Your name <span class="req">*</span></span><input type="text" id="pr-ask-person" maxlength="80" autocomplete="name"></label>
+              <label class="pr-field"><span class="pr-lab">Your position <span class="req">*</span></span><input type="text" id="pr-ask-pos" maxlength="80" placeholder="Like President"></label>
+            </div>
+            <p class="pr-err" id="pr-ask-err" role="alert" hidden></p>
+            <button type="submit" class="btn btn-primary" id="pr-ask-send">Send for approval</button>
+          </form>
+          <button type="button" class="btn btn-ghost btn-sm" id="pr-ask-out">Use a different email</button>
         </div>
         <div class="pr-app" id="pr-app" hidden>
           <div class="pr-who"><p>Signed in as <strong id="pr-council"></strong> <span class="muted" id="pr-email"></span></p>
             <button type="button" class="btn btn-ghost btn-sm" id="pr-signout">Sign out</button></div>
+          <details class="pr-ask-q pr-change" id="pr-change" hidden>
+            <summary>Want to change this email?</summary>
+            <p>Sign out, then sign in with the new email. A short form opens; type this email as the old one it replaces. Once the CSC approves it, the new email works and this one stops.</p>
+            <button type="button" class="btn btn-ghost btn-sm" id="pr-change-go">Sign out and use the new email</button>
+          </details>
           <p class="note pr-csc" id="pr-csc" hidden>You're signed in with a CSC account. Use this form to send a student organization's event for them. It goes to Event requests for approval by Admin, the Marketing Director, the PRO coordinators or the PRO.</p>
           <form class="pr-form" id="pr-form" novalidate>
             <h2>Event details</h2>
+            <div class="pr-editing" id="pr-editing" role="status" hidden></div>
             <fieldset class="pr-when" id="pr-for" hidden>
               <legend>Sending for</legend>
               <label class="pr-field"><span class="pr-lab">Student organization <span class="req">*</span></span><input type="text" id="pr-org" maxlength="120" autocomplete="off"><small>The organization's full name, like UST Architecture Society.</small></label>
@@ -713,9 +763,27 @@
       </div>
       <div class="wrap section">
         <ul class="directory" id="directory"></ul>
-        <h2 class="h-sub lsc-head" id="lsc-head">Local student councils</h2>
+        <a class="lsc-go" href="#councils" id="lsc-go"><strong>Local Student Councils</strong><span>Every college's, faculty's and school's student council, with its email and Facebook page.</span><span class="lsc-go-arrow" aria-hidden="true">→</span></a>
+        <h2 class="h-sub lsc-head" id="lsc-head">Local Student Councils</h2>
         <p class="muted lsc-lead">Reach the student council of your own college, faculty or school.</p>
         <ul class="lsc-list" id="lsc-list"></ul>
+      </div>
+    </section>
+
+    <!-- LOCAL STUDENT COUNCILS -->
+    <section class="page" data-page="councils" data-group="services" hidden>
+      <div class="page-head">
+        <div class="wrap">
+          <a href="#services" class="back-link back-dark">← Student services</a>
+          <h1>Local Student Councils</h1>
+          <p class="lead">Every college, faculty and school in UST has its own student council. Reach yours by email or on its Facebook page.</p>
+        </div>
+      </div>
+      <div class="wrap section">
+        <label class="lc-find"><span class="sr-only">Find a council</span>
+          <input type="search" id="lc-find" placeholder="Find your college, faculty or school…" autocomplete="off"></label>
+        <ul class="lc-grid" id="lc-grid"></ul>
+        <p class="empty" id="lc-empty" hidden>No council matches that. Try another word.</p>
       </div>
     </section>
 
@@ -1054,6 +1122,7 @@
           <li><a href="#grievance">Grievance Desk</a></li>
           <li><a href="#downloads">Downloads</a></li>
           <li><a href="#directory">Office Directory</a></li>
+          <li><a href="#councils">Local Student Councils</a></li>
           <li><a href="#faqs">FAQs</a></li>
           <li><a href="#privacy">Data Privacy Notice</a></li>
         </ul>
@@ -1082,5 +1151,6 @@
   <script src="js/admin.js"></script>
   <script src="js/textedit.js"></script>
   <script src="js/promote.js"></script>
+  <script src="js/notify.js"></script>
 </body>
 </html>

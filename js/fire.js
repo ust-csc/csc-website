@@ -301,11 +301,32 @@
   const requests = {
     submit: data => withFs(async fs => { const id = newId(); await fs.doc(PR + "/" + id).set(data); return id; }),
     mine: email => withFs(async fs => rows(await fs.collection(PR).where("submittedBy", "==", email).get())),
+    // every request of one council or organization, so its officers see each other's
+    group: (field, value) => withFs(async fs => rows(await fs.collection(PR).where(field, "==", value).get())),
     all: () => withFs(async fs => rows(await fs.collection(PR).get())),
     decide: (id, patch) => withFs(fs => fs.doc(PR + "/" + id).update(patch)),
     remove: id => withFs(fs => fs.doc(PR + "/" + id).delete()),
     lscList: () => withFs(async fs => { const d = await fs.doc("data/lscPromoters").get(); return d.exists ? (d.data().list || []) : null; }),
-    setLscList: list => withFs(fs => fs.doc("data/lscPromoters").set({ list, updatedAt: Date.now() }))
+    lscNames: () => withFs(async fs => { const d = await fs.doc("data/lscPromoters").get(); return d.exists ? (d.data().names || {}) : {}; }),
+    setLscList: (list, names) => withFs(fs => fs.doc("data/lscPromoters").set({ list, names: names || {}, updatedAt: Date.now() }))
+  };
+
+  /* ---------- student organizations allowed to send event requests (one document per email; kept private) ---------- */
+  const OG = "data/site/orgs", EA = "data/site/emailAsks";
+  const low = e => String(e || "").trim().toLowerCase();
+  const orgs = {
+    get: email => withFs(async fs => { const d = await fs.doc(OG + "/" + low(email)).get(); return d.exists ? Object.assign({ id: d.id }, d.data()) : null; }),
+    all: () => withFs(async fs => rows(await fs.collection(OG).get())),
+    set: (email, data) => withFs(fs => fs.doc(OG + "/" + low(email)).set(Object.assign({}, data, { email: low(email) }))),
+    remove: email => withFs(fs => fs.doc(OG + "/" + low(email)).delete())
+  };
+  /* ---------- asks to register a new sign-in email, or to change one (councils and organizations) ---------- */
+  const emailAsks = {
+    mine: email => withFs(async fs => { const d = await fs.doc(EA + "/" + low(email)).get(); return d.exists ? Object.assign({ id: d.id }, d.data()) : null; }),
+    send: (email, data) => withFs(fs => fs.doc(EA + "/" + low(email)).set(Object.assign({}, data, { email: low(email) }))),
+    all: () => withFs(async fs => rows(await fs.collection(EA).get())),
+    decide: (id, patch) => withFs(fs => fs.doc(EA + "/" + id).update(patch)),
+    remove: id => withFs(fs => fs.doc(EA + "/" + id).delete())
   };
 
   /* ---------- approvals: staff changes wait here until the PRO or a PRO coordinator approves them ---------- */
@@ -319,7 +340,7 @@
   };
 
   window.CSC_FIRE = {
-    photoList, deletePhotos, requests, approvals,
+    photoList, deletePhotos, requests, approvals, orgs, emailAsks,
     use: name => Promise.resolve(name === "db" ? db : name === "user" ? user : name === "assets" ? assets : null),
     signIn, signOut,
     signedIn: async () => !!(await authed()),

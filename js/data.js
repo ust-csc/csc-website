@@ -139,6 +139,11 @@ window.CSC_DATA = {
       "link": "#directory"
     },
     {
+      "title": "Local Student Councils",
+      "text": "Your college's, faculty's or school's student council: its email and Facebook page.",
+      "link": "#councils"
+    },
+    {
       "title": "Downloads",
       "text": "Official documents, forms and guides from the council, free for every Thomasian.",
       "link": "#downloads"
