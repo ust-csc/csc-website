@@ -874,24 +874,57 @@
   };
   const gName = g => GROUP_NAME[g] || g;
   let menuQ = "";
+  // recent sections and closed groups, remembered on this device
+  const ls = { get: (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || "null"); return v == null ? d : v; } catch (e) { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
+  let recent = ls.get("csc-adm-recent", []), shut = new Set(ls.get("csc-adm-shut", []));
+  const noteRecent = k => { recent = [k, ...recent.filter(x => x !== k)].slice(0, 6); ls.set("csc-adm-recent", recent); };
+  const order = () => GROUPS.flatMap(g => LISTS.filter(l => l.group === g && canList(l)).map(l => l.key));
   const tabsHtml = () => {
     const groups = GROUPS.filter(g => LISTS.some(l => l.group === g && canList(l)));
-    const many = LISTS.filter(canList).length > 8;
-    return `<label class="admin-jump"><span>Section</span><select id="admin-jump" aria-label="Section to edit">${groups.map(g => `<optgroup label="${esc(gName(g))}">${LISTS.filter(l => l.group === g && canList(l)).map(l => `<option value="${l.key}"${l.key === active ? " selected" : ""}>${esc(l.label)}${isDirty(l.key) ? " •" : ""}</option>`).join("")}</optgroup>`).join("")}</select></label>`
-      + (many ? `<label class="admin-menufind"><span class="sr-only">Find a section</span><input type="search" id="admin-menufind" placeholder="Find a section…" value="${esc(menuQ)}" autocomplete="off"></label>` : "")
-      + groups.map(g => `
-    <div class="admin-tabgroup" role="group" aria-label="${esc(gName(g))}">
-      <span class="admin-tablabel">${GROUP_ICON[g] || ""}<span>${esc(gName(g))}</span></span>
-      ${LISTS.filter(l => l.group === g && canList(l)).map(l => `<button type="button" class="chip${l.key === active ? " is-active" : ""}" aria-pressed="${l.key === active}" data-tab="${l.key}">${esc(l.label)}${isDirty(l.key) ? '<span class="admin-dot" aria-label=" (unsaved)"></span>' : ""}</button>`).join("")}
-    </div>`).join("") + `<p class="admin-menunone" id="admin-menunone" hidden>No section matches.</p>`;
+    const many = LISTS.filter(canList).length > 8, L = byKey[active], ord = order(), i = ord.indexOf(active);
+    const prev = ord[i - 1], next = ord[i + 1];
+    const rec = recent.filter(k => k !== active && byKey[k] && canList(byKey[k])).slice(0, 4);
+    const chip = l => `<button type="button" class="chip${l.key === active ? " is-active" : ""}" aria-pressed="${l.key === active}" data-tab="${l.key}">${esc(l.label)}${isDirty(l.key) ? '<span class="admin-dot" aria-label=" (unsaved)"></span>' : ""}</button>`;
+    // phones and tablets: a bar with the current section, back and next, and a button that opens the full menu
+    return `<div class="adm-bar">
+        <button type="button" class="adm-open" data-adm="open" aria-expanded="false" aria-controls="adm-menu">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+          <span class="adm-now"><small>${esc(gName(L.group))}</small><strong>${esc(L.label)}</strong></span>
+          <span class="adm-all">All sections</span></button>
+        <button type="button" class="adm-step" data-tab="${esc(prev || "")}" aria-label="Previous section${prev ? ": " + esc(byKey[prev].label) : ""}"${prev ? "" : " disabled"}>‹</button>
+        <button type="button" class="adm-step" data-tab="${esc(next || "")}" aria-label="Next section${next ? ": " + esc(byKey[next].label) : ""}"${next ? "" : " disabled"}>›</button>
+      </div>
+      <div class="adm-menu" id="adm-menu" role="dialog" aria-label="Sections">
+        <div class="adm-menu-head"><strong>Sections</strong><button type="button" class="adm-close" data-adm="close" aria-label="Close">×</button></div>
+        ${many ? `<label class="admin-menufind"><span class="sr-only">Find a section</span><input type="search" id="admin-menufind" placeholder="Find a section…" value="${esc(menuQ)}" autocomplete="off"></label>` : ""}
+        ${rec.length ? `<div class="adm-recent"><span>Recent</span>${rec.map(k => `<button type="button" class="adm-rchip" data-tab="${k}">${esc(byKey[k].label)}</button>`).join("")}</div>` : ""}
+        ${groups.map(g => {
+          const items = LISTS.filter(l => l.group === g && canList(l)), here = items.some(l => l.key === active), closed = shut.has(g) && !here;
+          return `<div class="admin-tabgroup${closed ? " is-shut" : ""}" role="group" aria-label="${esc(gName(g))}" data-group="${esc(g)}">
+            <button type="button" class="admin-tablabel" data-adm-group="${esc(g)}" aria-expanded="${!closed}">${GROUP_ICON[g] || ""}<span>${esc(gName(g))}</span><em class="adm-n">${items.length}</em><svg class="adm-caret" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 10 4 4 4-4"/></svg></button>
+            ${items.map(chip).join("")}
+          </div>`;
+        }).join("")}
+        <p class="admin-menunone" id="admin-menunone" hidden>No section matches.</p>
+      </div>
+      <div class="adm-scrim" data-adm="close"></div>`;
   };
+  const menuOpen = on => {
+    tabsEl.classList.toggle("is-open", on);
+    document.documentElement.classList.toggle("adm-lock", on && matchMedia("(max-width: 1099px)").matches);
+    const b = tabsEl.querySelector('[data-adm="open"]'); if (b) b.setAttribute("aria-expanded", on ? "true" : "false");
+    if (on) { const f = $("#admin-menufind"); if (f && matchMedia("(min-width: 600px)").matches) f.focus(); else { const c = tabsEl.querySelector(".adm-menu .chip.is-active"); if (c) c.focus(); } }
+  };
+  const placeBar = () => { const hd = document.querySelector(".site-header"); const b = hd ? Math.max(0, Math.round(hd.getBoundingClientRect().bottom)) : 0; tabsEl.style.setProperty("--adm-top", b + "px"); };
+  addEventListener("scroll", placeBar, { passive: true }); addEventListener("resize", placeBar); setTimeout(placeBar, 300);
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && tabsEl.classList.contains("is-open")) { menuOpen(false); const b = tabsEl.querySelector('[data-adm="open"]'); if (b) b.focus(); } });
   const filterMenu = () => {
     const q = menuQ.trim().toLowerCase(); let any = 0;
     $$(".admin-tabgroup", tabsEl).forEach(gr => {
       const groupHit = q && gr.getAttribute("aria-label").toLowerCase().includes(q);
       let n = 0;
       $$("[data-tab]", gr).forEach(b => { const hit = !q || groupHit || b.textContent.toLowerCase().includes(q); b.hidden = !hit; if (hit) n++; });
-      gr.hidden = !n; any += n;
+      gr.hidden = !n; any += n; gr.classList.toggle("is-found", !!q);
     });
     const none = $("#admin-menunone"); if (none) none.hidden = !!any;
   };
@@ -918,7 +951,10 @@
     if (!canList(byKey[active])) { const first = LISTS.find(canList); if (!first) { tabsEl.innerHTML = ""; editorEl.innerHTML = '<p class="admin-empty">Your account has no Admin tabs.</p>'; return; } active = first.key; }
     const L = byKey[active], val = work[active];
     const hadFocus = document.activeElement && document.activeElement.id === "admin-menufind";
+    noteRecent(active);
+    const wasOpen = tabsEl.classList.contains("is-open");
     tabsEl.innerHTML = tabsHtml(); filterMenu();
+    if (!wasOpen) document.documentElement.classList.remove("adm-lock");
     if (hadFocus) { const f = $("#admin-menufind"); f.focus(); f.setSelectionRange(f.value.length, f.value.length); }
     const info = L.kind === "photos" || L.kind === "requests" || L.kind === "orgs" || L.kind === "approvals" ? "" : shared[active] && shared[active].updatedAt
       ? `<p class="note admin-saved" data-saved-by="${esc(shared[active].updatedBy || "")}">Last saved ${esc(when(shared[active].updatedAt))}<span class="admin-by"></span>.</p>`
@@ -1178,7 +1214,16 @@
     if (focusKey) focusFirst(focusKey);
   });
   tabsEl.addEventListener("click", e => {
-    const b = e.target.closest("[data-tab]"); if (!b) return;
+    const ad = e.target.closest("[data-adm]");
+    if (ad) { menuOpen(ad.dataset.adm === "open"); return; }
+    const gb = e.target.closest("[data-adm-group]");
+    if (gb && matchMedia("(min-width: 1100px)").matches) {   // computers: fold a group away
+      const g = gb.dataset.admGroup, gr = gb.closest(".admin-tabgroup"), on = !gr.classList.toggle("is-shut");
+      gb.setAttribute("aria-expanded", on ? "true" : "false");
+      on ? shut.delete(g) : shut.add(g); ls.set("csc-adm-shut", [...shut]); return;
+    }
+    const b = e.target.closest("[data-tab]"); if (!b || !b.dataset.tab) return;
+    menuOpen(false);
     active = b.dataset.tab; openKeys = new Set(); renderEditor();
     if (matchMedia("(max-width: 1099px)").matches) editorEl.scrollIntoView({ block: "start", behavior: "smooth" });
     else scrollTo({ top: Math.min(scrollY, $("#admin-app").getBoundingClientRect().top + scrollY - 90), behavior: "smooth" });
