@@ -72,7 +72,7 @@ window.CSC_DATA = {
     { role: "Adviser", name: "Asst. Prof. Jaezamie V. Ong, MA, CSASS", photo: "assets/officers/ong.jpg", note: "Director, Office for Student Affairs (OSA)" }
   ],
 
-  // Local student councils (from The CSC Orbit): shown on the Office directory page
+  // Local student councils (from The CSC Orbit): shown on the CSC Directory page
   lscDirectory: [
       { name: "AMV - College of Accountancy", email: "sc.acct@ust.edu.ph" },
       { name: "College of Architecture", email: "sc.archi@ust.edu.ph" },
@@ -113,28 +113,28 @@ window.CSC_DATA = {
   // the boxes on the Student Services page (edited in Admin → Services → Service boxes)
   serviceBoxes: [
     {
-      "title": "Grievance desk",
-      "text": "Raise a concern about academics, facilities, services or your rights as a Thomasian.",
-      "link": "#grievance",
+      "title": "Report to the CSC",
+      "text": "Report a CSC officer or staff member, or a campus facility or safety issue.",
+      "link": "#report",
       "featured": true
     },
     {
-      "title": "Report a red-tagging incident",
+      "title": "Grievance Desk",
+      "text": "Raise a concern about academics, facilities, services or your rights as a Thomasian.",
+      "link": "#grievance"
+    },
+    {
+      "title": "Report a Red-Tagging Incident",
       "text": "Report it safely and confidentially.",
       "link": "#redtag"
     },
     {
-      "title": "Lost and found",
+      "title": "Lost and Found",
       "text": "Report a lost or found item, and see items waiting to be claimed.",
       "link": "#lost-found"
     },
     {
-      "title": "Partners and sponsors",
-      "text": "Organizations and brands: work with the council or sponsor its projects.",
-      "link": "#partners"
-    },
-    {
-      "title": "Office directory",
+      "title": "CSC Directory",
       "text": "Email addresses of every CSC office and the Central Board.",
       "link": "#directory"
     },
@@ -171,24 +171,26 @@ window.CSC_DATA = {
   // FAQs page (public). Answers can include a link: put the page in "link" and its label in "linkText".
   faqs: [
     { group: "About the council", items: [
-      { q: "What is the UST Central Student Council?", a: "The CSC is the student government of the University of Santo Tomas. It acts as the unifying and motivating force among the local student councils, promotes the welfare of students, and upholds their democratic rights.", link: "#council", linkText: "Get to know your council" },
+      { q: "What is the UST Central Student Council?", a: "The CSC is the student government of the University of Santo Tomas. It acts as the unifying and motivating force among the local student councils, promotes the welfare of students, and upholds their democratic rights.", link: "#council", linkText: "Get to Know Your Council" },
       { q: "Who are the officers this term?", a: "The Executive Board, Central Board and Adviser for A.Y. 2026-2027 are listed on The council page. Tap an officer to see their office's coordinators and directors.", link: "#council", linkText: "Meet your officers" },
       { q: "Where is the CSC office?", a: "Rm. 201, Tan Yan Kee Student Center, UST, España Boulevard, Sampaloc, Manila." }
     ] },
     { group: "Services", items: [
-      { q: "How do I raise a concern or grievance?", a: "File it through the Grievance desk. The Grievance and Student Welfare Committee reviews every concern, may contact you for details, and raises it with the right office.", link: "#grievance", linkText: "Go to the Grievance desk" },
-      { q: "I lost something on campus. What do I do?", a: "Report it on the Lost and found page and check the list of items waiting to be claimed. Found items are claimed at the CSC office with a valid UST ID.", link: "#lost-found", linkText: "Go to Lost and found" },
-      { q: "I found an item. Where do I bring it?", a: "Report it on the Lost and found page, then bring it to the CSC office so its owner can claim it.", link: "#lost-found", linkText: "Report a found item" },
+      { q: "How do I raise a concern or grievance?", a: "File it through the Grievance Desk. The Grievance and Student Welfare Committee reviews every concern, may contact you for details, and raises it with the right office.", link: "#grievance", linkText: "Go to the Grievance Desk" },
+      { q: "How do I message the CSC?", a: "Tap Chat with us at the bottom right of any page. Choose Message on this site to sign in with your UST email and write to the Communications and Internal Affairs Committee; their reply shows on the site. Or choose Chat on Messenger to chat with the CSC Facebook Page.", link: "#message", linkText: "Message the committee" },
+      { q: "How do I report a CSC officer or a campus issue?", a: "Use Report to the CSC in Student Services. Fill in the form with your UST email and what happened. It prepares an email to the council that you send from your own account, and the council follows up with you there.", link: "#report", linkText: "Go to Report to the CSC" },
+      { q: "I lost something on campus. What do I do?", a: "Report it on the Lost and Found page and check the list of items waiting to be claimed. Found items are claimed at the CSC office with a valid UST ID.", link: "#lost-found", linkText: "Go to Lost and Found" },
+      { q: "I found an item. Where do I bring it?", a: "Report it on the Lost and Found page, then bring it to the CSC office so its owner can claim it.", link: "#lost-found", linkText: "Report a found item" },
       { q: "What is Tiger Trace?", a: "Tiger Trace is the council's monthly transparency series. One issue comes out each month so every Thomasian can follow the council's work across the term.", link: "#tiger-trace", linkText: "Open Tiger Trace" },
       { q: "Where can I download official CSC documents?", a: "Official documents, forms and guides are on the Downloads page.", link: "#downloads", linkText: "Go to Downloads" }
     ] },
     { group: "Contact and partnerships", items: [
-      { q: "How do I contact a specific office?", a: "Every office's email is in the Office directory. Not sure which office handles your concern? Write to csc@ust.edu.ph.", link: "#directory", linkText: "Open the office directory" },
-      { q: "How can my organization or brand partner with or sponsor the CSC?", a: "For partnerships, email ustcsc.partnerships@gmail.com. For sponsorships, email ustcsc.sponsorships@gmail.com. Contact persons are on the Partners and sponsors page.", link: "#partners", linkText: "Partners and sponsors" },
+      { q: "How do I contact a specific office?", a: "Every office's email is in the CSC Directory. Not sure which office handles your concern? Write to csc@ust.edu.ph.", link: "#directory", linkText: "Open the office directory" },
+      { q: "How can my organization or brand partner with or sponsor the CSC?", a: "For partnerships, email ustcsc.partnerships@gmail.com. For sponsorships, email ustcsc.sponsorships@gmail.com. Contact persons are on the Partners and Sponsors page.", link: "#partners", linkText: "Partners and Sponsors" },
       { q: "Where can I follow the CSC?", a: "Facebook: /USTCSC. Instagram and Threads: @ust.csc. X: @ust_csc." }
     ] },
     { group: "For CSC members", items: [
-      { q: "What is the Members hub?", a: "A members-only space for CSC officers and staff, with the council's internal processes, the UJRF and HR reporting. Sign in with your UST Google account to open it.", link: "#members", linkText: "Open the Members hub" }
+      { q: "What is the Members Hub?", a: "A members-only space for CSC officers and staff, with the council's internal processes, the UJRF and HR reporting. Sign in with your UST Google account to open it.", link: "#members", linkText: "Open the Members Hub" }
     ] }
   ],
 
@@ -245,7 +247,7 @@ window.CSC_DATA = {
       "group": "Reports",
       "items": [
         {
-          "title": "Tiger Trace issues",
+          "title": "Tiger Trace Issues",
           "type": "Page",
           "url": "#tiger-trace",
           "text": "The council's monthly transparency series."
@@ -640,7 +642,7 @@ window.CSC_DATA = {
 
   // Home page "The latest" cards (links go to Facebook)
   latest: [
-    { tag: "Student welfare", title: "Student concerns, heard.", text: "Discover how to connect with the council and bring student concerns forward.", url: "#grievance", linkText: "Go to the Grievance desk" },
+    { tag: "Student Welfare", title: "Student concerns, heard.", text: "Discover how to connect with the council and bring student concerns forward.", url: "#grievance", linkText: "Go to the Grievance Desk" },
     { tag: "Community", title: "Your guide to getting involved.", text: "Explore opportunities to participate, collaborate, and serve the Thomasian community.", url: "#updates", linkText: "See projects and events" },
     { tag: "Governance", title: "Keeping council work transparent.", text: "A space for council reports, statements, and accountability updates.", url: "#tiger-trace", linkText: "Read Tiger Trace" }
   ],
@@ -704,7 +706,7 @@ window.CSC_DATA = {
   // pages and sections hidden from visitors (Admin → Page text → Show or hide)
   hide: { pages: [], sections: [] },
 
-  // Members hub - internal processes. Point each url at a file or folder in
+  // Members Hub - internal processes. Point each url at a file or folder in
   // Google Drive shared ONLY with CSC members (UST accounts). The site lists
   // the links; Google's sharing settings are what keep the content private.
   // Live saves on the GitHub Pages site (Firebase). Not a password: Firebase web
@@ -721,13 +723,13 @@ window.CSC_DATA = {
     useStorage: false
   },
   members: {
-    // Sign-in for the Members hub.
+    // Sign-in for the Members Hub.
     //  googleClientId: create one at console.cloud.google.com → APIs & Services →
     //    Credentials → "OAuth client ID" (Web application). Add the site's address
     //    (e.g. https://ustcsc.github.io) under "Authorised JavaScript origins".
     //  allowlistSha256: leave empty to let any @ust.edu.ph account in, or list the
     //    SHA-256 of each member's lowercase email so only CSC members get in
-    //    (see README → "Members hub sign-in" for how to make these).
+    //    (see README → "Members Hub sign-in" for how to make these).
     auth: {
       googleClientId: "1001705621607-06v5dl8e3n02tmah2ham3fl826ueveif.apps.googleusercontent.com",
       allowedDomain: "ust.edu.ph",
@@ -1034,7 +1036,7 @@ window.CSC_DATA = {
         "fc1421a5487c7065a07c926f5c9e3529245116da7ae7ae672a749c1294e1fa90",
         "fe66fb6919d96378fd5a2c65ce70e78c92c181258f301c407dc1674050a25590"
       ],
-      // Office accounts (the CSC office Gmails and csc@ust.edu.ph) may sign in to the Members hub
+      // Office accounts (the CSC office Gmails and csc@ust.edu.ph) may sign in to the Members Hub
       // even though most aren't @ust.edu.ph. SHA-256 hashes, like the lists above.
       // Owners manage this list in Admin → Access → Members access.
       officeSha256: [
@@ -1057,7 +1059,7 @@ window.CSC_DATA = {
     },
     // Admin page sign-in. Owners: the OPRO office account (ustcsc.publicrelationsoffice@gmail.com)
     // and csc@ust.edu.ph, stored as SHA-256 hashes like the lists above. Owners can open Admin,
-    // the Members hub, and manage who has Members hub access.
+    // the Members Hub, and manage who has Members Hub access.
     // Any Google account may be used here, not only @ust.edu.ph.
     // ownerSha256: accounts that can always open Admin (make a hash with tools/hash-emails.py).
     // allowOpro: true also lets Admin, Marketing and Communications members in with their UST account.
@@ -1124,16 +1126,16 @@ window.CSC_DATA = {
     email: "ustcsc.humanresources@gmail.com",
     intro: "Report attendance, concerns and status changes to the Human Resources Committee under the Office of the Chief-of-Staff.",
     reports: [
-      { id: "report-member", title: "Report a member", text: "Report a CSC officer or staff member for misconduct or a breach of council rules. Reports go only to the HR heads and are handled confidentially.", tag: "Confidential", featured: true },
-      { id: "absence", title: "Absence or excuse notice", text: "Can't attend a meeting, event or duty? Let HR know before it happens.", tag: "Attendance" },
-      { id: "attendance", title: "Attendance report", text: "Directors and coordinators: submit your committee's attendance after each meeting or event.", tag: "Attendance" },
-      { id: "leave", title: "Leave of absence", text: "Request a temporary break from council duties.", tag: "Status" },
-      { id: "feedback", title: "Feedback and evaluation", text: "Share feedback on your office, committee or the council's work.", tag: "Feedback" },
+      { id: "report-member", title: "Report a Member", text: "Report a CSC officer or staff member for misconduct or a breach of council rules. Reports go only to the HR heads and are handled confidentially.", tag: "Confidential", featured: true },
+      { id: "absence", title: "Absence or Excuse Notice", text: "Can't attend a meeting, event or duty? Let HR know before it happens.", tag: "Attendance" },
+      { id: "attendance", title: "Attendance Report", text: "Directors and coordinators: submit your committee's attendance after each meeting or event.", tag: "Attendance" },
+      { id: "leave", title: "Leave of Absence", text: "Request a temporary break from council duties.", tag: "Status" },
+      { id: "feedback", title: "Feedback and Evaluation", text: "Share feedback on your office, committee or the council's work.", tag: "Feedback" },
       { id: "resignation", title: "Resignation", text: "Formally step down from your post or committee.", tag: "Status" }
     ]
   },
 
-  // UJRF / OPRO Services (shown in the Members hub)
+  // UJRF / OPRO Services (shown in the Members Hub)
   ujrf: {
     formUrl: "https://docs.google.com/forms/d/e/1FAIpQLSe9tSl2xzs0GvLReiqPFo_tkJoiNDYgzrKgpHjmAjMLAW3laQ/viewform",
     guidelinesUrl: "#", // ← link to the UJRF process guidelines document (optional)
@@ -1141,7 +1143,7 @@ window.CSC_DATA = {
     hours: "Requests are processed 7 AM to 7 PM, Monday to Saturday.",
     steps: [
       { title: "Submit the UJRF", text: "One form per project: put every committee you need in a single submission, at least one month ahead and within each committee's lead time." },
-      { title: "Logging and coding", text: "The HR member on duty records your request and gives it a tracking code, such as UJRF-OCOS-01." },
+      { title: "Logging and Coding", text: "The HR member on duty records your request and gives it a tracking code, such as UJRF-OCOS-01." },
       { title: "Notification", text: "HR adds the OIC, project heads and committee directors to a Project Coordination Group on the CSC Community Chat and posts the request there." },
       { title: "Processing", text: "Clarifications, timelines and draft reviews happen in the group. Track progress in The CSC Orbit." },
       { title: "Completion", text: "Once every deliverable is turned over, HR marks the UJRF completed and archives it." }

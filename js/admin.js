@@ -4,7 +4,7 @@
  * the whole site from one place, term after term:
  *   Council   - term & GPOA, Executive Board (with office directories), Central Board,
  *               adviser, past councils, and a "Start a new term" tool
- *   Posts     - updates & events (with photos), Latest writing, home stories, Tiger Trace
+ *   Posts     - updates & events (with photos), Latest Writing, home stories, Tiger Trace
  *   Services  - FAQs, downloads, lost & found
  *
  * Where it saves:
@@ -86,6 +86,69 @@
       <button type="button" class="admin-mini" data-act="ps-load"${photoBusy ? " disabled" : ""}>Check again</button>
     </div>`;
   };
+  /* ---------- message storage: copy old conversations for Drive, then delete them ---------- */
+  let msgInfo = null, msgBusy = false, msgMsg = "", msgSaved = "", msgBefore = "";
+  const ayStart = () => { const d = new Date(), y = d.getMonth() >= 7 ? d.getFullYear() : d.getFullYear() - 1; return `${y}-08-01`; };   // UST's academic year starts in August
+  const msgOld = () => { const cut = new Date((msgBefore || ayStart()) + "T00:00:00").getTime(); return (msgInfo || []).filter(t => t.status === "done" && (t.lastAt || t.at || 0) < cut); };
+  const csvCell = v => `"${String(v == null ? "" : v).replace(/"/g, '""')}"`;
+  const fmt = ms => { const d = new Date(ms); return isNaN(d) ? "" : d.toLocaleString("en-PH", { year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }); };
+  const msgStoreHtml = () => {
+    if (!window.CSC_FIRE || !window.CSC_FIRE.inbox || (window.claude && typeof window.claude.use === "function")) return `<div class="admin-object"><p class="note">Message storage is checked on the site's own address (GitHub Pages). This preview version has only sample messages.</p></div>`;
+    if (!msgInfo) return `<div class="admin-object ps-card"><p>See how many conversations the site keeps and how much space they use.</p>
+      <button type="button" class="btn btn-primary btn-sm" data-act="ms-load"${msgBusy ? " disabled" : ""}>${msgBusy ? "Checking…" : "Check message storage"}</button>${msgMsg ? `<p class="note">${esc(msgMsg)}</p>` : ""}</div>`;
+    const all = msgInfo, open = all.filter(t => t.status !== "done").length, done = all.length - open;
+    const msgs = all.reduce((a, t) => a + (t.count || 1), 0), kb = Math.max(1, Math.round(msgs * 1.2 + all.length * .6));
+    const old = msgOld(), oldMsgs = old.reduce((a, t) => a + (t.count || 1), 0), key = (msgBefore || ayStart()) + ":" + old.length;
+    return `<div class="admin-object ps-card">
+      <div class="ps-top"><strong>${kb < 1024 ? kb + " KB" : (kb / 1024).toFixed(1) + " MB"}</strong><span>about, of the same free 1 GB as photos · ${all.length} conversation${all.length === 1 ? "" : "s"} (${open} open, ${done} done) · ${msgs} message${msgs === 1 ? "" : "s"}</span></div>
+      <p class="note">Messages are text only, about 1 KB each, so they use very little space.</p>
+      <div class="ps-unused">
+        <label class="ms-date"><span>Done conversations whose last message is before</span> <input type="date" id="ms-before" value="${esc(msgBefore || ayStart())}"></label>
+        <p><strong>${old.length} conversation${old.length === 1 ? "" : "s"}</strong> (${oldMsgs} message${oldMsgs === 1 ? "" : "s"}). Open conversations are never included.</p>
+        ${old.length ? `<p class="ms-step"><strong>1.</strong> <button type="button" class="btn btn-ghost btn-sm" data-act="ms-csv"${msgBusy ? " disabled" : ""}>${msgBusy === "csv" ? "Preparing…" : "Save a copy (spreadsheet file)"}</button></p>
+        <p class="note">Then upload the file to the CSC's Google Drive (it opens in Google Sheets). Keep it private: it has students' emails.</p>
+        <p class="ms-step"><strong>2.</strong> ${msgSaved !== key ? `<button type="button" class="btn btn-ghost btn-sm" disabled>Delete ${old.length} conversation${old.length === 1 ? "" : "s"}</button> <small class="note">Save a copy first.</small>`
+          : msgMsg === "confirm" ? `<span class="admin-warn">This permanently deletes ${old.length} conversation${old.length === 1 ? "" : "s"} from the site. Students will no longer see them. It can't be undone.</span><br>
+            <button type="button" class="btn btn-ghost btn-sm" data-act="ms-cancel">Keep them</button> <button type="button" class="btn btn-primary btn-sm admin-danger-solid" data-act="ms-delete">Delete ${old.length} conversation${old.length === 1 ? "" : "s"}</button>`
+          : `<button type="button" class="btn btn-ghost btn-sm" data-act="ms-ask"${msgBusy ? " disabled" : ""}>Delete ${old.length} conversation${old.length === 1 ? "" : "s"}…</button>`}</p>` : `<p class="note">Nothing to clean up for this date.</p>`}
+      </div>
+      ${msgMsg && msgMsg !== "confirm" ? `<p class="note ps-msg">${esc(msgMsg)}</p>` : ""}
+      <button type="button" class="admin-mini" data-act="ms-load"${msgBusy ? " disabled" : ""}>Check again</button>
+    </div>`;
+  };
+  document.addEventListener("change", e => { if (e.target && e.target.id === "ms-before") { msgBefore = e.target.value; msgMsg = ""; rerender(); } });
+  document.addEventListener("click", async e => {
+    const b = e.target.closest('#admin-editor [data-act^="ms-"]'); if (!b || msgBusy) return;
+    const act = b.dataset.act, F = window.CSC_FIRE && window.CSC_FIRE.inbox;
+    if (!F) return;
+    if (act === "ms-ask") { msgMsg = "confirm"; rerender(); return; }
+    if (act === "ms-cancel") { msgMsg = ""; rerender(); return; }
+    msgBusy = act === "ms-csv" ? "csv" : true; rerender();
+    try {
+      if (act === "ms-load") { msgInfo = await F.forTeam("comms"); msgMsg = ""; }
+      if (act === "ms-csv") {
+        const old = msgOld(), rows = [["Conversation", "Subject", "Student", "Started", "Status", "Message from", "Sent", "Message"]];
+        for (const t of old) {
+          const ms = await F.messages(t.id);
+          ms.forEach(m => rows.push([t.id, t.subject, t.by, fmt(t.at), t.status, m.from === "team" ? "Committee" : "Student", fmt(m.at), m.text]));
+        }
+        const csv = "\ufeff" + rows.map(r => r.map(csvCell).join(",")).join("\r\n");
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+        a.download = `CSC messages before ${msgBefore || ayStart()}.csv`;
+        document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+        msgSaved = (msgBefore || ayStart()) + ":" + old.length;
+        msgMsg = `Saved ${rows.length - 1} message${rows.length === 2 ? "" : "s"} to a file. Upload it to Google Drive, then delete below.`;
+      }
+      if (act === "ms-delete") {
+        const old = msgOld(); let n = 0;
+        for (const t of old) { try { await F.remove(t.id); n++; } catch (err) { if (err && err.code === "permission_denied") throw err; } }
+        msgInfo = await F.forTeam("comms"); msgSaved = "";
+        msgMsg = n === old.length ? `Deleted ${n} conversation${n === 1 ? "" : "s"}.` : `Deleted ${n} of ${old.length}. Try again for the rest.`;
+      }
+    } catch (err) { msgMsg = err && err.code === "permission_denied" ? "Your account can't do this. Owners and Admin can, once the newest database rules are published." : "Couldn't reach the message storage. Try again in a moment."; }
+    msgBusy = false; rerender();
+  });
   const PHOTO_MAX_MB = (() => { const n = Number(((D.members || {}).admin || {}).photoMaxMb); return Number.isFinite(n) && n > 0 ? n : 10; })();
   const mb = n => (n / 1048576).toFixed(n < 10485760 ? 1 : 0).replace(/\.0$/, "");
   document.addEventListener("csc-img", () => { document.querySelectorAll("img[data-fsimg]").forEach(im => { const u = window.CSC_IMG ? window.CSC_IMG(im.dataset.fsimg) : ""; if (u && im.getAttribute("src") !== u) im.src = u; }); });
@@ -113,7 +176,7 @@
       intro: "Changes that Marketing, Communications and Promoted events staff sent. Nothing they save goes live until the PRO or a PRO coordinator (Admin) or an owner approves it here. Check each change, then approve to publish it, or decline with a note they can see.",
       fromData: () => ({}), toContent: () => ({}), fields: [] },
     { key: "access", group: "Access", label: "Members access", kind: "access",
-      intro: "Who can open the Members hub and which parts of Admin they can use. Owners and Admin access see this tab.",
+      intro: "Who can open the Members Hub and which parts of Admin they can use. Owners and Admin access see this tab.",
       fromData: () => { const A = D.members.auth || {}, M = D.members.admin || {};
         return { members: clone(A.allowlistSha256 || []), admins: clone(M.adminSha256 || []), marketing: clone(M.marketingSha256 || []), comms: clone(M.commsSha256 || []), promo: clone(M.promoSha256 || []), office: clone(A.officeSha256 || []), owners: clone(M.ownerSha256 || []) }; },
       toContent: v => ({ "members.auth.allowlistSha256": v.members, "members.auth.oproSha256": [], "members.admin.adminSha256": v.admins, "members.admin.marketingSha256": v.marketing, "members.admin.commsSha256": v.comms, "members.admin.promoSha256": v.promo || [], "members.auth.officeSha256": v.office, "members.admin.ownerSha256": v.owners }),
@@ -157,7 +220,7 @@
         { k: "office", label: "Office", req: 1, hint: "Like Office of the Secretary." },
         { k: "lines", label: "Emails", type: "emails", req: 1 }] },
     { key: "lsc", group: "Contact & links", path: "lscDirectory", label: "Local Student Councils", noun: "council", kind: "list",
-      intro: "The local student councils on the Local Student Councils page: name, logo, email and Facebook page. The email is also what each council signs in with on Promote your event.",
+      intro: "The local student councils on the Local Student Councils page: name, logo, email and Facebook page. The email is also what each council signs in with on Promote Your Event.",
       title: it => it.name, meta: it => it.email,
       fromData: (X = D) => clone((X.lscDirectory || []).map(c => Object.assign({}, c, { logo: c.logo || (X.lscLogos || {})[c.name] || "" }))),
       fields: [
@@ -183,6 +246,9 @@
         { k: "hours", label: "When you reply", hint: "Shown next to the button, like Messages are answered on school days, 8 AM to 5 PM." }] },
     { key: "photos", group: "Contact & links", label: "Photo storage", kind: "photos",
       intro: "How much of the site's free photo space is used, and a clean-up for photos no post uses any more.",
+      fromData: () => ({}), toContent: () => ({}), fields: [] },
+    { key: "msgstore", group: "Contact & links", label: "Message storage", kind: "msgstore", adminOnly: true,
+      intro: "Students' messages to the Communications and Internal Affairs Committee. At the end of each academic year, save a copy for Google Drive, then delete the conversations marked done, to keep the free space for photos.",
       fromData: () => ({}), toContent: () => ({}), fields: [] },
     /* ---- Page text ---- */
     { key: "texts", group: "Text", label: "Page text & Filipino", kind: "texts",
@@ -220,7 +286,7 @@
         { k: "cbAbout", label: "About the Central Board", type: "textarea", rows: 3, hint: "Shown under the Central Board heading on The Council page." },
         { k: "councilPhoto", label: "Council group photo", type: "image", shape: "cover", hint: "Shown behind the heading of The council page. A wide photo with faces in the upper half works best." },
         { k: "councilPhotoAlt", label: "Describe the group photo", hint: "Like The UST CSC Executive Board, A.Y. 2027-2028." }] },
-    { key: "gpoaPlan", group: "Council", path: "gpoaPlan", label: "GPOA progress", noun: "GPOA item", kind: "list", addTop: false,
+    { key: "gpoaPlan", group: "Council", path: "gpoaPlan", label: "GPOA Progress", noun: "GPOA item", kind: "list", addTop: false,
       intro: "The GPOA progress on The council page: each project or program in the General Plan of Action, and how far it is. The page adds up the percentages for the whole GPOA and for each pillar. Leave this empty to hide it.",
       title: it => it.title, meta: it => [it.status || "Planned", it.status === "Ongoing" && it.progress !== "" && it.progress != null ? it.progress + "%" : "", it.pillar].filter(Boolean).join(" · "),
       fields: [
@@ -252,7 +318,7 @@
       intro: "The Central Board on The council page.", title: it => it.name, meta: it => (it.role || "") + (it.oic ? " · Officer-in-Charge" + (it.oicOther && it.otherRole ? ` (also ${it.otherRole})` : "") : "") + (it.hidden ? " · Hidden" : ""), fields: PERSON },
     { key: "adviser", group: "Council", path: "adviser", label: "Adviser", noun: "adviser", kind: "list",
       intro: "The council's adviser, shown on The council page.", title: it => it.name, meta: it => (it.role || "") + (it.oic ? " · Officer-in-Charge" + (it.oicOther && it.otherRole ? ` (also ${it.otherRole})` : "") : "") + (it.hidden ? " · Hidden" : ""), fields: PERSON },
-    { key: "pastCouncils", group: "Council", path: "pastCouncils", label: "Past councils", noun: "past term", kind: "list", addTop: true,
+    { key: "pastCouncils", group: "Council", path: "pastCouncils", label: "Past Councils", noun: "past term", kind: "list", addTop: true,
       intro: "Earlier terms, shown at the bottom of The council page. “Start a new term” in Term & GPOA adds the outgoing council here for you.",
       title: it => it.term, meta: it => it.motto,
       fields: [
@@ -264,7 +330,7 @@
         { k: "gpoaItems", label: "GPOA results", type: "lines", hint: "The term's GPOA progress, kept by Start a new term. One per line: Status | Pillar | Project, like Done | Competence | Ningning or Ongoing 60% | Compassion | Library drive." }] },
     /* ---- Posts ---- */
     { key: "posts", group: "Posts", path: "posts", label: "Projects, events & campaigns", noun: "post", kind: "list", addTop: true,
-      intro: "Projects and events on the Updates page. Events also appear on the Events page, and the next one from today shows as Coming up. Each post opens on its own page with its photos. Announcements have their own section. To refer a student organization's event for Events around campus, use Promote your event (Events → Want your event featured?).",
+      intro: "Projects and events on the Updates page. Events also appear on the Events page, and the next one from today shows as Coming up. Each post opens on its own page with its photos. Announcements have their own section. To refer a student organization's event for Events around campus, use Promote Your Event (Events → Want your event featured?).",
       title: it => it.title, meta: it => [it.type, it.date && it.endDate && it.endDate !== it.date ? `${it.date} to ${it.endDate}` : it.date].filter(Boolean).join(" · "),
       fields: [
         { k: "type", label: "Type", type: "select", options: ["Project", "Event", "Campaign"], req: 1, hint: "Campaign is for drives and advocacies that run for a while, like a donation drive or an awareness week." },
@@ -286,7 +352,7 @@
         { k: "featured", label: "Promote in the spotlight", type: "check", hint: "Shows this post in the moving spotlight at the top of the Updates page, and for upcoming events, the Events page too." },
         { k: "promo", label: "Spotlight line", hint: "Optional short line for the spotlight. Leave empty to use the summary." },
         { k: "imageAlt", label: "Describe the cover photo", hint: "For people using screen readers, like Officers at the Ningning launch in the Plaza Mayor." },
-        { k: "gallery", label: "More photos", type: "gallery" },
+        { k: "gallery", label: "Photos after the pubmat", type: "gallery", hint: "Optional. When the post is opened, these follow the pubmat in a slider people can swipe through." },
         { k: "docs", label: "Documentation links", type: "lines", hint: "Optional. Links to the full documentation on social media, like the Facebook album or the Instagram post. One link per line, up to 4. Each shows as a button on the post with the network's logo." },
         { k: "links", label: "More links", type: "links", hint: "Optional. Other postings about this, like the mechanics, registration, photo album or a related post on this site. One per line, written as Label | link, up to 8. They show as buttons under the story." },
       ] },
@@ -312,11 +378,11 @@
         { k: "org", label: "Organization name", hint: "For a student organization's event, like UST Debate Society. Shown on the poster." },
         { k: "hidden", label: "Hide this promo", type: "check", hint: "Takes it off the strip without deleting it." }] },
     { key: "promoAsk", group: "Promos", label: "Feature requests", kind: "object",
-      intro: "The \"Want your event featured?\" box under Events around campus. Local student councils and registered student organizations sign in on Promote your event to send their events.",
+      intro: "The \"Want your event featured?\" box under Events around campus. Local student councils and registered student organizations sign in on Promote Your Event to send their events.",
       fromData: (X = D) => ({ orgForm: ((X.promoAsk || {}).orgForm) || "", helpEmail: ((X.promoAsk || {}).helpEmail) || "", spotSize: String((X.promoAsk || {}).spotSize || "5"), spotEvery: (X.promoAsk || {}).spotEvery || "day" }),
       toContent: v => ({ promoAsk: { orgForm: String(v.orgForm || "").trim(), helpEmail: String(v.helpEmail || "").trim(), spotSize: String(v.spotSize || "5"), spotEvery: v.spotEvery || "day" } }),
       fields: [
-        { k: "helpEmail", label: "Contact for sign-in problems", type: "email", hint: "Shown on the Promote your event sign-in, for councils and organizations who can't sign in at all. Leave empty to use the CSC's main email. Email changes and new organizations arrive in Promos → Organizations and emails." },
+        { k: "helpEmail", label: "Contact for sign-in problems", type: "email", hint: "Shown on the Promote Your Event sign-in, for councils and organizations who can't sign in at all. Leave empty to use the CSC's main email. Email changes and new organizations arrive in Promos → Organizations and emails." },
         { k: "spotSize", label: "Events spotlight: slides per batch", type: "select", values: [["5", "5 slides"], ["3", "3 slides"], ["4", "4 slides"], ["6", "6 slides"], ["8", "8 slides"], ["10", "10 slides"]],
           hint: "Events marked for the spotlight take turns in batches of this size. Empty slides are filled with the next upcoming events." },
         { k: "spotEvery", label: "Events spotlight: new batch every", type: "select", values: [["day", "Day"], ["3days", "3 days"], ["week", "Week"]],
@@ -325,7 +391,7 @@
       intro: "Events that local student councils sent, and student organizations' events that Marketing staff referred. Approve one to post it in Events around campus right away, or decline it with a note they can see. Owners, Admin and people with Promoted events access (the Marketing Director, the PRO coordinators and the PRO) can approve. Marketing staff can refer, but not approve.",
       fromData: () => ({}), toContent: () => ({}), fields: [] },
     { key: "orgs", group: "Promos", label: "Organizations and emails", kind: "orgs",
-      intro: "The emails that can sign in on Promote your event besides each council's Office directory email: student organizations (more than one email each is fine) and council officers' UST emails. Also the asks to register or change an email. Approved organizations change every academic year: remove last year's and add this year's. Organization emails stay private; only Admin and Promoted events access see them.",
+      intro: "The emails that can sign in on Promote Your Event besides each council's CSC Directory email: student organizations (more than one email each is fine) and council officers' UST emails. Also the asks to register or change an email. Approved organizations change every academic year: remove last year's and add this year's. Organization emails stay private; only Admin and Promoted events access see them.",
       fromData: () => ({}), toContent: () => ({}), fields: [] },
     { key: "announcements", group: "Posts", path: "announcements", label: "Announcements", noun: "announcement", kind: "list", addTop: true,
       intro: "Announcements on the Updates page, under All and Announcements. Each opens on its own page with its photos. For class suspensions and other official notices, use Advisories.",
@@ -347,7 +413,7 @@
         { k: "featured", label: "Promote in the spotlight", type: "check", hint: "Shows this post in the moving spotlight at the top of the Updates page, and for upcoming events, the Events page too." },
         { k: "promo", label: "Spotlight line", hint: "Optional short line for the spotlight. Leave empty to use the summary." },
         { k: "imageAlt", label: "Describe the cover photo", hint: "For people using screen readers, like Officers at the Ningning launch in the Plaza Mayor." },
-        { k: "gallery", label: "More photos", type: "gallery" },
+        { k: "gallery", label: "Photos after the pubmat", type: "gallery", hint: "Optional. When the post is opened, these follow the pubmat in a slider people can swipe through." },
         { k: "docs", label: "Documentation links", type: "lines", hint: "Optional. Links to the full documentation on social media, like the Facebook album or the Instagram post. One link per line, up to 4. Each shows as a button on the post with the network's logo." },
         { k: "links", label: "More links", type: "links", hint: "Optional. Other postings about this, like the mechanics, registration, photo album or a related post on this site. One per line, written as Label | link, up to 8. They show as buttons under the story." },
       ] },
@@ -366,7 +432,7 @@
         { k: "imageAlt", label: "Describe the pubmat", hint: "For screen readers, like Advisory card announcing online classes." },
         { k: "pinned", label: "Pin to the top", type: "check", hint: "Keeps this advisory first in the list, for ones still in effect." },
       ] },
-    { key: "writings", group: "Posts", path: "writings", label: "Latest writing", noun: "piece", kind: "list", addTop: true,
+    { key: "writings", group: "Posts", path: "writings", label: "Latest Writing", noun: "piece", kind: "list", addTop: true,
       intro: "Statements, articles, essays and open letters on the Latest page. The newest also appears on the home page.",
       title: it => it.title, meta: it => [it.kind, it.date].filter(Boolean).join(" · "),
       fields: [
@@ -390,7 +456,7 @@
         { k: "title", label: "Headline", req: 1 },
         { k: "text", label: "Short text", type: "textarea" },
         { k: "url", label: "Where it goes", type: "url", req: 1, hint: "A page of this site like #grievance, #updates or #tiger-trace, or a full https:// link to another website (opens in a new tab)." },
-        { k: "linkText", label: "Button text", hint: "Like Go to the Grievance desk. Leave empty for Learn more." }] },
+        { k: "linkText", label: "Button text", hint: "Like Go to the Grievance Desk. Leave empty for Learn more." }] },
     { key: "reforms", group: "Posts", path: "reforms", label: "Reforms", noun: "reform", kind: "list", addTop: true,
       intro: "The Reforms page: policy changes the council is pushing for, and where each one stands. Each reform has its own stages (a constitution revision goes through different stages from a policy request). Move its current stage as it goes, and add a line to Progress each time something happens.",
       title: it => it.title, meta: it => [it.status || rfStagesOf(it)[0], it.area].filter(Boolean).join(" · "),
@@ -399,7 +465,7 @@
         { k: "stages", label: "Stages", type: "lines", hint: "The stages this reform goes through, one per line, in order. Leave empty to use Proposed, Under review, Approved, Implemented. A constitution revision, for example: Drafted, Central Board first reading, Central Board approval, Ratification by the student body, In effect. Rename, add or remove stages any time." },
         { k: "status", label: "Current stage", type: "select", options: it => [...rfStagesOf(it), "Not adopted"], req: 1, hint: "Where the reform is now. The last stage means it is done. Edit Stages above to change this list." },
         { k: "stoppedAt", label: "Stage it reached (Not adopted only)", type: "select", values: it => [["", "(first stage)"], ...rfStagesOf(it).map(x => [x, x])], hint: "For a reform that was not adopted: the last stage it reached before it stopped." },
-        { k: "area", label: "Area", type: "select", options: ["Academics", "Student rights", "Student welfare", "Facilities", "Fees and finance", "Student services", "Governance", "Inclusivity", "Safety"] },
+        { k: "area", label: "Area", type: "select", options: ["Academics", "Student rights", "Student Welfare", "Facilities", "Fees and finance", "Student services", "Governance", "Inclusivity", "Safety"] },
         { k: "date", label: "Date proposed", type: "date" },
         { k: "lead", label: "Led by", hint: "The CSC office or committee in charge, like Office of the Vice President." },
         { k: "office", label: "Brought to", hint: "Optional. The university office reviewing it, like Office for Student Affairs." },
@@ -423,19 +489,19 @@
         { k: "noFile", label: "Link to the issue: not applicable", type: "check", hint: "Tick when this issue has no separate file, like a flyer-only issue. The site then shows no link and no Coming soon." },
         { k: "file", label: "Link to the issue", type: "url", hint: "Optional Google Drive or PDF link (https://…) for the full issue." },
       ] },
-    /* ---- Members hub ---- */
-    { key: "processes", group: "Members hub", path: "members.processes", label: "Hub boxes", noun: "box", kind: "list", addTop: false,
-      intro: "The boxes on the Members hub, like the CSC Orbit, the Brand Kit and SOPs. Add a box for any file or link members need, and choose who can see it.",
+    /* ---- Members Hub ---- */
+    { key: "processes", group: "Members Hub", path: "members.processes", label: "Hub boxes", noun: "box", kind: "list", addTop: false,
+      intro: "The boxes on the Members Hub, like the CSC Orbit, the Brand Kit and SOPs. Add a box for any file or link members need, and choose who can see it.",
       title: it => it.title, meta: it => [{ opro: "OPRO members", staff: "Admin, Marketing & Comms" }[it.access] || "All CSC members", it.url ? "" : "no link yet"].filter(Boolean).join(" · "),
       fields: [
         { k: "title", label: "Title", req: 1 },
         { k: "owner", label: "From", hint: "The office or committee it belongs to, like OPRO Creatives." },
         { k: "text", label: "Short description", type: "textarea", rows: 2 },
         { k: "url", label: "Link", type: "url", hint: "A Google Drive, Docs, Sheets, Canva or other https:// link. Leave empty to show Link coming soon." },
-        { k: "access", label: "Who can see it", type: "select", values: [["", "All CSC members"], ["opro", "OPRO members (all OPRO committees)"], ["staff", "Admin, Marketing and Communications access only"]] }] },
+        { k: "access", label: "Who Can See It", type: "select", values: [["", "All CSC members"], ["opro", "OPRO members (all OPRO committees)"], ["staff", "Admin, Marketing and Communications access only"]] }] },
     /* ---- Services ---- */
-    { key: "ujrf", group: "Members hub", label: "UJRF & Orbit", kind: "object",
-      intro: "The Unified Job Request Form section of the Members hub: its links, hours, steps and checklist.",
+    { key: "ujrf", group: "Members Hub", label: "UJRF & Orbit", kind: "object",
+      intro: "The Unified Job Request Form section of the Members Hub: its links, hours, steps and checklist.",
       fromData: (X = D) => { const U = X.ujrf || {}; return { formUrl: U.formUrl && U.formUrl !== "#" ? U.formUrl : "", orbitUrl: U.orbitUrl && U.orbitUrl !== "#" ? U.orbitUrl : "", guidelinesUrl: U.guidelinesUrl && U.guidelinesUrl !== "#" ? U.guidelinesUrl : "", hours: U.hours || "", steps: clone(U.steps || []), checklist: clone(U.checklist || []) }; },
       toContent: v => ({ "ujrf.formUrl": String(v.formUrl || "").trim() || "#", "ujrf.orbitUrl": String(v.orbitUrl || "").trim() || "#", "ujrf.guidelinesUrl": String(v.guidelinesUrl || "").trim() || "#", "ujrf.hours": v.hours || "", "ujrf.steps": v.steps || [], "ujrf.checklist": v.checklist || [] }),
       fields: [
@@ -451,7 +517,7 @@
         { k: "q", label: "Question", req: 1 },
         { k: "a", label: "Answer", type: "textarea", rich: 1, req: 1 },
         { k: "link", label: "Link to a page (optional)", type: "page" },
-        { k: "linkText", label: "Link text", hint: "Shown when a page is chosen, like Visit the Grievance desk." }] },
+        { k: "linkText", label: "Link text", hint: "Shown when a page is chosen, like Visit the Grievance Desk." }] },
     { key: "downloads", group: "Services", path: "downloads", label: "Downloads", noun: "file", kind: "grouped", groupNoun: "group",
       intro: "Files on the Downloads page, in groups. Leave the link empty to show “Coming soon”.", title: it => it.title, meta: it => it.type,
       fields: [
@@ -460,25 +526,25 @@
         { k: "type", label: "File type", type: "select", options: ["PDF", "DOCX", "XLSX", "PPTX", "Image", "Form", "Link", "File"] },
         { k: "url", label: "Link", type: "url", hint: "https://… (Google Drive works), or a page like #faqs." }] },
     { key: "grievance", group: "Services", label: "Desks & emails", kind: "object",
-      intro: "The Grievance desk, the Lost and Found desk and HR reports: the forms they open and the emails that receive them.",
+      intro: "The Grievance Desk, the Lost and Found desk and HR reports: the forms they open and the emails that receive them.",
       fromData: (X = D) => { const SS = X.studentServices || {}, H = X.hr || {}; return { grievanceForm: SS.grievanceForm || "", redtagForm: SS.redtagForm || "", lostFoundForm: SS.lostFoundForm || "", grievanceEmail: SS.grievanceEmail || "", lostFoundEmail: SS.lostFoundEmail || "", lostFoundIntro: SS.lostFoundIntro || "", hrEmail: H.email || "", hrIntro: H.intro || "" }; },
       toContent: v => ({ "studentServices.grievanceForm": String(v.grievanceForm || "").trim(), "studentServices.lostFoundForm": String(v.lostFoundForm || "").trim(),
         "studentServices.grievanceEmail": String(v.grievanceEmail || "").trim(), "studentServices.redtagForm": String(v.redtagForm || "").trim(), "studentServices.lostFoundEmail": String(v.lostFoundEmail || "").trim(), "studentServices.lostFoundIntro": v.lostFoundIntro || "",
         "hr.email": String(v.hrEmail || "").trim(), "hr.intro": v.hrIntro || "" }),
       fields: [
-        { k: "grievanceEmail", label: "Grievance desk email", type: "email", hint: "Receives grievances sent through the site's own form. Red-tagging reports go to the main email in Contact details." },
-        { k: "redtagForm", label: "Red-tagging report form link", hint: "Optional Google Form, starting with https://. Leave empty to use the site's own confidential form." },
-        { k: "lostFoundEmail", label: "Lost and found email", type: "email", hint: "Receives lost and found reports sent through the site's own form." },
-        { k: "lostFoundIntro", label: "Lost and found intro", type: "textarea", rows: 2 },
+        { k: "grievanceEmail", label: "Grievance Desk email", type: "email", hint: "Receives grievances sent through the site's own form. Red-Tagging Reports go to the main email in Contact details." },
+        { k: "redtagForm", label: "Red-Tagging Report form link", hint: "Optional Google Form, starting with https://. Leave empty to use the site's own confidential form." },
+        { k: "lostFoundEmail", label: "Lost and Found email", type: "email", hint: "Receives lost and found reports sent through the site's own form." },
+        { k: "lostFoundIntro", label: "Lost and Found intro", type: "textarea", rows: 2 },
         { k: "hrEmail", label: "HR reports email", type: "email", hint: "Receives the reports members file under Requests & reports." },
         { k: "hrIntro", label: "Requests & reports intro", type: "textarea", rows: 2 },
         { k: "grievanceForm", label: "Grievance form link", hint: "The committee's Google Form, starting with https://. Leave empty to use the site's own request form instead." },
-        { k: "lostFoundForm", label: "Lost and found form link", hint: "Opened by both I lost an item and I found an item. Leave empty to use the site's own request form instead." }] },
+        { k: "lostFoundForm", label: "Lost and Found form link", hint: "Opened by both I lost an item and I found an item. Leave empty to use the site's own request form instead." }] },
     { key: "services", group: "Services", path: "serviceBoxes", label: "Service boxes", noun: "box", kind: "list",
       intro: "The boxes on the Student Services page. Add one for a new service, link it to a page of the site or to another site, and drag or use the arrows to change the order. They're numbered in this order.",
       title: it => it.title, meta: it => [it.featured ? "Highlighted" : "", it.link].filter(Boolean).join(" · "),
       fields: [
-        { k: "title", label: "Title", req: 1, hint: "Like Grievance desk." },
+        { k: "title", label: "Title", req: 1, hint: "Like Grievance Desk." },
         { k: "text", label: "Short description", type: "textarea", rows: 2, req: 1 },
         { k: "link", label: "Where it goes", type: "url", req: 1, hint: "A page of this site like #grievance or #faqs, or a full https:// link to another site (opens in a new tab)." },
         { k: "featured", label: "Highlight this box", type: "check", hint: "Makes it the big navy box. Best for one box only." }] },
@@ -492,10 +558,10 @@
         { k: "email", label: "Email", type: "email", req: 1 },
         { k: "image", label: "Pubmat", type: "image", shape: "flyer" },
         { k: "imageAlt", label: "Describe the pubmat", hint: "For screen readers." },
-        { k: "contacts", label: "Contact persons", type: "contacts" },
+        { k: "contacts", label: "Contact Persons", type: "contacts" },
         { k: "id", label: "Web address", hint: "The end of the link, like partners. Filled in from the title if left empty." }] },
     { key: "found", group: "Services", path: "studentServices.foundItems", label: "Lost & found", noun: "found item", kind: "list", addTop: true,
-      intro: "Items waiting to be claimed, shown on the Lost and found page. Leave out details only the owner should know.",
+      intro: "Items waiting to be claimed, shown on the Lost and Found page. Leave out details only the owner should know.",
       title: it => it.item, meta: it => it.date,
       fields: [
         { k: "item", label: "Item", req: 1 },
@@ -558,7 +624,7 @@
         <span>${b.map(x => esc(x.title) + ` <small class="muted">(${esc(x.who)})</small>`).join(", ")}</span></li>`).join("")}</ol></div>`;
   };
   const cleanValue = (L, v) => {
-    if (L.kind === "photos" || L.kind === "requests" || L.kind === "orgs" || L.kind === "approvals") return null;
+    if (L.kind === "photos" || L.kind === "msgstore" || L.kind === "requests" || L.kind === "orgs" || L.kind === "approvals") return null;
     if (L.kind === "texts") {
       const o = { en: {}, fil: {} };
       if (!v || typeof v !== "object") return o;
@@ -731,7 +797,7 @@
               </figcaption></figure>`).join("") || '<p class="admin-empty">No extra photos yet.</p>'}</div>
           <button type="button" class="btn btn-ghost btn-sm" data-act="pick" data-pick="${id}-file"${list.length >= GALLERY_MAX ? " disabled" : ""}>+ Add photos</button>
           <input type="file" accept="image/*" multiple id="${id}-file" data-upload="gallery" data-f="${esc(f.k)}" data-at="${at}" hidden>
-          <small class="admin-hint">Up to ${GALLERY_MAX} more photos, so 5 in all with the main photo, each under ${PHOTO_MAX_MB} MB. ${savedAs("cover")} They show under the story, and open larger when tapped.</small>
+          <small class="admin-hint">Up to ${GALLERY_MAX} more photos, so 5 in all with the main photo, each under ${PHOTO_MAX_MB} MB. ${savedAs("cover")} When the post is opened they follow the pubmat in a slider, and open larger when tapped.</small>
         </div>`;
       }
       case "committees": {
@@ -799,8 +865,9 @@
   // Communications: Posts and Services.
   const roleNow = () => {
     const s = typeof getAdmin === "function" ? getAdmin() : null;
-    return { owner: isOwnerNow(), admin: !!(s && s.role === "admin") || memberRole.admin,
-      marketing: !!(s && s.role === "marketing") || memberRole.marketing, comms: !!(s && s.role === "comms") || memberRole.comms,
+    const al = (s && s.also) || {};
+    return { owner: isOwnerNow(), admin: !!(s && s.role === "admin") || !!al.admin || memberRole.admin,
+      marketing: !!(s && s.role === "marketing") || !!al.marketing || memberRole.marketing, comms: !!(s && s.role === "comms") || !!al.comms || memberRole.comms,
       promo: !!(s && (s.role === "promo" || s.promo)) || memberRole.promo };
   };
   const isFullNow = () => { const r = roleNow(); return r.owner || r.admin; };
@@ -809,26 +876,30 @@
   const GROUP_ROLE = { Posts: ["marketing", "comms"], Promos: ["promo"], Services: ["comms"] };
   // Members access (the member list and its emails): owners and Admin only
   const canList = l => { const r = roleNow(); if (r.owner || r.admin) return true; if (l.adminOnly) return false; return (GROUP_ROLE[l.group] || []).some(k => r[k]); };
+  // the access you can give, as switches: a person can hold several at once (like Marketing and Promoted events)
+  const ACC_OPTS = [
+    { k: "members", t: "CSC member", d: "Members Hub (UST account)" },
+    { k: "admins", t: "Admin", d: "Hub and every Admin tab, including this one (UST account)" },
+    { k: "marketing", t: "Marketing", d: "Hub, plus Posts in Admin (UST account)" },
+    { k: "comms", t: "Communications", d: "Hub and Messages, plus Posts and Services in Admin (UST account)" },
+    { k: "promo", t: "Promoted events", d: "Manage promos and approve event requests (UST account)" },
+    { k: "office", t: "Office account", d: "Members Hub, for a Google account that isn't UST" },
+    { k: "owners", t: "Owner", d: "Everything, and can add or remove owners" }];
+  let accPick = new Set(["members"]);
+  const rolesOf = (v, h) => ["owners", "admins", "marketing", "comms", "promo", "office", "members"].filter(k => (v[k] || []).includes(h));
   const ROLE_TXT = { members: "CSC member", admins: "Admin", marketing: "Marketing", comms: "Communications", promo: "Promoted events", office: "Office account", owners: "Owner" };
   const accessHtml = v => `
       <div class="admin-object admin-access">
         <div class="acc-stats">
-          ${ACC_KEYS.map(k => `<div class="acc-stat"><strong>${v[k].length}</strong><span>${{ members: "CSC members", admins: "Admin access", marketing: "Marketing access", comms: "Communications access", promo: "Promoted events access", office: "Office accounts", owners: "Owners" }[k]}</span></div>`).join("")}
+          ${ACC_KEYS.map(k => `<div class="acc-stat"><strong>${(v[k] || []).length}</strong><span>${{ members: "CSC members", admins: "Admin access", marketing: "Marketing access", comms: "Communications access", promo: "Promoted events access", office: "Office accounts", owners: "Owners" }[k]}</span></div>`).join("")}
         </div>
         <div class="admin-fields">
           <div class="admin-field is-wide"><label for="acc-email">Email address</label>
             <input type="email" id="acc-email" autocomplete="off" spellcheck="false" placeholder="juan.delacruz.ab@ust.edu.ph" aria-describedby="acc-hint">
             <small class="admin-hint" id="acc-hint">Emails aren't saved. The site keeps only a scrambled code of each address, so nobody can read the member list from the site.</small></div>
-          <div class="admin-field is-wide"><label for="acc-role">Access to give</label>
-            <select id="acc-role">
-              <option value="members">CSC member: Members hub (UST account)</option>
-              <option value="admins">Admin: hub and every Admin tab, including this one (UST account)</option>
-              <option value="marketing">Marketing: hub, plus Posts in Admin (UST account)</option>
-              <option value="comms">Communications: hub, plus Posts and Services in Admin (UST account)</option>
-              <option value="promo">Promoted events: manage promos and approve event requests, added on top of other access (UST account: the Marketing Director, the PRO coordinators and the PRO)</option>
-              <option value="office">Office account: Members hub (any Google account)</option>
-              ${isOwnerNow() ? '<option value="owners">Owner: everything, and can add or remove owners</option>' : ""}
-            </select></div>
+          <fieldset class="admin-field is-wide acc-roles"><legend>Access to give <small>(turn on one or more)</small></legend>
+            ${ACC_OPTS.filter(o => o.k !== "owners" || isOwnerNow()).map(o => `<label class="admin-check acc-role"><input type="checkbox" name="acc-role" value="${o.k}"${accPick.has(o.k) ? " checked" : ""}> <span><strong>${o.t}</strong><small>${o.d}</small></span></label>`).join("")}
+          </fieldset>
         </div>
         <div class="admin-item-actions acc-actions">
           <button type="button" class="btn btn-ghost btn-sm" data-act="acc-check">Check access</button>
@@ -839,7 +910,7 @@
         <details class="admin-more acc-bulk">
           <summary>Give access to many people at once</summary>
           <div class="admin-field"><label for="acc-many">Email addresses, one per line</label><textarea id="acc-many" rows="6" spellcheck="false"></textarea></div>
-          <p class="note">They get the access chosen above.</p>
+          <p class="note">They get every access turned on above.</p>
           <button type="button" class="btn btn-ghost btn-sm" data-act="acc-bulk">Give access to all</button>
         </details>
         <p class="note">Changes here save straight away${mode === "live" ? " and go live for everyone" : ""}. Anyone removed is signed out the next time they open the site.</p>
@@ -858,7 +929,7 @@
         <div id="pp-body">${peopleHtml()}</div>
       </section>`;
   // menu names and icons for each group (the group keys themselves decide who sees them)
-  const GROUP_NAME = { Approvals: "Approvals", Access: "People & access", Home: "Home page", "Contact & links": "Contact & links", Council: "The Council page", Posts: "Posts & updates", Promos: "Promoted events", Text: "Page text & show or hide", "Members hub": "Members hub", Services: "Student services" };
+  const GROUP_NAME = { Approvals: "Approvals", Access: "People & access", Home: "Home page", "Contact & links": "Contact & links", Council: "The Council page", Posts: "Posts & updates", Promos: "Promoted events", Text: "Page text & show or hide", "Members Hub": "Members Hub", Services: "Student services" };
   const GI = d => `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="${d}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   const GROUP_ICON = {
     Approvals: GI("M5 12.5 9.5 17 19 7.5M4 4h16v16H4z"),
@@ -869,7 +940,7 @@
     "Contact & links": GI("M4 6h16v12H4zM4 7l8 6 8-6"),
     Council: GI("M4 20h16M6 20v-8M10 20v-8M14 20v-8M18 20v-8M3 9.5 12 4l9 5.5z"),
     Posts: GI("M6 4h9l4 4v12H6zM14.5 4v4.5H19M9 12.5h7M9 16h7"),
-    "Members hub": GI("M12 3.5 19 6v5.5c0 4.3-3 7.6-7 9-4-1.4-7-4.7-7-9V6z"),
+    "Members Hub": GI("M12 3.5 19 6v5.5c0 4.3-3 7.6-7 9-4-1.4-7-4.7-7-9V6z"),
     Services: GI("M5 5h6v6H5zM13 5h6v6h-6zM5 13h6v6H5zM13 13h6v6h-6z")
   };
   const gName = g => GROUP_NAME[g] || g;
@@ -917,6 +988,7 @@
   };
   const placeBar = () => { const hd = document.querySelector(".site-header"); const b = hd ? Math.max(0, Math.round(hd.getBoundingClientRect().bottom)) : 0; tabsEl.style.setProperty("--adm-top", b + "px"); };
   addEventListener("scroll", placeBar, { passive: true }); addEventListener("resize", placeBar); setTimeout(placeBar, 300);
+  document.addEventListener("change", e => { if (e.target && e.target.name === "acc-role") accPick = new Set($$('input[name="acc-role"]:checked').map(x => x.value)); });
   document.addEventListener("keydown", e => { if (e.key === "Escape" && tabsEl.classList.contains("is-open")) { menuOpen(false); const b = tabsEl.querySelector('[data-adm="open"]'); if (b) b.focus(); } });
   const filterMenu = () => {
     const q = menuQ.trim().toLowerCase(); let any = 0;
@@ -956,7 +1028,7 @@
     tabsEl.innerHTML = tabsHtml(); filterMenu();
     if (!wasOpen) document.documentElement.classList.remove("adm-lock");
     if (hadFocus) { const f = $("#admin-menufind"); f.focus(); f.setSelectionRange(f.value.length, f.value.length); }
-    const info = L.kind === "photos" || L.kind === "requests" || L.kind === "orgs" || L.kind === "approvals" ? "" : shared[active] && shared[active].updatedAt
+    const info = L.kind === "photos" || L.kind === "msgstore" || L.kind === "requests" || L.kind === "orgs" || L.kind === "approvals" ? "" : shared[active] && shared[active].updatedAt
       ? `<p class="note admin-saved" data-saved-by="${esc(shared[active].updatedBy || "")}">Last saved ${esc(when(shared[active].updatedAt))}<span class="admin-by"></span>.</p>`
       : `<p class="note">Showing the content built into the site files. Nothing has been saved here yet.</p>`;
     let body;
@@ -965,6 +1037,8 @@
       body = accessHtml(val);
     } else if (L.kind === "photos") {
       body = photosHtml();
+    } else if (L.kind === "msgstore") {
+      body = msgStoreHtml();
     } else if (L.kind === "texts") {
       body = textsHtml(val);
     } else if (L.kind === "requests") {
@@ -1167,7 +1241,7 @@
     const b = e.target.closest("[data-act]"); if (!b) return;
     const L = byKey[active], act = b.dataset.act, at = b.dataset.at || "";
     const val = work[active];
-    if (act.startsWith("ps-")) return;   // photo storage: handled below
+    if (act.startsWith("ps-") || act.startsWith("ms-")) return;   // photo storage: handled below
     if (act.startsWith("tx-")) return;   // page text: handled below
     if (act.startsWith("rq-") || act.startsWith("apr-") || act.startsWith("og-")) return;   // event requests, approvals, organizations: handled below
     if (act.startsWith("acc-")) { accessAction(act, b); return; }
@@ -1247,7 +1321,7 @@
       const p = personClean(raw); if (!EMAIL.test(p.email) || seen.has(p.email)) continue;
       seen.add(p.email); p.h = await sha256(p.email); out.push(p);
     }
-    // the office emails are public already (Office directory), so name them automatically
+    // the office emails are public already (CSC Directory), so name them automatically
     for (const off of (D.contact.offices || [])) for (const l of (off.lines || [])) {
       const email = String(l.email || "").toLowerCase();
       if (!EMAIL.test(email) || seen.has(email)) continue;
@@ -1293,11 +1367,17 @@
   const levelOf = (v, h) => v.owners.includes(h) ? "owners" : v.admins.includes(h) ? "admins" : v.marketing.includes(h) ? "marketing" : v.comms.includes(h) ? "comms" : v.office.includes(h) ? "office" : v.members.includes(h) ? "members" : "";
   const LEVEL_TXT = { "": "No access", ...ROLE_TXT };
   const setLevel = (v, h, level) => {
-    ACC_KEYS.filter(k => k !== "promo").forEach(k => { v[k] = v[k].filter(x => x !== h); });
+    ACC_KEYS.filter(k => k !== "promo").forEach(k => { v[k] = (v[k] || []).filter(x => x !== h); });
     if (level === "members") v.members.push(h);
     if (STAFF_KEYS.includes(level)) { v[level].push(h); v.members.push(h); }
     if (level === "office") v.office.push(h);
     if (level === "owners") v.owners.push(h);
+  };
+  // several kinds of access at once: exactly the ones turned on
+  const setRoles = (v, h, roles, ust) => {
+    ACC_KEYS.forEach(k => { v[k] = (v[k] || []).filter(x => x !== h); });
+    roles.forEach(k => { if (v[k] && !v[k].includes(h)) v[k].push(h); });
+    if (ust !== false && roles.some(k => STAFF_KEYS.includes(k) || k === "promo") && !v.members.includes(h)) v.members.push(h);
   };
   const peopleHtml = () => {
     if (!rosterReady) return `<p class="note">Loading the list…</p>`;
@@ -1322,7 +1402,9 @@
             <datalist id="ppf-committees">${[...new Set(roster.map(x => x.committee).filter(Boolean))].sort().map(c => `<option value="${esc(c)}">`).join("")}</datalist></div>
           <div class="admin-field"><label for="ppf-position">Position</label><input id="ppf-position" type="text" list="ppf-positions" value="${esc(p.position)}" placeholder="Staff">
             <datalist id="ppf-positions"><option value="Staff"><option value="Director"><option value="Coordinator"></datalist></div>
-          <div class="admin-field"><label for="ppf-level">Access</label><select id="ppf-level">${lvlOpts(isNew ? "members" : levelOf(v, p.h))}</select></div>
+          <fieldset class="admin-field is-wide acc-roles pp-roles"><legend>Access <small>(turn on one or more; all off = no access)</small></legend>
+            ${(cur => ACC_OPTS.filter(o => o.k !== "owners" || isOwnerNow() || cur.includes("owners")).map(o => `<label class="admin-check acc-role"><input type="checkbox" name="ppf-role" value="${o.k}"${cur.includes(o.k) ? " checked" : ""}> <span><strong>${o.t}</strong><small>${o.d}</small></span></label>`).join(""))(isNew ? ["members"] : rolesOf(v, p.h))}
+          </fieldset>
         </div>
         <p class="admin-err" id="ppf-err" hidden></p>
         <div class="admin-item-actions">
@@ -1333,7 +1415,8 @@
       </div>`;
     const row = p => {
       if (ppEditing === p.email) return `<li class="pp-row is-editing">${form(p, false)}</li>`;
-      const badge = `<span class="pp-badge pp-${p.level || "none"}">${esc(LEVEL_TXT[p.level])}</span>`;
+      const all = rolesOf(v, p.h).filter(k => !(k === "members" && rolesOf(v, p.h).some(x => STAFF_KEYS.includes(x) || x === "owners")));
+      const badge = all.length ? all.map(k => `<span class="pp-badge pp-${k}">${esc(ROLE_TXT[k])}</span>`).join("") : `<span class="pp-badge pp-none">${esc(LEVEL_TXT[""])}</span>`;
       const actions = ppRemoving === p.email
         ? `<span class="pp-confirm">Remove all access?</span><button type="button" class="btn btn-sm acc-yes" data-act="pp-remove-yes" data-email="${esc(p.email)}">Yes, remove</button><button type="button" class="btn btn-ghost btn-sm" data-act="pp-cancel">Cancel</button>`
         : `<button type="button" class="admin-mini" data-act="pp-edit" data-email="${esc(p.email)}">${p.level ? "Edit access" : "Give access"}</button>${p.level ? `<button type="button" class="admin-mini admin-danger" data-act="pp-remove" data-email="${esc(p.email)}">Remove</button>` : ""}`;
@@ -1417,10 +1500,10 @@
       $$(".pp-office").forEach(d => { d.open = act === "pp-open-all"; act === "pp-open-all" ? ppClosed.delete(d.dataset.office) : ppClosed.add(d.dataset.office); });
       return;
     }
-    if (act === "pp-edit") { ppEditing = email; ppAdding = false; ppRemoving = null; refreshPeople(); $("#ppf-level") && $("#ppf-level").focus(); return; }
+    if (act === "pp-edit") { ppEditing = email; ppAdding = false; ppRemoving = null; refreshPeople(); const f = $('input[name="ppf-role"]'); if (f) f.focus(); return; }
     if (act === "pp-remove") { ppRemoving = email; ppEditing = null; refreshPeople(); const y = $(`[data-act="pp-remove-yes"][data-email="${CSS.escape(email)}"]`); if (y) { y.focus({ preventScroll: true }); y.scrollIntoView({ block: "center", behavior: "smooth" }); } return; }
     if (act === "pp-export") {
-      const lines = [["Name", "Email", "Office", "Committee", "Position", "Access"], ...roster.map(x => [x.name, x.email, x.office, x.committee, x.position, LEVEL_TXT[levelOf(v, x.h)]])];
+      const lines = [["Name", "Email", "Office", "Committee", "Position", "Access"], ...roster.map(x => [x.name, x.email, x.office, x.committee, x.position, rolesOf(v, x.h).map(k => ROLE_TXT[k]).join(" + ") || LEVEL_TXT[""]])];
       const csv = lines.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\r\n");
       if (X()) X().download("csc-members-access.csv", csv, "text/csv"); return;
     }
@@ -1442,22 +1525,23 @@
     };
     if (act === "pp-remove-yes" && p) {
       const why = guardOwner(p.h, ""); if (why) { ppRemoving = null; refreshPeople(); say2(why, "warn"); return; }
-      setLevel(v, p.h, ""); await finish(`Removed access for ${p.name || p.email}.`); return;
+      setRoles(v, p.h, []); await finish(`Removed access for ${p.name || p.email}.`); return;
     }
     if (act === "pp-delete" && p) {
       if (!confirmTwice(b, "Click again to delete from the list")) return;
       const why = guardOwner(p.h, ""); if (why) { say2(why, "warn"); return; }
-      setLevel(v, p.h, ""); roster = roster.filter(x => x !== p); await finish(`Deleted ${p.name || p.email} from the list and removed their access.`); return;
+      setRoles(v, p.h, []); roster = roster.filter(x => x !== p); await finish(`Deleted ${p.name || p.email} from the list and removed their access.`); return;
     }
     if (act === "pp-save") {
       const f = { name: $("#ppf-name").value, email: $("#ppf-email").value, office: $("#ppf-office").value, committee: $("#ppf-committee").value || "Office leadership", position: $("#ppf-position").value || "Staff" };
-      const level = $("#ppf-level").value, err = $("#ppf-err");
+      const roles = $$('input[name="ppf-role"]:checked').map(x => x.value), err = $("#ppf-err");
+      const level = roles.includes("owners") ? "owners" : roles[0] || "";
       const bad = m => { err.textContent = m; err.hidden = false; };
       const n = personClean(f);
       if (!n.name) return bad("Type the person's name.");
       if (!EMAIL.test(n.email)) return bad("Type a valid email address.");
       const ust = n.email.endsWith("@" + ((D.members.auth || {}).allowedDomain || "ust.edu.ph"));
-      if ((level === "members" || STAFF_KEYS.includes(level)) && !ust) return bad("CSC member, Admin, Marketing and Communications access need a UST email. Choose “Office account” for other emails.");
+      if (roles.some(k => k !== "office" && k !== "owners") && !ust) return bad("CSC member, Admin, Marketing, Communications and Promoted events access need a UST email. Choose “Office account” for other emails.");
       const other = roster.find(x => x.email === n.email && x !== p);
       if (other) return bad(`${n.email} is already in the list (${other.name}).`);
       n.h = await sha256(n.email);
@@ -1466,8 +1550,8 @@
         if (p.h !== n.h) setLevel(v, p.h, "");
         Object.assign(p, n); delete p.auto;
       } else roster.push(n);
-      setLevel(v, n.h, level);
-      await finish(`${n.name}: ${LEVEL_TXT[level]}.`);
+      setRoles(v, n.h, roles, ust);
+      await finish(`${n.name}: ${roles.length ? roles.map(k => ROLE_TXT[k]).join(", ") : LEVEL_TXT[""]}.`);
     }
   };
   // import file
@@ -1500,30 +1584,33 @@
   /* ================= members access ================= */
   const EMAIL = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i;
   const accSay = (msg, tone) => { const r = $("#acc-result"); if (r) { r.textContent = msg; r.className = "acc-result tone-" + (tone || "ok"); } };
-  const rolesOf = (v, h) => ["owners", "admins", "marketing", "comms", "office", "members"].filter(k => v[k].includes(h));
   const accessAction = async (act, b) => {
     const v = work.access, domain = ((D.members.auth || {}).allowedDomain || "ust.edu.ph").toLowerCase();
-    const role = $("#acc-role").value;
+    const picked = $$('input[name="acc-role"]:checked').map(x => x.value);
+    accPick = new Set(picked);
+    const role = picked[0];
+    const roleTxt = list => list.map(k => ROLE_TXT[k]).join(", ").replace(/, ([^,]*)$/, " and $1");
     const one = async raw => {
       const email = String(raw || "").trim().toLowerCase();
       if (!EMAIL.test(email)) return { email, err: "isn't a valid email address" };
       const h = await sha256(email), ust = email.endsWith("@" + domain);
       return { email, h, ust };
     };
+    // gives every picked access; keeps whatever else they already have
     const give = r => {
-      if ((role === "members" || role === "promo" || STAFF_KEYS.includes(role)) && !r.ust) return `${r.email} isn't a UST account, so choose “Office account” for it`;
-      if (role === "owners" && !isOwnerNow()) return "Only an owner can make someone an owner";
-      if (v[role].includes(r.h)) return `${r.email} already has ${ROLE_TXT[role]} access`;
-      if (STAFF_KEYS.includes(role)) STAFF_KEYS.forEach(k => { v[k] = v[k].filter(x => x !== r.h); });   // one Admin role each
-      v[role].push(r.h);
-      if ((STAFF_KEYS.includes(role) || role === "promo") && !v.members.includes(r.h)) v.members.push(r.h);
+      if (!picked.length) return "Turn on at least one access to give";
+      const ustOnly = picked.filter(k => k !== "office" && k !== "owners");
+      if (ustOnly.length && !r.ust) return `${r.email} isn't a UST account, so only “Office account” works for it`;
+      if (picked.includes("owners") && !isOwnerNow()) return "Only an owner can make someone an owner";
+      const fresh = picked.filter(k => !v[k].includes(r.h));
+      if (!fresh.length) return `${r.email} already has ${roleTxt(picked)} access`;
+      fresh.forEach(k => v[k].push(r.h));
+      if ((picked.some(k => STAFF_KEYS.includes(k)) || picked.includes("promo")) && r.ust && !v.members.includes(r.h)) v.members.push(r.h);
       return "";
     };
     const commit = async (msg, email) => {
-      const keepRole = $("#acc-role") ? $("#acc-role").value : role;
       const saved = await saveKeys(["access"], { quiet: true });
       rerender();
-      if ($("#acc-role")) $("#acc-role").value = keepRole;
       if (email && $("#acc-email")) $("#acc-email").value = email;
       refreshPeople();
       if (saved) accSay(msg + (mode === "live" ? " Saved and live for everyone." : " Saved in this browser (download the page to publish it)."), "ok");
@@ -1535,7 +1622,8 @@
       if (!lines.length) { accSay("Paste at least one email address.", "warn"); return; }
       let added = 0; const skipped = [];
       for (const l of lines) { const r = await one(l); if (r.err) { skipped.push(`“${r.email}” ${r.err}`); continue; } const why = give(r); if (why) skipped.push(why); else added++; }
-      if (added) await commit(`Gave ${ROLE_TXT[role]} access to ${added} ${added === 1 ? "person" : "people"}.${skipped.length ? " Skipped: " + skipped.join("; ") + "." : ""}`);
+      if (!picked.length) { accSay("Turn on at least one access to give.", "warn"); return; }
+      if (added) await commit(`Gave ${roleTxt(picked)} access to ${added} ${added === 1 ? "person" : "people"}.${skipped.length ? " Skipped: " + skipped.join("; ") + "." : ""}`);
       else accSay(`Nobody was added. ${skipped.join("; ")}.`, "warn");
       return;
     }
@@ -1546,14 +1634,14 @@
       const now = rolesOf(v, r.h);
       const hub = now.length ? (now.includes("members") || now.some(k => STAFF_KEYS.includes(k)) ? (r.ust ? true : false) : true) : (r.ust && !v.members.length);
       accSay(now.length
-        ? `${r.email}: ${now.map(k => ROLE_TXT[k]).join(", ")}.${hub ? " Can open the Members hub." : ""}${JSON.stringify(live) !== JSON.stringify(now) ? " (Includes unsaved changes.)" : ""}`
+        ? `${r.email}: ${now.map(k => ROLE_TXT[k]).join(", ")}.${hub ? " Can open the Members Hub." : ""}${JSON.stringify(live) !== JSON.stringify(now) ? " (Includes unsaved changes.)" : ""}`
         : `${r.email} has no access.`, "ok");
       return;
     }
     if (act === "acc-add") {
       const why = give(r);
       if (why) { accSay(why + ".", "warn"); return; }
-      await commit(`${r.email} now has ${ROLE_TXT[role]} access.`, r.email);
+      await commit(`${r.email} now has ${roleTxt(rolesOf(v, r.h))} access.`, r.email);
       return;
     }
     if (act === "acc-remove" || act === "acc-remove-yes") {
@@ -1566,13 +1654,24 @@
       if (act === "acc-remove") {   // ask first, in plain view
         const box = $("#acc-result");
         box.className = "acc-result acc-confirm";
-        box.innerHTML = `<span>Remove <strong>${esc(r.email)}</strong>? They lose: ${esc(had.map(k => ROLE_TXT[k]).join(", "))}.</span>
-          <span class="acc-confirm-btns"><button type="button" class="btn btn-sm acc-yes" data-act="acc-remove-yes">Yes, remove</button>
+        const some = had.filter(k => picked.includes(k) && !(k === "members" && had.some(x => STAFF_KEYS.includes(x) && !picked.includes(x))));
+        box.innerHTML = `<span><strong>${esc(r.email)}</strong> has: ${esc(roleTxt(had))}.</span>
+          <span class="acc-confirm-btns">${some.length && some.length < had.length ? `<button type="button" class="btn btn-sm acc-yes" data-act="acc-remove-some">Remove only ${esc(roleTxt(some))}</button>` : ""}
+          <button type="button" class="btn btn-sm ${some.length && some.length < had.length ? "btn-ghost admin-danger" : "acc-yes"}" data-act="acc-remove-yes">Remove all access</button>
           <button type="button" class="btn btn-ghost btn-sm" data-act="acc-cancel">Cancel</button></span>`;
-        box.querySelector(".acc-yes").focus({ preventScroll: true });
+        (box.querySelector(".acc-yes") || box.querySelector("button")).focus({ preventScroll: true });
         box.scrollIntoView({ block: "center", behavior: "smooth" });
         return;
       }
+    }
+    if (act === "acc-remove-some") {
+      const had = rolesOf(v, r.h);
+      const some = had.filter(k => picked.includes(k) && !(k === "members" && had.some(x => STAFF_KEYS.includes(x) && !picked.includes(x))));
+      if (some.includes("owners") && !isOwnerNow()) { accSay("Only an owner can remove an owner.", "warn"); return; }
+      if (some.includes("owners") && v.owners.length <= 1) { accSay("This is the only owner. Add another owner first, so someone can still manage access.", "warn"); return; }
+      some.forEach(k => { v[k] = v[k].filter(x => x !== r.h); });
+      await commit(`Removed ${roleTxt(some)} from ${r.email}. They keep: ${roleTxt(rolesOf(v, r.h)) || "nothing"}.`, r.email);
+      return;
     }
     if (act === "acc-remove-yes") {
       const had = rolesOf(v, r.h);
@@ -1857,7 +1956,7 @@
       </div>`;
     return `<div class="admin-object rq-top">
         <p>${pending.length ? `<strong>${pending.length} waiting for approval.</strong>` : "There are no requests waiting at the moment."}
-          ${lscCount != null ? ` ${lscCount} council emails from the Office directory can sign in to send requests.` : ""}</p>
+          ${lscCount != null ? ` ${lscCount} council emails from the CSC Directory can sign in to send requests.` : ""}</p>
         <button type="button" class="admin-mini" data-act="rq-refresh"${reqBusy ? " disabled" : ""}>${reqBusy ? "Loading…" : "Refresh"}</button>
         ${reqMsg ? `<p class="note">${esc(reqMsg)}</p>` : ""}
       </div>
@@ -1918,11 +2017,11 @@
         <div class="rq-body">
           <h3>${esc(a.name)} <span class="pr-badge is-pending">${a.kind === "lsc" ? "Council" : "Organization"}</span></h3>
           <p class="rq-meta">${a.replaces ? `Change email: <strong>${esc(a.replaces)}</strong> → <strong>${esc(a.email)}</strong>` : `Register: <strong>${esc(a.email)}</strong>`} · sent ${esc(reqDate(a.at))}</p>
-          ${a.kind === "lsc" && a.replaces ? (c => `<p><strong>Current email in the Office directory:</strong> ${c ? esc(c.email || "none") : "this council isn't listed"}${c && a.replaces && String(c.email || "").toLowerCase() !== a.replaces ? ' <span class="pr-badge is-no">Doesn\'t match the old email they typed</span>' : ""}</p>`)((work.lsc || []).find(x => x && x.name === a.name)) : ""}
+          ${a.kind === "lsc" && a.replaces ? (c => `<p><strong>Current email in the CSC Directory:</strong> ${c ? esc(c.email || "none") : "this council isn't listed"}${c && a.replaces && String(c.email || "").toLowerCase() !== a.replaces ? ' <span class="pr-badge is-no">Doesn\'t match the old email they typed</span>' : ""}</p>`)((work.lsc || []).find(x => x && x.name === a.name)) : ""}
           <p><strong>Sent by:</strong> ${esc(a.person || "")}, ${esc(a.position || "")} (signed in with ${esc(a.email)})</p>
           ${a.proofUrl && /^https:\/\//i.test(a.proofUrl) ? `<p class="rq-proof"><strong>Official page:</strong> <a href="${esc(a.proofUrl)}" target="_blank" rel="noopener">${esc(a.proofUrl.replace(/^https:\/\/(www\.)?/i, "").slice(0, 60))} ↗</a><br><small>Check that it's a recognized organization for this academic year.</small></p>` : ""}
-          ${a.kind === "lsc" && !a.replaces ? '<p class="note">Approving adds this as another sign-in email for the council. The Office directory doesn\'t change.</p>' : ""}
-          ${a.kind === "lsc" && a.replaces && !full ? '<p class="note">Only Admin (the PRO and the PRO coordinators) can change a council\'s email, since it also changes the Office directory.</p>' : ""}
+          ${a.kind === "lsc" && !a.replaces ? '<p class="note">Approving adds this as another sign-in email for the council. The CSC Directory doesn\'t change.</p>' : ""}
+          ${a.kind === "lsc" && a.replaces && !full ? '<p class="note">Only Admin (the PRO and the PRO coordinators) can change a council\'s email, since it also changes the CSC Directory.</p>' : ""}
           <div class="admin-field is-wide"><label for="og-note-${esc(a.id)}">Note if you decline</label>
             <input type="text" id="og-note-${esc(a.id)}" maxlength="300" placeholder="${a.kind === "lsc" ? "Like Please send this from your council's UST email." : "Like Your organization isn't on this year's recognized list yet."}"></div>
           <div class="admin-item-actions">
@@ -1953,7 +2052,7 @@
       <h3 class="tx-h">Registered organizations <span>(${list.length})</span></h3>
       <div class="admin-object og-add">
         <h4 class="og-h">Add a sign-in email</h4>
-        <p class="muted">An organization can have more than one email: add each officer's. A council signs in with its Office directory email; add officers' UST emails here so more than one person can send.</p>
+        <p class="muted">An organization can have more than one email: add each officer's. A council signs in with its CSC Directory email; add officers' UST emails here so more than one person can send.</p>
         <div class="admin-fields">
           <div class="admin-field"><label for="og-kind">This email is for</label><select id="og-kind"><option value="org">A student organization</option><option value="lsc">A council officer (another email for a council)</option></select></div>
           <div class="admin-field" id="og-name-f"><label for="og-name">Organization's full name</label><input type="text" id="og-name" maxlength="120" placeholder="Like UST Architecture Society"></div>
@@ -1971,7 +2070,7 @@
       </div>
       ${list.length ? `<ul class="og-list">${list.map(row).join("")}</ul>` : '<p class="admin-empty">No organizations registered yet. Add them above, or approve their asks.</p>'}
       <h3 class="tx-h">More council emails <span>(${extra.length})</span></h3>
-      ${extra.length ? `<ul class="og-list">${extra.map(row).join("")}</ul>` : '<p class="admin-empty">None yet. Each council signs in with its Office directory email; officers\' emails added here work too.</p>'}
+      ${extra.length ? `<ul class="og-list">${extra.map(row).join("")}</ul>` : '<p class="admin-empty">None yet. Each council signs in with its CSC Directory email; officers\' emails added here work too.</p>'}
       ${list.length ? `<div class="admin-object og-reset"><p><strong>New academic year?</strong> Remove every registered organization, then add this year's recognized list. Removed organizations can ask to register again.</p>
         <button type="button" class="admin-mini admin-danger" data-act="og-clear">Remove all ${list.length} organizations</button></div>` : ""}
       ${done.length ? `<h3 class="tx-h">Decided asks <span>(${done.length})</span></h3>
@@ -1998,7 +2097,7 @@
         if (!okMail(email)) return ogErr("Check the email.");
         if ((ogList || []).some(o => o.id === email)) return ogErr(`${email} is already registered.`);
         b.disabled = true; await F.orgs.set(email, ogRec(name, ay, kind));
-        setStatus(`Added ${email} for ${name}. It can sign in on Promote your event now.`, "ok"); return again();
+        setStatus(`Added ${email} for ${name}. It can sign in on Promote Your Event now.`, "ok"); return again();
       }
       if (act === "og-addmany") {
         const lines = $("#og-many").value.split(/\n/).map(l => l.trim()).filter(Boolean), bad = [], add = [];
@@ -2422,7 +2521,7 @@
 
   /* ================= Admin sign-in =================
      The owner (the OPRO office Google account) signs in here with any Google
-     account type. OPRO members signed in to the Members hub are let in too
+     account type. OPRO members signed in to the Members Hub are let in too
      (members.admin.allowOpro). This gate decides who sees the editor; saving
      live is also limited by who the artifact is shared with as Editor. */
   const AUTH = (D.members && D.members.auth) || {};
@@ -2443,7 +2542,7 @@
     } catch (err) { return null; }
   };
   const setAdmin = s => { try { s ? sessionStorage.setItem(AKEY, JSON.stringify(s)) : sessionStorage.removeItem(AKEY); } catch (err) {} };
-  let memberOpro = false;   // signed in to the Members hub with Admin, Marketing or Communications access
+  let memberOpro = false;   // signed in to the Members Hub with Admin, Marketing or Communications access
   { const a0 = window.CSC_ACCESS; if (a0) { memberOpro = !!a0.staff; memberOwner = !!a0.owner; memberRole = { admin: !!a0.admin, marketing: !!a0.marketing, comms: !!a0.comms, promo: !!a0.promo }; } }
   const adminOK = () => !!getAdmin() || (ADM.allowOpro !== false && memberOpro);
   window.CSC_ADMIN_OK = adminOK;
@@ -2457,6 +2556,10 @@
     try {
       const h = await sha256(s.email);
       const ok = s.role === "owner" ? lc(ADM.ownerSha256).includes(h) : lc(ADM[{ admin: "adminSha256", marketing: "marketingSha256", comms: "commsSha256", promo: "promoSha256" }[s.role]]).includes(h);
+      if (ok && s.also) {   // keep the extra access in step with Members access
+        const now = { admin: lc(ADM.adminSha256).includes(h), marketing: lc(ADM.marketingSha256).includes(h), comms: lc(ADM.commsSha256).includes(h) };
+        if (JSON.stringify(now) !== JSON.stringify(s.also)) { setAdmin(Object.assign({}, s, { also: now, promo: lc(ADM.promoSha256).includes(h) })); renderEditor(); }
+      }
       if (!ok) { setAdmin(null); loadWork(); openKeys = new Set(); editorEl.innerHTML = ""; refreshGate(); announce(); say("Your Admin access has been removed."); }
     } catch (err) {}
   };
@@ -2472,12 +2575,15 @@
         role = lc(ADM.adminSha256).includes(h) ? "admin" : lc(ADM.marketingSha256).includes(h) ? "marketing" : lc(ADM.commsSha256).includes(h) ? "comms" : lc(ADM.promoSha256).includes(h) ? "promo" : null;
       }
       const promo = email.endsWith("@" + domain) && lc(ADM.promoSha256).includes(h);
+      // every access they hold, so someone with Marketing and Communications gets both
+      const ust = email.endsWith("@" + domain), has = k => ust && lc(ADM[k]).includes(h);
+      const also = { admin: has("adminSha256"), marketing: has("marketingSha256"), comms: has("commsSha256") };
       if (!role) {
         say(`${email} doesn't have Admin, Marketing, Communications or Promoted events access. Ask an owner or an Admin to give you access.`);
         try { google.accounts.id.disableAutoSelect(); } catch (err) {}
         return;
       }
-      setAdmin({ email, name: claims.name || "", role, promo, exp: Date.now() + (ADM.sessionHours || 8) * 3600e3 });
+      setAdmin({ email, name: claims.name || "", role, promo, also, exp: Date.now() + (ADM.sessionHours || 8) * 3600e3 });
       if (window.CSC_FIRE) window.CSC_FIRE.signIn(resp.credential);   // lets Admin save on the site's own address
       say(""); refreshGate(); announce();
     } catch (err) { say("Sign-in didn't complete. Please try again."); }
@@ -2507,7 +2613,7 @@
     refreshGate(); announce();
   });
   window.CSC_ADMIN_DIRTY = () => anyDirty();
-  // logging out of the Members hub also signs out of Admin
+  // logging out of the Members Hub also signs out of Admin
   document.addEventListener("csc-logout", () => { setAdmin(null); memberOpro = false; memberOwner = false; memberRole = { admin: false, marketing: false, comms: false, promo: false }; loadWork(); openKeys = new Set(); editorEl.innerHTML = ""; refreshGate(); });
   const signoutBtn = $("#admin-signout");
   signoutBtn.addEventListener("click", () => {
@@ -2531,7 +2637,7 @@
       const s = getAdmin();
       $("#admin-who-text").textContent = s
         ? (s.preview ? "Signed in without Google (set-up mode)" : `Signed in as ${s.email} · ${{ owner: "Owner", admin: "Admin access", marketing: "Marketing access", comms: "Communications access", promo: "Promoted events access" }[s.role] || "Admin"}${s.promo && s.role !== "promo" ? " + Promoted events" : ""}`)
-        : `Signed in through the Members hub · ${(() => { const r = roleNow(); return [r.owner && "Owner", r.admin && "Admin access", r.marketing && "Marketing access", r.comms && "Communications access", r.promo && "Promoted events access"].filter(Boolean).join(", "); })()}`;
+        : `Signed in through the Members Hub · ${(() => { const r = roleNow(); return [r.owner && "Owner", r.admin && "Admin access", r.marketing && "Marketing access", r.comms && "Communications access", r.promo && "Promoted events access"].filter(Boolean).join(", "); })()}`;
       signoutBtn.hidden = !s;
       if (!editorEl.innerHTML) renderEditor();
     } else if (onAdminPage) startAdminGoogle();

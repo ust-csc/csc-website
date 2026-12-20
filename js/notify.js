@@ -3,7 +3,7 @@
  * Approvers (the PRO, PRO coordinators, owners; Promoted events access for event requests):
  *   a red count on the Members button and a gold bar under the header with what's waiting.
  * Staff who sent changes for approval: a bar when one is approved or not approved.
- * Councils and organizations signed in on Promote your event: a bar when a request is decided.
+ * Councils and organizations signed in on Promote Your Event: a bar when a request is decided.
  * Students get "New" marks on posts (main.js). Emails and Google Chat come from tools/notify.gs.
  */
 (function () {
@@ -112,8 +112,9 @@
   const paintBell = () => {
     const btn = $("#bell-btn"), list = $("#bell-list"); if (!btn || !list) return;
     const posts = (window.CSC_NEW_POSTS ? window.CSC_NEW_POSTS() : []).map(p => Object.assign({ tone: "new" }, p));
-    const all = [...items, ...posts], seen = seenIds();
-    const A = window.CSC_ACCESS || null, signed = (A && A.email) || lscSession();
+    const msgs = window.CSC_INBOX_ITEMS ? window.CSC_INBOX_ITEMS() : [];   // students' messages and the committee's replies (inbox.js)
+    const all = [...items, ...msgs, ...posts], seen = seenIds();
+    const A = window.CSC_ACCESS || null, signed = (A && A.email) || lscSession() || (window.CSC_INBOX_SIGNED && window.CSC_INBOX_SIGNED());
     btn.hidden = !all.length && !signed;
     // the count: things waiting for this approver, plus anything not opened yet
     const count = all.filter(x => /^(apr|req|ask):/.test(x.id) || !seen.has(x.id)).length;
@@ -131,7 +132,7 @@
     pnl.hidden = !on; btn.setAttribute("aria-expanded", on ? "true" : "false");
     if (on) {
       paintBell();
-      const ids = [...items, ...(window.CSC_NEW_POSTS ? window.CSC_NEW_POSTS() : [])].map(x => x.id);
+      const ids = [...items, ...(window.CSC_INBOX_ITEMS ? window.CSC_INBOX_ITEMS() : []), ...(window.CSC_NEW_POSTS ? window.CSC_NEW_POSTS() : [])].map(x => x.id);
       store.set("csc-bell-seen", [...new Set([...(store.get("csc-bell-seen") || []), ...ids])].slice(-300));   // opened: no longer new
       setTimeout(() => { const c = btn.querySelector(".bell-count"); if (c && !(last && last.kind === "approver")) c.hidden = true; btn.classList.remove("has-new"); }, 400);
       const f = pnl.querySelector("a, button"); if (f) f.focus();
@@ -144,6 +145,7 @@
   });
   document.addEventListener("keydown", e => { if (e.key === "Escape") { const p = $("#bell-panel"); if (p && !p.hidden) { openBell(false); $("#bell-btn").focus(); } } });
   document.addEventListener("csc-rendered", () => setTimeout(paintBell, 300));
+  document.addEventListener("csc-inbox", () => paintBell());
   setTimeout(paintBell, 1200);
 
   /* ---------- when to check: soon after sign-in, on page changes, and every few minutes ---------- */

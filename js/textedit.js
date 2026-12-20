@@ -12,9 +12,9 @@
   const $ = (sel, root = document) => root.querySelector(sel);
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const PAGES = [["home", "Home"], ["council", "The Council"], ["updates", "Updates"], ["latest", "Latest"], ["events", "Events"], ["calendar", "Calendar"],
-    ["tiger-trace", "Tiger Trace"], ["services", "Student Services"], ["grievance", "Grievance desk"], ["redtag", "Red-tagging report"],
-    ["lost-found", "Lost and found"], ["partners", "Partners and sponsors"], ["downloads", "Downloads"], ["faqs", "FAQs"],
-    ["directory", "Office directory"], ["privacy", "Data Privacy Notice"]];
+    ["tiger-trace", "Tiger Trace"], ["services", "Student Services"], ["grievance", "Grievance Desk"], ["redtag", "Red-Tagging Report"],
+    ["lost-found", "Lost and Found"], ["partners", "Partners and Sponsors"], ["downloads", "Downloads"], ["faqs", "FAQs"],
+    ["directory", "CSC Directory"], ["privacy", "Data Privacy Notice"]];
   let on = false, bar = null, pop = null, hoverEl = null, cur = null, saving = false, pass = false;
 
   /* ---------- which text is under the pointer ---------- */
@@ -187,7 +187,7 @@
     if (e.key === "Escape") { e.preventDefault(); if (pop) closePop(); else stop(); }
     if (pop && e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); save(false); }
   });
-  // leaving for the Admin page or the Members hub ends editing
+  // leaving for the Admin page or the Members Hub ends editing
   addEventListener("hashchange", () => {
     if (!on) return;
     const page = location.hash.replace("#", "").split("/")[0];

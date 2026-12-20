@@ -59,6 +59,9 @@ service cloud.firestore {
     function isAdmin() { return isOwner() || (signedIn() && atUst() && me() in roleList('admins', startAdmins())); }
     function isMarketing() { return signedIn() && atUst() && me() in roleList('marketing', startMarketing()); }
     function isComms() { return signedIn() && atUst() && me() in roleList('comms', startComms()); }
+    // who answers students' messages: the Communications and Internal Affairs Committee (Communications access), owners and Admin
+    // who answers students' messages: the Communications and Internal Affairs Committee (Communications access), owners and Admin
+    function teamFor(to) { return to == 'comms' && (isAdmin() || isComms()); }
     // Promoted events access (like the Marketing Director), on top of any other access
     function isPromo() { return signedIn() && atUst() && exists(accPath())
         && me() in get(accPath()).data.value.get('promo', []); }
@@ -192,6 +195,36 @@ service cloud.firestore {
       allow update: if (signedIn() && request.auth.token.email.lower() == email && askOk())
         || ((isAdmin() || isPromo()) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'note', 'decidedAt', 'decidedBy']));
       allow delete: if isAdmin() || isPromo() || (signedIn() && request.auth.token.email.lower() == email);
+    }
+
+    // students' messages to the Communications and Internal Affairs Committee, answered on the site
+    function threadPath(id) { return /databases/$(database)/documents/data/site/threads/$(id); }
+    match /data/site/threads/{id} {
+      allow read: if signedIn() && (resource.data.by == request.auth.token.email.lower() || teamFor(resource.data.to));
+      allow create: if signedIn() && atUst()
+        && request.resource.data.keys().hasOnly(['to', 'subject', 'by', 'at', 'lastAt', 'lastFrom', 'status', 'count'])
+        && request.resource.data.to == 'comms'
+        && request.resource.data.by == request.auth.token.email.lower()
+        && request.resource.data.subject is string && request.resource.data.subject.size() > 0 && request.resource.data.subject.size() <= 120
+        && request.resource.data.status == 'open' && request.resource.data.lastFrom == 'student'
+        && request.resource.data.at is int && request.resource.data.lastAt is int && request.resource.data.count == 1;
+      allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastAt', 'lastFrom', 'status', 'count'])
+        && request.resource.data.status in ['open', 'done'] && request.resource.data.lastAt is int && request.resource.data.count is int
+        && ((signedIn() && resource.data.by == request.auth.token.email.lower() && request.resource.data.lastFrom == 'student' && request.resource.data.status == 'open')
+          || (teamFor(resource.data.to) && request.resource.data.lastFrom in ['team', 'student']));
+      allow delete: if isAdmin();
+      match /msgs/{mid} {
+        allow read: if signedIn() && (get(threadPath(id)).data.by == request.auth.token.email.lower() || teamFor(get(threadPath(id)).data.to));
+        allow create: if signedIn()
+          && request.resource.data.keys().hasOnly(['text', 'from', 'by', 'at'])
+          && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 2000
+          && request.resource.data.at is int
+          && ((request.resource.data.from == 'student' && request.resource.data.by == request.auth.token.email.lower()
+                && getAfter(threadPath(id)).data.by == request.auth.token.email.lower())
+            || (request.resource.data.from == 'team' && !('by' in request.resource.data) && teamFor(getAfter(threadPath(id)).data.to)));
+        allow update: if false;
+        allow delete: if isAdmin();
+      }
     }
 
     // which emails count as local student councils (they're public in the Council Directory)

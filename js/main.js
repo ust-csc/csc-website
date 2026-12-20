@@ -7,7 +7,7 @@
 
   /* ---------- page text: Admin (Page text) can change the site's fixed text in English and Filipino ----------
      The fixed text in index.html is noted here before anything renders, keyed by its original English. */
-  const TXT_SKIP = '.page[data-page="members"], .page[data-page="admin"], .page[data-page="profile"], .page[data-page="requests"], .page[data-page="request-form"], script, style, textarea, select, noscript, [data-no-fil], [data-no-edit], .te-ui';
+  const TXT_SKIP = '.page[data-page="members"], .page[data-page="admin"], .page[data-page="profile"], .page[data-page="requests"], .page[data-page="request-form"], .page[data-page="inbox"], .page[data-page="message"], script, style, textarea, select, noscript, [data-no-fil], [data-no-edit], .te-ui';
   const txtNorm = s => String(s == null ? "" : s).trim().replace(/\s+/g, " ");
   const TXT_NODES = [];
   (() => {
@@ -194,7 +194,7 @@
     if (!L.length) return "";
     const name = u => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch (err) { const n = document.querySelector(`.site-nav a[href="${u.split("/")[0]}"], .site-footer a[href="${u.split("/")[0]}"]`); return n ? n.textContent.trim() : u.replace(/^#/, ""); } };
     return `<section class="reader-links" aria-label="More links">
-      <h3>More about this</h3>
+      <h3>More About This</h3>
       <ul>${L.map(x => { const ext = /^https:/i.test(x.url); return `<li><a href="${esc(x.url)}"${ext ? ' target="_blank" rel="noopener"' : ""}><span>${esc(x.label || name(x.url))}</span><small>${esc(ext ? name(x.url) : "On this site")} ${ext ? "↗" : "→"}</small></a></li>`; }).join("")}</ul>
     </section>`;
   };
@@ -286,6 +286,7 @@
   /* ---------- Student Services boxes ---------- */
   // a small line icon for each box, picked from where it links or what it's called
   const SVC_ICONS = [
+    [/^#report$/i, "M6 21V4M6 4.5h11l-2 4 2 4H6"],
     [/grievance|concern|complain/i, "M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1zM15 9a3 3 0 0 1 0 6M18 6.5a7 7 0 0 1 0 11"],
     [/redtag|red-tag|safety|rights/i, "M12 3.5 19 6v5.5c0 4.3-3 7.6-7 9-4-1.4-7-4.7-7-9V6zM12 9v4M12 16h.01"],
     [/lost|found/i, "M10.5 4a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13zM15.5 15.5 20 20"],
@@ -321,8 +322,9 @@
     const label = C.label || "Chat with us";
     const card = $("#chat-card");
     card.hidden = !on;
-    card.innerHTML = on ? `<div class="chat-card-text"><strong>Questions? Message the council.</strong><span>${esc(C.hours || "")}</span><small>For grievances, use the Grievance desk so your details stay private.</small></div>
-      <a class="btn btn-primary chat-btn" href="${esc(u)}" target="_blank" rel="noopener">${CHAT_ICON}<span>${esc(label)}</span></a>` : "";
+    card.innerHTML = on ? `<div class="chat-card-text"><strong>Questions? Message the council.</strong><span>${esc(C.hours || "")}</span><small>For grievances, use the Grievance Desk so your details stay private.</small></div>
+      <div class="chat-btns"><button type="button" class="btn btn-gold chat-site" data-open-chat><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.2 3.6c-.5.4-1.3.1-1.3-.6V16A2.5 2.5 0 0 1 4 13.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="8.5" cy="9.5" r="1.2" fill="currentColor"/><circle cx="12" cy="9.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="9.5" r="1.2" fill="currentColor"/></svg><span>Message on this site</span></button>
+      <a class="btn btn-primary chat-btn" href="${esc(u)}" target="_blank" rel="noopener">${CHAT_ICON}<span>Chat on Messenger</span></a></div>` : "";
     let fab = $("#chat-fab");
     if (!on || C.floating !== true) { if (fab) fab.remove(); return; }
     if (!fab) { fab = document.createElement("a"); fab.id = "chat-fab"; fab.className = "chat-fab"; fab.target = "_blank"; fab.rel = "noopener"; document.body.appendChild(fab); }
@@ -404,7 +406,7 @@
           <a href="mailto:${esc(k.email)}"${dp(`calls.${i}.email`)}>${esc(k.email)}</a>
           <button type="button" class="copy" data-email="${esc(k.email)}" aria-label="Copy ${esc(k.email)}">Copy</button>
         </div>
-        <h3 class="h-sub">Contact persons</h3>
+        <h3 class="h-sub">Contact Persons</h3>
         <ul class="partner-contacts">
           ${k.contacts.map((c, j) => `
           <li>
@@ -699,7 +701,7 @@
   };
   /* ---------- Promoted events: a strip of event pubmats that moves sideways on its own ---------- */
   let promoRaf = 0, promoPos = 0, promoHold = 0, promoPaused = false, promoLast = 0, promoFilter = "All";
-  const ORGS = "Student organizations";
+  const ORGS = "Student Organizations";
   // a council's logo for its button in the line-up (Admin → Local student councils)
   const logoRaw = name => { const c = (D.lscDirectory || []).find(x => x && x.name === name); return (c && c.logo) || (D.lscLogos || {})[name] || ""; };
   const logoOf = name => { const u = logoRaw(name); return u ? src(u) : ""; };
@@ -724,7 +726,7 @@
   };
   const renderPromoAsk = () => {
     renderSpotHow();
-    // student organizations sign in on Promote your event with their registered email, like councils
+    // student organizations sign in on Promote Your Event with their registered email, like councils
   };
   // the logo buttons slide sideways; arrows show when there are more than fit
   const wireSlide = el => {
@@ -890,7 +892,7 @@
     const ended = p => DATED.includes(p.type) && ISO.test(lastDay(p)) && lastDay(p) < today;
     const list = advOnly ? [] : allPosts().filter(p => (filter === "All" || p.type === filter) && !ended(p));
     const past = advOnly || !(filter === "All" || DATED.includes(filter)) ? [] : allPosts().filter(p => ended(p) && (filter === "All" || p.type === filter)).sort((a, b) => lastDay(b).localeCompare(lastDay(a)));
-    $("#past-news-h").textContent = { Event: "Past events", Project: "Past projects", Campaign: "Past campaigns" }[filter] || "Past events, projects and campaigns";
+    $("#past-news-h").textContent = { Event: "Past Events", Project: "Past projects", Campaign: "Past Campaigns" }[filter] || "Past events, projects and campaigns";
     $("#past-list").innerHTML = past.map(postCard).join("");
     $("#past-news").hidden = !past.length;
     cardSlider($("#past-list"), "past-news");
@@ -1079,7 +1081,7 @@
   $("#team-search").addEventListener("input", filterDir);
   $("#open-directory").addEventListener("click", () => openTeam(-1));
 
-  /* ---------- reading view (posts and Latest writing) ---------- */
+  /* ---------- reading view (posts and Latest Writing) ---------- */
   const paras = text => String(text || "").split(/\n\s*\n/).map(s => s.trim()).filter(Boolean)
     .map(s => `<p>${esc(s).replace(/\n/g, "<br>")}</p>`).join("");
   const galleryHtml = (cover, gallery, title) => {
@@ -1090,6 +1092,35 @@
         <img src="${esc(src(u))}" alt="" loading="lazy" decoding="async">
       </button>`).join("")}</div>`;
   };
+  // the pubmat first, then the event's photos, swiped or stepped through with the arrows
+  const slidesHtml = it => {
+    const shots = [it.image, ...gal(it)].map(u => src(u)).filter(Boolean);
+    return `<figure class="reader-slides" data-slides>
+      <div class="rs-track" tabindex="0" aria-label="Pubmat and photos, ${shots.length} in all. Swipe or use the arrows.">${shots.map((u, i) => `
+        <button type="button" class="rs-slide" data-photo="${esc(u)}" aria-label="${i ? `Photo ${i}` : "Pubmat"}, open larger"><img src="${esc(u)}" alt="${i ? "" : esc(it.imageAlt || "")}" ${i ? 'loading="lazy" ' : ""}decoding="async"></button>`).join("")}</div>
+      <button type="button" class="rs-arrow rs-prev" aria-label="Previous" hidden>‹</button>
+      <button type="button" class="rs-arrow rs-next" aria-label="Next">›</button>
+      <div class="rs-dots" aria-hidden="true">${shots.map((_, i) => `<i${i ? "" : ' class="is-on"'}></i>`).join("")}</div>
+      <figcaption class="rs-count" aria-live="polite">1 / ${shots.length}</figcaption>
+    </figure>`;
+  };
+  const slideTo = (fig, i) => { const tr = $(".rs-track", fig), n = tr.children.length; i = Math.max(0, Math.min(n - 1, i)); tr.scrollTo({ left: i * tr.clientWidth, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); };
+  const slideAt = fig => { const tr = $(".rs-track", fig); return Math.round(tr.scrollLeft / Math.max(1, tr.clientWidth)); };
+  const paintSlides = fig => {
+    const i = slideAt(fig), n = $(".rs-track", fig).children.length;
+    $$(".rs-dots i", fig).forEach((d, k) => d.classList.toggle("is-on", k === i));
+    $(".rs-count", fig).textContent = `${i + 1} / ${n}`;
+    $(".rs-prev", fig).hidden = i === 0; $(".rs-next", fig).hidden = i >= n - 1;
+  };
+  document.addEventListener("click", e => {
+    const b = e.target.closest(".rs-arrow"); if (!b) return;
+    const fig = b.closest("[data-slides]"); slideTo(fig, slideAt(fig) + (b.classList.contains("rs-next") ? 1 : -1));
+  });
+  document.addEventListener("scroll", e => { const tr = e.target; if (tr && tr.classList && tr.classList.contains("rs-track")) { clearTimeout(tr._t); tr._t = setTimeout(() => paintSlides(tr.closest("[data-slides]")), 60); } }, true);
+  document.addEventListener("keydown", e => {
+    const tr = e.target.closest && e.target.closest(".rs-track"); if (!tr) return;
+    if (e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); const fig = tr.closest("[data-slides]"); slideTo(fig, slideAt(fig) + (e.key === "ArrowRight" ? 1 : -1)); }
+  });
   /* ---------- campaigns: posts and writing can belong to a campaign; the campaign lists them ---------- */
   const campKey = t => String(t || "").trim().toLowerCase().replace(/\s+/g, " ");
   const isCampItem = it => it && (it.type === "Campaign" || it.kind === "Campaign" || it.kind === "Advocacy");
@@ -1112,7 +1143,7 @@
     if (isCampItem(it)) {
       const mine = all.filter(x => x.it !== it && !isCampItem(x.it) && campKey(x.it.campaign) === campKey(it.title))
         .sort((a, b) => String(b.it.date || "").localeCompare(String(a.it.date || "")));
-      if (mine.length) h += `<section class="reader-camplist" aria-label="In this campaign"><h3>In this campaign</h3><ul>${mine.map(x => `
+      if (mine.length) h += `<section class="reader-camplist" aria-label="In This Campaign"><h3>In This Campaign</h3><ul>${mine.map(x => `
           <li><a href="${esc(x.href)}"><span class="tag">${esc(x.label)}</span> <strong>${esc(x.it.title)}</strong>${x.it.date ? ` <small>${esc(fmtDate(x.it.date))}</small>` : ""}</a></li>`).join("")}</ul></section>`;
     }
     return h;
@@ -1126,14 +1157,14 @@
         <h2 class="reader-title">${esc(it.title)}</h2>
         <p class="reader-meta">${[it.author ? esc(it.author) : "", timeHtml(it)].filter(Boolean).join(" · ")}</p>
         ${it.campaign && !isCampItem(it) ? `<p class="reader-camp-top"><span class="tag">Campaign</span> ${esc(it.campaign)}</p>` : ""}
-        ${cover ? `<figure class="reader-cover"><button type="button" class="reader-cover-btn" data-photo="${esc(cover)}" aria-label="Open the photo${gal(it).length ? "s" : ""} larger"><img src="${esc(cover)}" alt="${esc(it.imageAlt || "")}" decoding="async"></button></figure>` : ""}
+        ${cover && gal(it).some(u => src(u)) ? slidesHtml(it) : cover ? `<figure class="reader-cover"><button type="button" class="reader-cover-btn" data-photo="${esc(cover)}" aria-label="Open the photo larger"><img src="${esc(cover)}" alt="${esc(it.imageAlt || "")}" decoding="async"></button></figure>` : ""}
         ${(it.type === "Event" || it.type === "Project" || it.type === "Campaign") && (it.time || it.venue) ? `<p class="reader-when">${[it.date ? esc(fmtRange(it)) : "", it.time ? esc(it.time) : "", it.venue ? esc(it.venue) : ""].filter(Boolean).join(" · ")}</p>` : ""}
         ${videoHtml(it.video, it.videoTitle || "", "reader-video", it.videoPlay !== "link")}
         <div class="reader-body${["left", "center", "right"].includes(it.align) ? " al-" + it.align : ""}" data-fold>${richText(it.body, { play: it.videoPlay !== "link" }) || paras(plainText(it.summary))}</div>
         ${safeUrl(it.ctaUrl) && /^https:/i.test(it.ctaUrl) ? `<p class="reader-cta"><a class="btn btn-primary" href="${esc(it.ctaUrl)}" target="_blank" rel="noopener">${esc(it.ctaLabel || "Register")} ↗</a></p>` : ""}
         ${moreLinksHtml(it)}
         ${campaignHtml(it)}
-        ${galleryHtml(it.image, gal(it), it.title)}
+        ${cover ? "" : galleryHtml(it.image, gal(it), it.title)}
         ${docsHtml(it)}
         <div class="reader-actions">
           <button type="button" class="btn btn-ghost btn-sm reader-copy">Copy link</button>
@@ -1350,7 +1381,7 @@
     const k = writingIds.indexOf(sub), w = (D.writings || [])[k];
     const on = !!(sub && w);
     $("#writing-reader").hidden = !on; $("#writings-index").hidden = on;
-    $("#writing-reader").innerHTML = on ? readerHtml(w, { kind: w.kind || "Writing", back: "#latest", backLabel: "All writing" }) : "";
+    $("#writing-reader").innerHTML = on ? readerHtml(w, { kind: w.kind || "Writing", back: "#latest", backLabel: "All Writing" }) : "";
     if (on) foldLong($("#writing-reader"));
     return on;
   };
@@ -1638,7 +1669,7 @@
         ${moreLinksHtml(r)}
         <div class="reader-actions">
           <button type="button" class="btn btn-ghost btn-sm reader-copy">Copy link</button>
-          <a class="btn btn-primary btn-sm" href="#reforms">All reforms</a>
+          <a class="btn btn-primary btn-sm" href="#reforms">All Reforms</a>
         </div>
       </article>`;
     rd.hidden = false; ix.hidden = true;
@@ -1744,7 +1775,7 @@
   let lastAccessR = null;
   const applyCards = R => {
     const staff = R.owner || R.admin || R.marketing || R.comms || R.promo;
-    $$("[data-access]").forEach(c => { const a = c.dataset.access; c.hidden = !(a === "staff" ? staff : a === "opro" ? (staff || R.opro) : true); });
+    $$("[data-access]").forEach(c => { const a = c.dataset.access; c.hidden = !(a === "staff" ? staff : a === "opro" ? (staff || R.opro) : a === "inbox" ? !!(R.owner || R.admin || R.comms) : true); });
   };
   renderProcesses();
   $("#processes").addEventListener("click", e => {
@@ -1852,7 +1883,7 @@
     img.src = url;
   });
   let pfEditing = false;
-  // log out of the Members hub (and Admin, if signed in there) on this browser
+  // log out of the Members Hub (and Admin, if signed in there) on this browser
   const logOut = () => {
     pfEditing = false;
     setSession(null);
@@ -1860,7 +1891,7 @@
     try { if (window.google && google.accounts && google.accounts.id) google.accounts.id.disableAutoSelect(); } catch (err) {}
     window.CSC_ACCESS = null;
     document.dispatchEvent(new CustomEvent("csc-logout"));
-    loginMsg("You've logged out. Sign in again to open the Members hub.");
+    loginMsg("You've logged out. Sign in again to open the Members Hub.");
     if (location.hash !== "#members") location.hash = "members"; else renderHub();
   };
   window.CSC_LOGOUT = logOut;
@@ -1897,9 +1928,10 @@
     if (r.office) roles.push("Office account");
     if (!roles.length) roles.push("CSC member");
     const until = new Date(s.exp).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-    const opens = [["#members", "Members hub", "Internal processes and the UJRF"], ["#requests", "Requests & reports", "HR reports and office requests"]];
+    const opens = [["#members", "Members Hub", "Internal processes and the UJRF"], ["#requests", "Requests & reports", "HR reports and office requests"]];
     if (r.owner || r.admin || s.preview) opens.push(["#admin", "Admin", "Edit every part of the site and manage access"]);
     else if (r.marketing || r.comms) opens.push(["#admin", "Admin", r.comms ? "Posts and Services" : "Posts"]);
+    if (r.owner || r.admin || r.comms || s.preview) opens.push(["#inbox", "Messages", "Students' messages to the Communications and Internal Affairs Committee"]);
     const where = [p.position, p.committee, p.office].filter(Boolean);
     el.innerHTML = `
       <div class="pf-banner" aria-hidden="true"></div>
@@ -1919,11 +1951,11 @@
         <div><dt>Signed in with</dt><dd>${s.preview ? "No Google sign-in (set-up mode)" : "Google"}</dd></div>
         <div><dt>Signed in until</dt><dd>${esc(until)} on this browser</dd></div>
       </dl>
-      <h3 class="pf-h">You can open</h3>
+      <h3 class="pf-h">You Can Open</h3>
       <ul class="pf-links">${opens.map(([h, t, d]) => `<li><a href="${h}"><strong>${esc(t)}</strong><span>${esc(d)}</span><span class="pf-go" aria-hidden="true">→</span></a></li>`).join("")}</ul>
       <div class="pf-actions">
         <button type="button" class="btn btn-primary pf-logout" id="profile-logout">Log out</button>
-        <p class="muted pf-note">Logging out signs you out of the Members hub and Admin on this browser. Using a shared computer? Always log out when you're done.</p>
+        <p class="muted pf-note">Logging out signs you out of the Members Hub and Admin on this browser. Using a shared computer? Always log out when you're done.</p>
       </div>`;
     wireLogout($("#profile-logout"));
     ["#profile-edit", "#profile-edit-2"].forEach(id => { const b = $(id); if (b) b.addEventListener("click", () => { pfEditing = true; renderProfile(); const f = $("#pf-nickname"); if (f) f.focus(); }); });
@@ -1937,8 +1969,8 @@
         ${hint ? `<small id="pf-${k}-h">${hint}</small>` : ""}</div>`;
     el.innerHTML = `
       <div class="pf-banner" aria-hidden="true"></div>
-      <h2 class="pf-edit-h">Edit your profile</h2>
-      <p class="muted pf-edit-lead">This is how you'll appear in the Members hub. Your Google account and access level don't change.</p>
+      <h2 class="pf-edit-h">Edit Your Profile</h2>
+      <p class="muted pf-edit-lead">This is how you'll appear in the Members Hub. Your Google account and access level don't change.</p>
       <form class="pf-form" id="pf-form" novalidate>
         <div class="pf-photo-row">
           <span id="pf-photo-prev">${avatarHtml(Object.assign({}, s, { _: 1 }), "pf-avatar")}</span>
@@ -2006,7 +2038,7 @@
     a.hidden = !s; a.innerHTML = s ? avatarHtml(s, "mb-av") : "";
     btn.classList.toggle("is-signed", !!s);
     btn.setAttribute("href", s ? "#profile" : "#members");
-    btn.setAttribute("aria-label", s ? `My profile (${s.email})` : "Members hub");
+    btn.setAttribute("aria-label", s ? `My profile (${s.email})` : "Members Hub");
   };
 
   const renderHub = () => {
@@ -2079,7 +2111,7 @@
     try {
       const h = await sha256(s.email.toLowerCase());
       const inDomain = s.email.toLowerCase().endsWith("@" + domain);
-      if (!hasHubAccess(h, inDomain)) { setSession(null); loginMsg("Your Members hub access has been removed. Email " + helpA.textContent + " if this is a mistake."); renderHub(); }
+      if (!hasHubAccess(h, inDomain)) { setSession(null); loginMsg("Your Members Hub access has been removed. Email " + helpA.textContent + " if this is a mistake."); renderHub(); }
     } catch (err) {}
   };
   window.CSC_RECHECK_HUB = () => recheck(getSession());
@@ -2180,11 +2212,22 @@
     F("by", "Who did it, if known?", "text", { hint: "A person, account, page or group." }),
     F("links", "Proof", "textarea", { rows: 3, hint: "Links to the post, and Google Drive links to screenshots or photos." }),
     F("safe", "Do you feel safe right now?", "select", { req: 1, options: ["Yes", "Not sure", "No, I need help soon"] })];
+  PUB_FIELDS.report = [
+    F("name", "Your name", "text", { hint: "Optional, though the council can follow up better if you give it." }),
+    F("email", "Your UST email", "email", { req: 1, hint: "So the council can reply to you." }),
+    F("college", "Your college or faculty", "text"),
+    F("about", "What are you reporting?", "select", { req: 1, options: ["A CSC officer or staff member", "A campus facility or safety issue", "Something else"] }),
+    F("subject", "Subject", "text", { req: 1, hint: "A few words, like Broken light at the Plaza Mayor." }),
+    F("date", "When did it happen?", "date"),
+    F("where", "Where?", "text", { hint: "A place on campus, or a platform and page." }),
+    F("what", "What happened?", "textarea", { req: 1, rows: 6, hint: "What was said or done, or what's wrong. Stick to the facts." }),
+    F("links", "Proof", "textarea", { rows: 3, hint: "Optional. Links to posts, and Google Drive links to screenshots or photos." })];
   const PUB = {
-    grievance: { title: "File a grievance", kind: "Grievance desk", text: "Tell the Grievance and Student Welfare Committee about your concern.", get to() { return D.studentServices.grievanceEmail; }, toName: "Grievance and Student Welfare Committee (Office of the President)", subject: v => `[CSC Grievance] ${v.category} - ${v.subject}`, confidential: true },
-    lost: { title: "Report a lost item", kind: "Lost and found", text: "We'll match your report with found items and contact you.", get to() { return D.studentServices.lostFoundEmail; }, toName: "UST Central Student Council", subject: v => `[Lost item] ${v.item} - ${v.name}` },
-    redtag: { title: "Report a red-tagging incident", kind: "Student rights and welfare", text: "Tell the council what happened. Your report is handled confidentially.", get to() { return D.contact.main; }, toName: "UST Central Student Council", subject: v => `[CSC Red-tagging report] ${v.whom} - ${v.date}${v.safe === "No, I need help soon" ? " - NEEDS HELP SOON" : ""}`, confidential: true },
-    found: { title: "Report a found item", kind: "Lost and found", text: "Thank you for helping a fellow Thomasian. Please bring the item to the CSC office.", get to() { return D.studentServices.lostFoundEmail; }, toName: "UST Central Student Council", subject: v => `[Found item] ${v.item} - ${v.where}` }
+    grievance: { title: "File a grievance", kind: "Grievance Desk", text: "Tell the Grievance and Student Welfare Committee about your concern.", get to() { return D.studentServices.grievanceEmail; }, toName: "Grievance and Student Welfare Committee (Office of the President)", subject: v => `[CSC Grievance] ${v.category} - ${v.subject}`, confidential: true },
+    lost: { title: "Report a lost item", kind: "Lost and Found", text: "We'll match your report with found items and contact you.", get to() { return D.studentServices.lostFoundEmail; }, toName: "UST Central Student Council", subject: v => `[Lost item] ${v.item} - ${v.name}` },
+    redtag: { title: "Report a Red-Tagging Incident", kind: "Student rights and welfare", text: "Tell the council what happened. Your report is handled confidentially.", get to() { return D.contact.main; }, toName: "UST Central Student Council", subject: v => `[CSC Red-Tagging Report] ${v.whom} - ${v.date}${v.safe === "No, I need help soon" ? " - NEEDS HELP SOON" : ""}`, confidential: true },
+    report: { title: "Report to the CSC", kind: "For the student body", text: "Tell the council what happened. Your report is handled confidentially.", get to() { return D.contact.main; }, toName: "UST Central Student Council", subject: v => `[CSC Report] ${v.about} - ${v.subject}` },
+    found: { title: "Report a found item", kind: "Lost and Found", text: "Thank you for helping a fellow Thomasian. Please bring the item to the CSC office.", get to() { return D.studentServices.lostFoundEmail; }, toName: "UST Central Student Council", subject: v => `[Found item] ${v.item} - ${v.where}` }
   };
   const renderLfIntro = () => { $("#lf-intro").textContent = D.studentServices.lostFoundIntro; $("#lf-intro").dataset.path = "studentServices.lostFoundIntro"; };
   renderLfIntro();
@@ -2239,7 +2282,7 @@
     const fields = isPub ? PUB_FIELDS[idx] : (HR_FIELDS[item.id] || HR_FIELDS.feedback);
     const to = isPub ? item.to : D.hr.email;
     current = { isHR, isPub, item, fields, to };
-    const back = isPub ? (idx === "grievance" ? ["#grievance", "Grievance desk"] : idx === "redtag" ? ["#redtag", "Red-tagging reports"] : ["#lost-found", "Lost and found"]) : ["#requests", "Requests & reports"];
+    const back = isPub ? (idx === "grievance" ? ["#grievance", "Grievance Desk"] : idx === "redtag" ? ["#redtag", "Red-Tagging Reports"] : idx === "report" ? ["#report", "Report to the CSC"] : ["#lost-found", "Lost and Found"]) : ["#requests", "Requests & reports"];
     $("#rf-back").href = back[0]; $("#rf-back").textContent = "← " + back[1];
     $("#rf-back2").href = back[0]; $("#rf-back2").textContent = "← Back to " + back[1];
     $("#rf-kind").textContent = isPub ? item.kind : `HR report · ${item.tag}`;
@@ -2285,7 +2328,7 @@
     const { isHR, isPub, item, fields, to } = current;
     const subject = isPub ? item.subject(val) : `[CSC HR] ${item.title} - ${val.name}`;
     const lines = fields.filter(f => val[f.id]).map(f => f.type === "textarea" ? `${f.label}:\n${val[f.id]}\n` : `${f.label}: ${val[f.id]}`);
-    const body = `${item.title}\n${"-".repeat(30)}\n\n${lines.join("\n")}\n\nSent from the UST CSC website${isPub ? "" : " (Members hub)"}.`;
+    const body = `${item.title}\n${"-".repeat(30)}\n\n${lines.join("\n")}\n\nSent from the UST CSC website${isPub ? "" : " (Members Hub)"}.`;
     const enc = encodeURIComponent;
     $("#rf-gmail").href = `https://mail.google.com/mail/?view=cm&fs=1&to=${enc(to)}&su=${enc(subject)}&body=${enc(body)}`;
     $("#rf-mailto").href = `mailto:${to}?subject=${enc(subject)}&body=${enc(body)}`;
@@ -2299,7 +2342,7 @@
     window.scrollTo(0, 0);
   });
 
-  // "Use the UJRF" card on Requests & reports → Members hub, UJRF section
+  // "Use the UJRF" card on Requests & reports → Members Hub, UJRF section
   document.addEventListener("click", e => {
     const a = e.target.closest("[data-jump-ujrf]");
     if (!a || document.body.classList.contains("is-editing")) return;
@@ -2370,7 +2413,7 @@
       if (on) { p.classList.remove("page-enter"); void p.offsetWidth; p.classList.add("page-enter"); }
     });
     let selNow = window.CSC_REQ_SEL; try { selNow = selNow || sessionStorage.getItem("csc-req-sel"); } catch (err) {}
-    const inMembers = ["members", "requests", "admin", "profile"].includes(target) || (target === "request-form" && String(selNow || "").startsWith("hr:"));
+    const inMembers = ["members", "requests", "admin", "profile", "inbox"].includes(target) || (target === "request-form" && String(selNow || "").startsWith("hr:"));
     document.body.classList.toggle("in-members", inMembers);
     document.body.classList.toggle("on-admin", target === "admin");
     document.body.classList.toggle("on-profile", target === "profile");
@@ -2506,7 +2549,7 @@
     + "&details=" + encodeURIComponent([e.who, e.time, e.ext ? e.href : location.origin + location.pathname + e.href].filter(Boolean).join("\n"))
     + (e.place ? "&location=" + encodeURIComponent(e.place) : "");
   const rangeTxt = e => { const a = fmtDate(e.start); if (e.end === e.start) return a; return fmtRange({ date: e.start, endDate: e.end }); };
-  const CAL_F = [["all", "All"], ["Event", "CSC events"], ["Project", "CSC projects"], ["Campaign", "CSC campaigns"], ["lsc", "Local student councils"], ["org", "Student organizations"]];
+  const CAL_F = [["all", "All"], ["Event", "CSC Events"], ["Project", "CSC projects"], ["Campaign", "CSC campaigns"], ["lsc", "Local Student Councils"], ["org", "Student Organizations"]];
   let calF = "all", calPastN = 8;
   const calPass = (e, f) => f === "all" || (f === "lsc" || f === "org" ? e.kind === f : e.kind === "csc" && e.type === f);
   const calTag = e => e.kind === "csc" ? (e.type === "Project" || e.type === "Campaign" ? e.type : "Event") : "Event";
@@ -2576,7 +2619,7 @@
             ${["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map(w => `<span class="cal-dow" aria-hidden="true">${w.slice(0, 1)}<b>${w.slice(1)}</b></span>`).join("")}
             ${cells}
           </div>
-          <p class="cal-legend"><span><i class="dot-csc"></i>CSC</span><span><i class="dot-lsc"></i>Local student councils</span><span><i class="dot-org"></i>Student organizations</span></p>
+          <p class="cal-legend"><span><i class="dot-csc"></i>CSC</span><span><i class="dot-lsc"></i>Local Student Councils</span><span><i class="dot-org"></i>Student Organizations</span></p>
         </div>
         <div class="cal-list">
           <div class="cal-list-head"><h3>${esc(head)}</h3>${calSel ? '<button type="button" class="see-more" data-cal="all">Show the whole month</button>' : ""}</div>
@@ -2687,22 +2730,25 @@
   const fold = t => String(t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
   const PAGES = [
     ["#home", "Home", "The UST Central Student Council home page"],
-    ["#services", "Student Services", "Grievance desk, lost and found, office directory and requests"],
-    ["#grievance", "Grievance desk", "Raise a concern about academics, facilities, services or your rights"],
-    ["#redtag", "Report a red-tagging incident", "Red-tagging, redtagging, labeled communist or terrorist, harassment, student rights"],
+    ["#services", "Student Services", "Report to the CSC, Grievance Desk, lost and found, CSC directory and requests"],
+    ["#report", "Report to the CSC", "Report a CSC officer or staff member, a campus facility or safety issue, complaint, misconduct"],
+    ["#message", "Message the CSC", "Chat with us, message the Communications and Internal Affairs Committee, ask a question, coverage, pubmat, media request"],
+    ["#partners", "Partners and Sponsors", "Partnership, sponsorship, work with the council, brands, organizations"],
+    ["#grievance", "Grievance Desk", "Raise a concern about academics, facilities, services or your rights"],
+    ["#redtag", "Report a Red-Tagging Incident", "Red-tagging, redtagging, labeled communist or terrorist, harassment, student rights"],
     ["#lost-found", "Lost and Found", "Report a lost or found item, items waiting to be claimed"],
-    ["#directory", "Office directory", "Emails of every CSC office and local student council"],
+    ["#directory", "CSC Directory", "Emails of every CSC office and local student council"],
     ["#updates", "Updates", "Projects, announcements and events"],
     ["#latest", "Latest", "Statements, articles and essays by the council"],
-    ["#updates", "Advisory repository", "Class suspensions, schedule changes and other official advisories"],
+    ["#updates", "Advisory Repository", "Class suspensions, schedule changes and other official advisories"],
     ["#events", "Events", "Upcoming and past council events"],
     ["#reforms", "Reforms", "Policy reforms the council is pushing for, and where each one stands: proposed, under review, approved, implemented"],
     ["#tiger-trace", "Tiger Trace", "The council's monthly transparency series"],
     ["#downloads", "Downloads", "Constitution, handbooks, forms and guides"],
-    ["#faqs", "FAQs", "Frequently asked questions"],
+    ["#faqs", "FAQs", "Frequently Asked Questions"],
     ["#council", "The Council", "Executive Board, Central Board, adviser and the Council Directory"],
-    ["#council", "GPOA progress", "How far the council is on its General Plan of Action: done, ongoing and planned projects by pillar"],
-    ["#members", "Members hub", "For CSC officers and staff"],
+    ["#council", "GPOA Progress", "How far the council is on its General Plan of Action: done, ongoing and planned projects by pillar"],
+    ["#members", "Members Hub", "For CSC officers and staff"],
     ["#privacy", "Data Privacy Notice", "How the CSC handles your personal information under the Data Privacy Act of 2012 (RA 10173): rights, consent, privacy"]
   ];
   const searchIndex = () => {
@@ -2784,7 +2830,7 @@
   /* ---------- English / Filipino ---------- */
   const FIL = window.CSC_FIL || {};
   // every public page; Tiger Trace and anything else not in the dictionary stays in English
-  const FIL_ROOTS = '.site-header, .site-footer, #search-dlg, #chat-fab, .page:not([data-page="members"]):not([data-page="admin"]):not([data-page="profile"]):not([data-page="requests"]):not([data-page="request-form"])';
+  const FIL_ROOTS = '.site-header, .site-footer, #search-dlg, #chat-fab, #mx-fab, #mx-menu, #mx-pop, .page:not([data-page="members"]):not([data-page="admin"]):not([data-page="profile"]):not([data-page="requests"]):not([data-page="request-form"]):not([data-page="inbox"])';
   // a Filipino version saved in Admin wins over the built-in dictionary
   const filOf = k => { const v = txtMap("fil")[k]; return typeof v === "string" && v.trim() ? v : FIL[k]; };
   // the fixed text: saved English (or the original), or its Filipino version
@@ -2952,15 +2998,15 @@ document.addEventListener("click", e => { const a = e.target.closest && e.target
 (() => {
   const D = window.CSC_DATA || {};
   const PAGES = [["latest", "Latest"], ["events", "Events"], ["calendar", "Calendar"], ["reforms", "Reforms"], ["tiger-trace", "Tiger Trace"], ["downloads", "Downloads"], ["faqs", "FAQs"],
-    ["grievance", "Grievance desk"], ["redtag", "Report a red-tagging incident"], ["lost-found", "Lost and Found"], ["partners", "Partners"], ["directory", "Office directory"], ["councils", "Local Student Councils"], ["promote", "Promote your event"]];
+    ["grievance", "Grievance Desk"], ["redtag", "Report a Red-Tagging Incident"], ["lost-found", "Lost and Found"], ["partners", "Partners"], ["directory", "CSC Directory"], ["councils", "Local Student Councils"], ["promote", "Promote Your Event"]];
   const SECTIONS = [
     ["Home page", [["homeBand", "Moving band", ".marquee"], ["homeCover", "Cover banner", "#cover-scrub"], ["homeHelp", "What can we help you with?", "[data-sec=homeHelp]"],
-      ["homeTrace", "Tiger Trace box", "[data-sec=homeTrace]"], ["homeStories", "In the loop, on campus", "[data-sec=homeStories]"], ["homeWritings", "Latest writing", "#home-writings-wrap"], ["homeMeet", "Meet the council", ".listen"]]],
-    ["Updates", [["upSpot", "Spotlight", "#spotlight"], ["upComing", "Coming up", "#upcoming"], ["upPast", "Past events", "#past-news"], ["upAdv", "Advisories", "#advisories"]]],
-    ["Events", [["evSpot", "Events spotlight", ".ev-spot-wrap"], ["evCampus", "Events around campus", "#promo-band"], ["evCsc", "CSC events", ".ev-csc"]]],
+      ["homeTrace", "Tiger Trace box", "[data-sec=homeTrace]"], ["homeStories", "In the loop, on campus", "[data-sec=homeStories]"], ["homeWritings", "Latest Writing", "#home-writings-wrap"], ["homeMeet", "Meet the Council", ".listen"]]],
+    ["Updates", [["upSpot", "Spotlight", "#spotlight"], ["upComing", "Coming up", "#upcoming"], ["upPast", "Past Events", "#past-news"], ["upAdv", "Advisories", "#advisories"]]],
+    ["Events", [["evSpot", "Events spotlight", ".ev-spot-wrap"], ["evCampus", "Events Around Campus", "#promo-band"], ["evCsc", "CSC Events", ".ev-csc"]]],
     ["Latest and Calendar", [["ltPast", "Latest: Past campaigns", "#writings-past"], ["calPast", "Calendar: Past events", "#cal-past"]]],
-    ["The Council page", [["coMv", "Mission and vision", "[data-sec=coMv]"], ["coGpoa", "GPOA motto", "[data-sec=coGpoa]"], ["coGp", "GPOA progress", "#gpoa-progress"], ["coCb", "Central Board", "[data-sec=coCb]"],
-      ["coAdv", "Adviser", "[data-sec=coAdv]"], ["coDir", "Council Directory button", ".dir-end"], ["coPast", "Past councils", "#past-wrap"]]],
+    ["The Council page", [["coMv", "Mission and vision", "[data-sec=coMv]"], ["coGpoa", "GPOA motto", "[data-sec=coGpoa]"], ["coGp", "GPOA Progress", "#gpoa-progress"], ["coCb", "Central Board", "[data-sec=coCb]"],
+      ["coAdv", "Adviser", "[data-sec=coAdv]"], ["coDir", "Council Directory button", ".dir-end"], ["coPast", "Past Councils", "#past-wrap"]]],
     ["Reforms", [["rfLegend", "The four steps", ".rf-legend"]]],
     ["Footer", [["ftSocial", "Social media buttons", "#social-links"]]]];
   window.CSC_HIDE_DEF = { PAGES, SECTIONS };

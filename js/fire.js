@@ -66,7 +66,7 @@
 
   // a sign-in kept from earlier in this tab: Firebase keeps its own, so load it now
   try {
-    if (sessionStorage.getItem("csc-admin-session") || sessionStorage.getItem("csc-member-session") || sessionStorage.getItem("csc-lsc-session")) sdk().catch(() => {});
+    if (sessionStorage.getItem("csc-admin-session") || sessionStorage.getItem("csc-member-session") || sessionStorage.getItem("csc-lsc-session") || sessionStorage.getItem("csc-msg-session")) sdk().catch(() => {});
   } catch (err) {}
 
   const authed = async () => {
@@ -339,8 +339,36 @@
     remove: id => withFs(fs => fs.doc(AP + "/" + id).delete())
   };
 
+  /* ---------- students' messages to a committee (Communications, Internal Affairs) ---------- */
+  const TH = "data/site/threads";
+  const inbox = {
+    // a new conversation: the thread and its first message in one write
+    start: (thread, text) => withFs(async fs => {
+      const id = newId(), b = fs.batch();
+      b.set(fs.doc(TH + "/" + id), thread);
+      b.set(fs.doc(TH + "/" + id + "/msgs/" + newId()), { text, from: "student", by: thread.by, at: thread.at });
+      await b.commit(); return id;
+    }),
+    mine: email => withFs(async fs => rows(await fs.collection(TH).where("by", "==", low(email)).get())),
+    forTeam: to => withFs(async fs => rows(await fs.collection(TH).where("to", "==", to).get())),
+    messages: id => withFs(async fs => rows(await fs.collection(TH + "/" + id + "/msgs").get()).sort((a, b) => (a.at || 0) - (b.at || 0))),
+    // a reply: the message, and the thread's last-message time and count
+    reply: (id, msg, patch) => withFs(async fs => {
+      const b = fs.batch();
+      b.set(fs.doc(TH + "/" + id + "/msgs/" + newId()), msg);
+      b.update(fs.doc(TH + "/" + id), patch);
+      await b.commit();
+    }),
+    setStatus: (id, patch) => withFs(fs => fs.doc(TH + "/" + id).update(patch)),
+    remove: id => withFs(async fs => {
+      const ms = await fs.collection(TH + "/" + id + "/msgs").get();
+      for (const d of ms.docs) await d.ref.delete();
+      await fs.doc(TH + "/" + id).delete();
+    })
+  };
+
   window.CSC_FIRE = {
-    photoList, deletePhotos, requests, approvals, orgs, emailAsks,
+    photoList, deletePhotos, requests, approvals, orgs, emailAsks, inbox,
     use: name => Promise.resolve(name === "db" ? db : name === "user" ? user : name === "assets" ? assets : null),
     signIn, signOut,
     signedIn: async () => !!(await authed()),
