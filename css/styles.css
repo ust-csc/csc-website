@@ -3778,3 +3778,38 @@ a.request-card:hover { border-top-color: var(--navy) !important; }
 @media (min-width: 431px) and (max-width: 760px) { .site-header .nav-toggle { width: 44px; height: 44px; } }
 .site-header .nav-toggle .burger { display: grid; width: 20px; height: 17.5px; gap: 5px; align-content: center; }
 .site-header .nav-toggle .burger i { width: 100%; }
+
+/* Promote your event, sign-in help: a chevron on the right instead of the browser's black triangle */
+.pr-ask-q > summary { list-style: none; display: flex; align-items: center; justify-content: space-between; gap: .75rem; cursor: pointer; }
+.pr-ask-q > summary::-webkit-details-marker { display: none; }
+.pr-ask-q > summary::marker { content: ""; }
+.pr-ask-q > summary::after {
+  content: ""; flex: 0 0 auto; width: 10px; height: 10px; margin-right: 4px;
+  border-right: 2.5px solid currentColor; border-bottom: 2.5px solid currentColor;
+  transform: translateY(-3px) rotate(45deg); transition: transform .2s ease;
+}
+.pr-ask-q[open] > summary::after { transform: translateY(2px) rotate(-135deg); }
+@media (prefers-reduced-motion: reduce) { .pr-ask-q > summary::after { transition: none; } }
+
+/* The Council header on wide screens: the photo's own edge fades into the navy, however wide the window */
+@media (min-width: 901px) {
+  .page-head-photo.has-photo .ph-img { width: auto !important; max-width: 100%; height: auto; justify-self: end; align-self: end; }
+}
+
+/* Message the committee: one conversation per account */
+.mx-one .mx-split { grid-template-columns: minmax(0, 1fr) !important; }
+.mx-one .mx-thread { order: -1; max-width: 760px; }
+.mx-one .mx-thread .mx-back { display: none; }
+.mx-one .mx-h[hidden], .mx-one .mx-list[hidden] { display: none !important; }
+.mx-pop .mx-one .mx-split.is-reading .mx-list:not([hidden]) { display: grid; }
+
+/* students' message box: a title on top, a line, then the message */
+.mx-compose { border: 1.5px solid var(--line, rgba(5,3,66,.18)); border-radius: 14px; background: var(--card); overflow: hidden; }
+.mx-compose:focus-within { border-color: var(--navy); box-shadow: 0 0 0 3px rgba(248,188,1,.35); }
+.mx-compose .mx-c-title { display: block; width: 100%; box-sizing: border-box; border: 0; border-bottom: 1.5px solid var(--line, rgba(5,3,66,.18)); border-radius: 0; background: transparent; padding: .8rem 1rem; font: inherit; font-weight: 700; color: var(--t-navy); outline: none; }
+.mx-compose textarea { display: block; width: 100%; box-sizing: border-box; border: 0 !important; border-radius: 0; background: transparent; padding: .8rem 1rem; font: inherit; resize: vertical; outline: none; box-shadow: none !important; }
+.mx-compose .mx-c-title::placeholder { font-weight: 600; }
+.mx-m-title { display: block; padding-bottom: .35rem; margin-bottom: .4rem; border-bottom: 1px solid currentColor; border-bottom-color: color-mix(in srgb, currentColor 25%, transparent); }
+
+/* Google's sign-in button in dark mode: keep its frame see-through, so no white box shows around the pill */
+.gsi-slot, .gsi-slot iframe, .gsi-slot > div { color-scheme: light; background: transparent !important; }

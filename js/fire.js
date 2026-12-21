@@ -343,10 +343,10 @@
   const TH = "data/site/threads";
   const inbox = {
     // a new conversation: the thread and its first message in one write
-    start: (thread, text, pic) => withFs(async fs => {
+    start: (thread, text, pic, title) => withFs(async fs => {
       const id = newId(), b = fs.batch();
       b.set(fs.doc(TH + "/" + id), thread);
-      b.set(fs.doc(TH + "/" + id + "/msgs/" + newId()), Object.assign({ text, from: "student", by: thread.by, at: thread.at }, pic ? { pic } : {}));
+      b.set(fs.doc(TH + "/" + id + "/msgs/" + newId()), Object.assign({ text, from: "student", by: thread.by, at: thread.at }, pic ? { pic } : {}, title ? { title } : {}));
       await b.commit(); return id;
     }),
     mine: email => withFs(async fs => rows(await fs.collection(TH).where("by", "==", low(email)).get())),

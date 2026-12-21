@@ -2813,7 +2813,7 @@
     sc.addEventListener("error", () => say("Google sign-in couldn't load. Check your connection, or open the site from its own web address."));
   };
   const startAdminGoogle = () => {
-    if (!AUTH.googleClientId) { $("#admin-setup").hidden = false; const pb = $("#admin-preview"); if (pb) pb.hidden = !window.CSC_SETUP_OK(); return; }
+    if (!AUTH.googleClientId) { $("#admin-setup").hidden = false; const pb = $("#admin-preview"); if (pb) { window.CSC_SETUP_LABEL(pb); pb.hidden = !window.CSC_SETUP_OK(); } return; }
     $("#admin-setup").hidden = !window.CSC_SETUP_OK();
     loadGsi(() => {
       try {

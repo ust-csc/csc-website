@@ -220,7 +220,8 @@ service cloud.firestore {
       match /msgs/{mid} {
         allow read: if signedIn() && (get(threadPath(id)).data.by == request.auth.token.email.lower() || teamFor(get(threadPath(id)).data.to));
         allow create: if signedIn()
-          && request.resource.data.keys().hasOnly(['text', 'from', 'by', 'at', 'who', 'pic'])
+          && request.resource.data.keys().hasOnly(['text', 'from', 'by', 'at', 'who', 'pic', 'title'])
+          && (!('title' in request.resource.data) || (request.resource.data.from == 'student' && request.resource.data.title is string && request.resource.data.title.size() <= 120))
           && (!('pic' in request.resource.data) || (request.resource.data.pic is string && request.resource.data.pic.size() <= 500 && request.resource.data.pic.matches('https://.*')))
           && (!('who' in request.resource.data) || (request.resource.data.from == 'team' && request.resource.data.who is string && request.resource.data.who.size() <= 80))
           && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 2000

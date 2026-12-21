@@ -2,6 +2,8 @@
    the preview copy of the site and on a test computer, never on the public website. */
 window.CSC_SETUP_OK = () => !!(window.claude && typeof window.claude.use === "function")
   || /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) || location.protocol === "file:";
+// the set-up buttons carry no wording on the public page; it is added only where set-up mode works
+window.CSC_SETUP_LABEL = b => { if (b && window.CSC_SETUP_OK()) b.textContent = b.id === "admin-preview" ? "Open Admin (preview copy)" : "Continue (preview copy)"; };
 // the preview copy's tools can load a moment after the page: look again and show the buttons
 [400, 1500, 4000].forEach(ms => setTimeout(() => {
   if (!window.CSC_SETUP_OK()) return;
@@ -9,7 +11,7 @@ window.CSC_SETUP_OK = () => !!(window.claude && typeof window.claude.use === "fu
   const inPreview = !!(window.claude && typeof window.claude.use === "function");
   ["hub-preview", "admin-preview"].forEach(id => {
     const b = document.getElementById(id); if (!b) return;
-    b.hidden = false;
+    window.CSC_SETUP_LABEL(b); b.hidden = false;
     const box = b.closest(".login-setup");
     if (box && hasId) {
       box.hidden = false;

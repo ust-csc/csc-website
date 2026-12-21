@@ -147,6 +147,7 @@
   const renderBinds = () => {
   const binds = {
     term: D.term,
+    termComma: D.term ? ", " + D.term : "",
     tagline: D.tagline,
     hashtags: D.hashtags.join("  "),
     mission: D.about.mission,
@@ -164,6 +165,9 @@
     el.textContent = binds[el.dataset.bind] ?? "";
     if (bindPath[el.dataset.bind]) el.dataset.path = bindPath[el.dataset.bind];
   });
+  // nothing filled in yet: hide the label and heading instead of showing them bare
+  const noMotto = !String(D.about.gpoa.motto || "").trim();
+  $$("[data-motto-part]").forEach(el => { el.hidden = noMotto; });
   };
   renderBinds();
 
@@ -2164,7 +2168,7 @@
 
   let gsiLoading = false;
   const initGoogle = () => {
-    if (!AUTH.googleClientId) { $("#login-setup").hidden = false; const pb = $("#hub-preview"); if (pb) pb.hidden = !window.CSC_SETUP_OK(); return; }
+    if (!AUTH.googleClientId) { $("#login-setup").hidden = false; const pb = $("#hub-preview"); if (pb) { window.CSC_SETUP_LABEL(pb); pb.hidden = !window.CSC_SETUP_OK(); } return; }
     $("#login-setup").hidden = !window.CSC_SETUP_OK();
     const start = () => {
       try {

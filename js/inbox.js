@@ -16,7 +16,7 @@
   if (!pub || !team) return;
   const AUTH = (D.members && D.members.auth) || {};
   const KEY = "csc-msg-session";
-  const TEAM_NAME = { comms: "Communications and Internal Affairs", report: "UST Central Student Council" };
+  const TEAM_NAME = { comms: "UST CSC", report: "UST CSC" };
   const KINDS = { officer: "A CSC officer or staff member", site: "A problem with the website", campus: "A campus facility or safety issue", other: "Something else" };
   const MAX_OPEN = 3;   // open conversations one student can have at a time
   const PREVIEW = !!(window.claude && typeof window.claude.use === "function") || !window.CSC_FIRE;
@@ -28,11 +28,11 @@
       { id: "d1", to: "comms", care: "Juan Dela Cruz", subject: "Can the CSC share our org's fundraiser?", by: "student@ust.edu.ph", at: now - 30 * h, lastAt: now - 26 * h, lastFrom: "team", status: "open", count: 2 },
       { id: "d2", to: "comms", subject: "Coverage for our college week", by: "another.student@ust.edu.ph", at: now - 5 * h, lastAt: now - 5 * h, lastFrom: "student", status: "open", count: 1 }];
     const msgs = {
-      d1: [{ id: "m1", from: "student", by: "student@ust.edu.ph", text: "Hi! Our org is holding a fundraiser for typhoon relief. Can the CSC share the pubmat?", at: now - 30 * h },
+      d1: [{ id: "m1", from: "student", by: "student@ust.edu.ph", title: "Sharing our fundraiser pubmat", text: "Hi! Our org is holding a fundraiser for typhoon relief. Can the CSC share the pubmat?", at: now - 30 * h },
         { id: "m2", from: "team", who: "Juan Dela Cruz", text: "Hello! Yes, send it through Promote Your Event on the Events page and we'll review it this week.", at: now - 26 * h }],
       d2: [{ id: "m3", from: "student", by: "another.student@ust.edu.ph", text: "Will the CSC cover our college week opening on Monday?", at: now - 5 * h }]};
     return {
-      start: async (t, text) => { const id = "d" + Date.now(); threads.push(Object.assign({ id }, t)); msgs[id] = [{ id: id + "m", from: "student", by: t.by, text, at: t.at }]; return id; },
+      start: async (t, text, pic, title) => { const id = "d" + Date.now(); threads.push(Object.assign({ id }, t)); msgs[id] = [Object.assign({ id: id + "m", from: "student", by: t.by, text, at: t.at }, title ? { title } : {})]; return id; },
       mine: async email => threads.filter(t => t.by === email).map(t => Object.assign({}, t)),
       forTeam: async to => threads.filter(t => (t.to || "comms") === to).map(t => Object.assign({}, t)),
       messages: async id => (msgs[id] || []).slice(),
@@ -78,7 +78,7 @@
   /* ---------- one conversation, for either side ---------- */
   const paintThread = async (box, t, side, who, onChange) => {
     box.hidden = false;
-    box.innerHTML = `<div class="mx-th-head"><button type="button" class="mx-back" aria-label="Back to the list">←</button><div><h3>${esc(t.subject)}</h3>
+    box.innerHTML = `<div class="mx-th-head"><button type="button" class="mx-back" aria-label="Back to the list">←</button><div><h3>${side === "student" ? "UST CSC" : esc(t.subject)}</h3>
       <p>${t.kind && KINDS[t.kind] ? esc(KINDS[t.kind]) + " · " : ""}${side === "team" ? esc(t.by) + " · " : ""}${t.status === "done" ? "Marked done" : "Open"}</p>
       ${side === "team" ? `<p class="mx-care"><span>Care of: <strong>${t.care ? esc(t.care) : "no one yet"}</strong></span>
         ${t.care === myName() ? `<button type="button" class="admin-mini" data-mx="care-off">Hand it back</button>` : `<button type="button" class="admin-mini" data-mx="care-on">${t.care ? "Take it over" : "I'll take care of this"}</button>`}</p>` : ""}</div></div>
@@ -90,16 +90,18 @@
       const who2 = m.from === "team" ? (side === "team" ? (t.to === "report" ? "CSC" : "Committee") : TEAM_NAME[t.to || "comms"]) : (side === "team" ? t.by : "You");
       const nm = m.from === "team" ? (m.who || who2) : (side === "team" ? String(t.by || "").split("@")[0] : "You");
       return `<li class="mx-m ${mine ? "is-mine" : ""} ${m.from === "team" ? "is-team" : ""}">${avatar(m.pic, nm, m.from === "team")}
-        <div class="mx-m-col"><span class="mx-m-who">${m.from === "team" && m.who ? esc(m.who) + " · " : ""}${esc(when(m.at))}</span><p>${esc(m.text)}</p></div></li>`;
+        <div class="mx-m-col"><span class="mx-m-who">${m.from === "team" && m.who ? esc(m.who) + " · " : ""}${esc(when(m.at))}</span><p>${m.title ? `<strong class="mx-m-title">${esc(m.title)}</strong>` : ""}${esc(m.text)}</p></div></li>`;
     }).join("");
     markSeen(who, t);
     const can = side === "team" || t.status !== "done";
     const form = document.createElement("form");
     form.className = "mx-reply"; form.noValidate = true;
-    form.innerHTML = (side === "student" && t.status === "done" ? `<p class="mx-hint">${t.to === "report" ? "The CSC" : "The committee"} marked this done. Write again below to reopen it.</p>` : "")
-      + `<label class="sr-only" for="mx-r-${esc(t.id)}">Reply</label><textarea id="mx-r-${esc(t.id)}" rows="3" maxlength="2000" placeholder="${side === "team" ? "Reply to the student" : "Write a reply"}"></textarea>
-      <p class="mx-err" role="alert" hidden></p>
-      <div class="mx-r-acts"><button type="submit" class="btn btn-primary">Send reply</button>
+    form.innerHTML = (side === "student" && t.status === "done" ? `<p class="mx-hint">The CSC marked this done. Write again below to reopen it.</p>` : "")
+      + (side === "student" ? `<div class="mx-compose"><label class="sr-only" for="mx-rt-${esc(t.id)}">Title</label><input id="mx-rt-${esc(t.id)}" class="mx-c-title" maxlength="120" autocomplete="off" placeholder="Add your title here">
+        <label class="sr-only" for="mx-r-${esc(t.id)}">Message</label><textarea id="mx-r-${esc(t.id)}" rows="4" maxlength="2000" placeholder="Write your message"></textarea></div>`
+        : `<label class="sr-only" for="mx-r-${esc(t.id)}">Reply</label><textarea id="mx-r-${esc(t.id)}" rows="3" maxlength="2000" placeholder="Reply to the student"></textarea>`)
+      + `<p class="mx-err" role="alert" hidden></p>
+      <div class="mx-r-acts"><button type="submit" class="btn btn-primary">${side === "team" ? "Send reply" : "Send"}</button>
       ${side === "team" ? `<button type="button" class="btn btn-ghost" data-mx="status">${t.status === "done" ? "Reopen" : "Mark done"}</button>` : ""}</div>`;
     if (can || side === "student") box.appendChild(form);
     const err = $(".mx-err", form);
@@ -111,10 +113,11 @@
       const at = Date.now();
       const nm = side === "team" ? myName() : "";
       const pic = myPic(side);
-      const m = Object.assign(side === "team" ? Object.assign({ text, from: "team", at }, nm ? { who: nm } : {}) : { text, from: "student", by: who, at }, pic ? { pic } : {});
+      const ti = $(".mx-c-title", form), title = ti ? textOf(ti.value).replace(/\s+/g, " ").slice(0, 120) : "";
+      const m = Object.assign(side === "team" ? Object.assign({ text, from: "team", at }, nm ? { who: nm } : {}) : { text, from: "student", by: who, at }, pic ? { pic } : {}, title ? { title } : {});
       const patch = { lastAt: at, lastFrom: side, count: (t.count || 1) + 1, status: side === "student" ? "open" : t.status };
       try { await api().reply(t.id, m, patch); Object.assign(t, patch); onChange(t); }
-      catch (ex) { err.textContent = errText(ex); err.hidden = false; btn.disabled = false; btn.textContent = "Send reply"; }
+      catch (ex) { err.textContent = errText(ex); err.hidden = false; btn.disabled = false; btn.textContent = side === "team" ? "Send reply" : "Send"; }
     });
     const st = $('[data-mx="status"]', form);
     if (st) st.addEventListener("click", async () => {
@@ -136,7 +139,7 @@
   };
   const listItem = (t, side, who) => {
     const u = unread(t, side, who);
-    const line = side === "team" ? (t.kind && KINDS[t.kind] ? KINDS[t.kind] + " · " : "") + t.by + (t.care ? " · c/o " + t.care : " · no one yet") : (t.lastFrom === "team" ? (t.to === "report" ? "The CSC replied" : "The committee replied") : "Waiting for a reply");
+    const line = side === "team" ? (t.kind && KINDS[t.kind] ? KINDS[t.kind] + " · " : "") + t.by + (t.care ? " · c/o " + t.care : " · no one yet") : (t.lastFrom === "team" ? "The CSC replied" : "Waiting for a reply");
     return `<li><button type="button" class="mx-item${u ? " is-unread" : ""}" data-id="${esc(t.id)}">
       <span class="mx-i-top"><strong>${esc(t.subject)}</strong>${u ? '<span class="pr-badge is-new">New</span>' : t.status === "done" ? '<span class="pr-badge is-ok">Done</span>' : ""}</span>
       <span class="mx-i-sub">${esc(line)} · ${esc(when(t.lastAt || t.at))}</span></button></li>`;
@@ -199,6 +202,19 @@
       mine.sort((a, b) => (b.lastAt || 0) - (a.lastAt || 0));
       el("list").innerHTML = mine.length ? mine.map(t => listItem(t, "student", me.email)).join("") : `<li class="mx-empty">${esc(o.empty)}</li>`;
     };
+    // one conversation per account, like Messenger: the latest conversation opens by itself and every new
+    // message goes into it; the new-message form shows only before the first message
+    const paintOne = () => {
+      mine.sort((a, b) => (b.lastAt || 0) - (a.lastAt || 0));
+      const app = el("app"), cur = mine[0], older = mine.slice(1);
+      app.classList.add("mx-one");
+      el("form").hidden = !!cur;
+      const h = $(".mx-h", app); if (h) { h.textContent = "Earlier conversations"; h.hidden = !older.length; }
+      el("list").innerHTML = older.map(t => listItem(t, "student", me.email)).join("");
+      el("list").hidden = !older.length;
+      if (cur) { const again = () => paintOne(); paintThread(el("thread"), cur, "student", me.email, again); }
+      else el("thread").hidden = true;
+    };
     side.paint = async () => {
       if (!me) me = getS();
       if (!me && memberEmail()) me = { email: memberEmail(), exp: Date.now() + 8 * 3600e3, member: true };
@@ -207,15 +223,14 @@
       el("email").textContent = me.email;
       el("out").hidden = !!me.member;
       try { mine = (await api().mine(me.email)).filter(t => (t.to || "comms") === to); } catch (ex) { mine = []; }
-      paintList();
+      paintOne();
       window.CSC_INBOX_REFRESH && window.CSC_INBOX_REFRESH();
     };
     el("list").addEventListener("click", e => {
       const b = e.target.closest(".mx-item"); if (!b) return;
       const t = mine.find(x => x.id === b.dataset.id); if (!t) return;
-      const again = () => { paintList(); paintThread(el("thread"), t, "student", me.email, again); };
+      const again = () => paintThread(el("thread"), t, "student", me.email, again);
       paintThread(el("thread"), t, "student", me.email, again);
-      paintList();
       const pop = $("#mx-pop");
       if (pop && !pop.hidden && pop.contains(el("thread"))) $(".mx-pop-body", pop).scrollTop = 0;
       else if (innerWidth < 900) el("thread").scrollIntoView({ behavior: "smooth", block: "start" });
@@ -223,20 +238,22 @@
     el("form").addEventListener("submit", async e => {
       e.preventDefault();
       const err = el("err"); err.hidden = true;
-      const subject = textOf(el("subject").value).replace(/\s+/g, " "), text = textOf(el("text").value), kind = el("kind") ? el("kind").value : "";
+      const text = textOf(el("text").value), kind = el("kind") ? el("kind").value : "";
+      const typed = el("subject") ? textOf(el("subject").value).replace(/\s+/g, " ") : "";
+      const first = text.replace(/\s+/g, " ");
+      const subject = typed || (first.length > 60 ? first.slice(0, 57).trim() + "…" : first);
       const fail = t => { err.textContent = t; err.hidden = false; };
       if (el("kind") && !kind) return fail("Pick what you're reporting.");
-      if (!subject) return fail("Add a subject.");
       if (!text) return fail(o.needText);
-      if (mine.filter(t => t.status === "open").length >= MAX_OPEN) return fail(`You have ${MAX_OPEN} open ${o.noun}s. Please wait for a reply, or continue in one of them below.`);
+      if (mine.length) { paintOne(); return; }   // already has a conversation: write there
       const btn = el("send"); btn.disabled = true; btn.textContent = "Sending…";
       const at = Date.now();
       const t = Object.assign({ to, subject: subject.slice(0, 120), by: me.email, at, lastAt: at, lastFrom: "student", status: "open", count: 1 }, kind ? { kind } : {});
       try {
-        const id = await api().start(t, text.slice(0, 2000), myPic("student"));
+        const id = await api().start(t, text.slice(0, 2000), myPic("student"), typed.slice(0, 120));
         mine.unshift(Object.assign({ id }, t));
-        el("subject").value = ""; el("text").value = ""; if (el("kind")) el("kind").value = "";
-        paintList();
+        if (el("subject")) el("subject").value = ""; el("text").value = ""; if (el("kind")) el("kind").value = "";
+        paintOne();
         err.textContent = o.sent; err.hidden = false; err.classList.add("is-ok");
         setTimeout(() => { err.hidden = true; err.classList.remove("is-ok"); }, 6000);
       } catch (ex) { fail(errText(ex)); }
@@ -252,8 +269,8 @@
     sides.push(side);
     return side;
   };
-  const M = makeSide("mx", "comms", { empty: "No messages yet. Your conversations with the committee show here.", needText: "Write your message.", noun: "conversation", sendLabel: "Send",
-    sent: "Sent. The committee's reply will show under Your Messages." });
+  const M = makeSide("mx", "comms", { empty: "No messages yet.", needText: "Write your message.", noun: "conversation", sendLabel: "Send",
+    sent: "Sent. The CSC's reply will show here." });
   const paintPub = () => M.paint();
   const REP = null;
 
@@ -267,8 +284,8 @@
   fab.innerHTML = `${CHAT_SVG}<span class="mx-fab-t">${esc((D.chat && D.chat.label) || "Chat with us")}</span><b class="mx-fab-n" hidden></b>`;
   const pop = document.createElement("div");
   pop.id = "mx-pop"; pop.className = "mx-pop"; pop.hidden = true;
-  pop.setAttribute("role", "dialog"); pop.setAttribute("aria-label", "Message the Communications and Internal Affairs Committee");
-  pop.innerHTML = `<div class="mx-pop-head"><span class="mx-pop-ico">${CHAT_SVG}</span><div><strong>UST Central Student Council</strong><span>Communications and Internal Affairs</span></div>
+  pop.setAttribute("role", "dialog"); pop.setAttribute("aria-label", "Message the UST CSC");
+  pop.innerHTML = `<div class="mx-pop-head"><span class="mx-pop-ico">${CHAT_SVG}</span><div><strong>UST Central Student Council</strong></div>
     <button type="button" class="mx-pop-x" aria-label="Close">×</button></div><div class="mx-pop-body"></div><div class="mx-pop-foot"></div>`;
   document.body.appendChild(pop); document.body.appendChild(fab);
   const paintFoot = () => {
@@ -396,7 +413,7 @@
       }
       if (s && s.email) {
         const rows = await api().mine(s.email);
-        rows.filter(t => unread(t, "student", s.email)).forEach(t => items.push({ id: "msg:" + t.id + ":" + t.lastAt, title: t.subject, sub: t.to === "report" ? "The CSC replied to your report" : "The committee replied", href: t.to === "report" ? "#report" : "#message", tone: "new" }));
+        rows.filter(t => unread(t, "student", s.email)).forEach(t => items.push({ id: "msg:" + t.id + ":" + t.lastAt, title: t.subject, sub: t.to === "report" ? "The CSC replied to your report" : "The CSC replied", href: t.to === "report" ? "#report" : "#message", tone: "new" }));
       }
     } catch (err) {}
     bellItems = items;

@@ -193,18 +193,18 @@
       <div class="wrap section two-col" data-sec="coMv">
         <div class="statement">
           <h2>Mission</h2>
-          <p data-bind="mission"></p>
+          <p data-bind="mission">The Central Student Council, in cognizance of its vision, commits itself to act as the unifying and motivating force among the local student councils and of student activities related to them. Its focus is to promote the welfare of the students in line with the mission-vision of the University of Santo Tomas. Among others, it shall be the forefront in protecting and upholding the democratic rights and welfare of the students and be the umbrella organization of all local student councils which shall be autonomous vis-à-vis the CSC.</p>
         </div>
         <div class="statement">
           <h2>Vision</h2>
-          <p data-bind="vision"></p>
+          <p data-bind="vision">The Central Student Council envisions itself as the premier student government of the University of Santo Tomas which influences, unites, and motivates the local student councils towards the realization of their visions and goals and work towards the common good of our students in the spirit of service and love.</p>
         </div>
       </div>
       <div class="wrap section" data-sec="coGpoa">
         <div class="motto-grid">
           <div class="gpoa">
-            <p class="eyebrow">GPOA motto, <span data-bind="term"></span></p>
-            <h2 data-bind="gpoaMotto"></h2>
+            <p class="eyebrow" data-motto-part>GPOA motto<span data-bind="termComma">, A.Y. 2026-2027</span></p>
+            <h2 data-bind="gpoaMotto" data-motto-part>Higit na Palaban, Higit na Makabayan</h2>
             <ul class="pillars" id="pillars" aria-label="The 3Cs"></ul>
             <div id="gpoa-text"></div>
             <p class="gp-jump" id="gp-jump" hidden><a class="see-more" href="#council" data-gp-go>See how far the GPOA is →</a></p>
@@ -212,15 +212,15 @@
           <div class="motto-side">
             <aside class="ust-motto">
               <p class="eyebrow">UST Motto</p>
-              <p class="latin" data-bind="ustLatin"></p>
-              <p class="meaning" data-bind="ustMeaning"></p>
-              <p class="cite" data-bind="ustSource"></p>
+              <p class="latin" data-bind="ustLatin">Veritas in Caritate</p>
+              <p class="meaning" data-bind="ustMeaning">“Truth in Charity”</p>
+              <p class="cite" data-bind="ustSource">Eph. 4:15</p>
             </aside>
           </div>
         </div>
       </div>
       <div class="wrap section gp-wrap" id="gpoa-progress" hidden>
-        <h2 class="council-h">GPOA Progress <span class="muted" data-bind="term"></span></h2>
+        <h2 class="council-h">GPOA Progress <span class="muted" data-bind="term">A.Y. 2026-2027</span></h2>
         <p class="board-about">How far the council is on the projects and programs in its General Plan of Action.</p>
         <div class="gp-top" id="gp-top"></div>
         <div class="trace-head gp-head">
@@ -230,16 +230,16 @@
         <ul class="gp-list" id="gp-list"></ul>
       </div>
       <div class="wrap section">
-        <h2 class="council-h">Executive Board <span class="muted" data-bind="term"></span></h2>
-        <p class="board-about" data-bind="ebAbout"></p>
+        <h2 class="council-h">Executive Board <span class="muted" data-bind="term">A.Y. 2026-2027</span></h2>
+        <p class="board-about" data-bind="ebAbout">Under Article VI of the CSC Constitution, the Executive Board carries out the policies, rules, regulations and decisions adopted by the Central Student Council.</p>
         <div class="eb-head">
           <p class="muted">Tap an officer to see their office's coordinators and committee directors.</p>
         </div>
         <div class="people-grid people-center" id="officers"></div>
       </div>
       <div class="wrap section" data-sec="coCb">
-        <h2 class="council-h">Central Board <span class="muted" data-bind="term"></span></h2>
-        <p class="board-about" data-bind="cbAbout"></p>
+        <h2 class="council-h">Central Board <span class="muted" data-bind="term">A.Y. 2026-2027</span></h2>
+        <p class="board-about" data-bind="cbAbout">Under Article VII of the CSC Constitution, the Central Board is the legislative body of the Central Student Council. It is composed of all local student council presidents, each elected at large in their own faculty, college or school, with the CSC President as an ex-officio member. It formulates the policies, rules and regulations that directly affect the welfare and interest of the students, and is convened by its Speaker.</p>
         <div class="people-grid people-center" id="central-board"></div>
       </div>
       <div class="wrap section" data-sec="coAdv">
@@ -448,7 +448,7 @@
                 <li>Once the CSC approves it, the new email works and the old one stops.</li>
               </ol>
             </details>
-            <p class="pr-help">Can't sign in at all? Email <a id="pr-help-mail" href="#">the CSC</a>.</p>
+            <p class="pr-help">Can't sign in at all? Email <a id="pr-help-mail" href="mailto:csc@ust.edu.ph">csc@ust.edu.ph</a>.</p>
           </div>
         </div>
         <div class="login-card pr-ask" id="pr-ask" hidden>
@@ -710,9 +710,9 @@
       <div class="page-head">
         <div class="wrap">
           <a href="#services" class="back-link back-dark">← Student Services</a>
-          <p class="eyebrow">Communications and Internal Affairs</p>
-          <h1>Message the Committee</h1>
-          <p class="lead">Questions about posts and pubmats, media and coverage requests, or coordinating with the CSC. Sign in with your UST email, send your message, and read the committee's reply here.</p>
+          <p class="eyebrow">UST Central Student Council</p>
+          <h1>Message the CSC</h1>
+          <p class="lead">Questions about posts and pubmats, media and coverage requests, or coordinating with the CSC. Sign in with your UST email, send your message, and read the CSC's reply here.</p>
         </div>
       </div>
       <div class="wrap section">
@@ -730,10 +730,12 @@
             <button type="button" class="btn btn-ghost" id="mx-out">Sign out</button>
           </div>
           <form class="mx-new" id="mx-form" novalidate>
-            <h2 class="h-sub">New Message</h2>
-            <label class="mx-f"><span>Subject</span><input id="mx-subject" maxlength="120" autocomplete="off" required></label>
-            <label class="mx-f"><span>Message</span><textarea id="mx-text" rows="5" maxlength="2000" required></textarea></label>
-            <p class="mx-hint">Only the committee, the PRO and Admin can read it. Don't include passwords or ID numbers.</p>
+            <h2 class="h-sub">Message the CSC</h2>
+            <div class="mx-compose">
+              <label class="sr-only" for="mx-subject">Title</label><input id="mx-subject" class="mx-c-title" maxlength="120" autocomplete="off" placeholder="Add your title here">
+              <label class="sr-only" for="mx-text">Message</label><textarea id="mx-text" rows="5" maxlength="2000" required placeholder="Write your message"></textarea>
+            </div>
+            <p class="mx-hint">Only the CSC officers who handle messages can read it. Don't include passwords or ID numbers.</p>
             <p class="mx-err" id="mx-err" role="alert" hidden></p>
             <button type="submit" class="btn btn-primary" id="mx-send">Send</button>
           </form>
@@ -893,9 +895,9 @@
           <p class="login-msg" id="login-msg" role="alert" hidden></p>
           <div class="login-setup" id="login-setup" hidden>
             <p><strong>Sign-in isn't available right now.</strong> Please try again in a few minutes.</p>
-            <button type="button" class="btn btn-ghost" id="hub-preview">Continue without Google sign-in</button>
+            <button type="button" class="btn btn-ghost" id="hub-preview" hidden></button>
           </div>
-          <p class="login-help">Not a CSC member yet, or can't get in? Email <a id="login-help" href=""></a>.</p>
+          <p class="login-help">Not a CSC member yet, or can't get in? Email <a id="login-help" href="mailto:csc@ust.edu.ph">csc@ust.edu.ph</a>.</p>
         </div>
       </div>
       <div id="hub-content" hidden>
@@ -956,9 +958,9 @@
             <p class="login-msg" id="admin-msg" role="alert" hidden></p>
             <div class="login-setup" id="admin-setup" hidden>
               <p><strong>Sign-in isn't available right now.</strong> Please try again in a few minutes.</p>
-              <button type="button" class="btn btn-ghost" id="admin-preview">Open Admin without Google sign-in</button>
+              <button type="button" class="btn btn-ghost" id="admin-preview" hidden></button>
             </div>
-            <p class="login-help">Admin is for owners and members with Admin, Marketing or Communications access. Need access? Email <a id="admin-help" href=""></a>.</p>
+            <p class="login-help">Admin is for owners and members with Admin, Marketing or Communications access. Need access? Email <a id="admin-help" href="mailto:ustcsc.publicrelationsoffice@gmail.com">ustcsc.publicrelationsoffice@gmail.com</a>.</p>
           </div>
         </div>
         <div id="admin-app" hidden>
@@ -1253,13 +1255,13 @@
       <div class="footer-col footer-contact">
         <h3>Contact Us</h3>
         <ul>
-          <li><span class="fc-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M3 5h18a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zm.8 2 8.2 5.6L20.2 7H3.8zM4 9.1V17h16V9.1l-8 5.4-8-5.4z"/></svg></span><a href="" id="footer-email" title="Click to copy"></a><span class="fc-copied" id="footer-email-note" role="status" aria-live="polite"></span></li>
-          <li><span class="fc-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M12 2a7 7 0 0 1 7 7c0 5.2-7 13-7 13S5 14.2 5 9a7 7 0 0 1 7-7zm0 4.2A2.8 2.8 0 1 0 12 11.8 2.8 2.8 0 0 0 12 6.2z"/></svg></span><a href="" id="footer-location" target="_blank" rel="noopener"></a></li>
+          <li><span class="fc-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M3 5h18a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zm.8 2 8.2 5.6L20.2 7H3.8zM4 9.1V17h16V9.1l-8 5.4-8-5.4z"/></svg></span><a href="mailto:csc@ust.edu.ph" id="footer-email" title="Click to copy">csc@ust.edu.ph</a><span class="fc-copied" id="footer-email-note" role="status" aria-live="polite"></span></li>
+          <li><span class="fc-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M12 2a7 7 0 0 1 7 7c0 5.2-7 13-7 13S5 14.2 5 9a7 7 0 0 1 7-7zm0 4.2A2.8 2.8 0 1 0 12 11.8 2.8 2.8 0 0 0 12 6.2z"/></svg></span><a href="https://www.google.com/maps/search/?api=1&amp;query=Rm.%20201%2C%20Tan%20Yan%20Kee%20Student%20Center%2C%20UST%2C%20Espa%C3%B1a%20Boulevard%2C%20Sampaloc%2C%20Manila" id="footer-location" target="_blank" rel="noopener">Rm. 201, Tan Yan Kee Student Center, UST, España Boulevard, Sampaloc, Manila</a></li>
         </ul>
       </div>
     </div>
     <div class="wrap footer-bottom">
-      <p>© <span data-bind="term"></span> · UST Central Student Council</p>
+      <p>© <span data-bind="term">A.Y. 2026-2027</span> · UST Central Student Council</p>
       <p class="footer-note">All artwork by the Office of the Public Relations Officer.</p>
       <a href="#admin" class="footer-admin">Admin Sign-In</a>
     </div>
