@@ -343,10 +343,10 @@
   const TH = "data/site/threads";
   const inbox = {
     // a new conversation: the thread and its first message in one write
-    start: (thread, text) => withFs(async fs => {
+    start: (thread, text, pic) => withFs(async fs => {
       const id = newId(), b = fs.batch();
       b.set(fs.doc(TH + "/" + id), thread);
-      b.set(fs.doc(TH + "/" + id + "/msgs/" + newId()), { text, from: "student", by: thread.by, at: thread.at });
+      b.set(fs.doc(TH + "/" + id + "/msgs/" + newId()), Object.assign({ text, from: "student", by: thread.by, at: thread.at }, pic ? { pic } : {}));
       await b.commit(); return id;
     }),
     mine: email => withFs(async fs => rows(await fs.collection(TH).where("by", "==", low(email)).get())),
@@ -360,6 +360,10 @@
       await b.commit();
     }),
     setStatus: (id, patch) => withFs(fs => fs.doc(TH + "/" + id).update(patch)),
+    // the signed-in team member's name, shown under their replies and as Care of
+    // the signed-in person's Google profile picture, shown beside their messages
+    myPic: () => { const u = current && current.photoURL; return /^https:\/\//.test(u || "") ? String(u).slice(0, 500) : ""; },
+    myName: () => current ? String(current.displayName || String(current.email || "").split("@")[0] || "").slice(0, 80) : "",
     remove: id => withFs(async fs => {
       const ms = await fs.collection(TH + "/" + id + "/msgs").get();
       for (const d of ms.docs) await d.ref.delete();

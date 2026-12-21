@@ -25,11 +25,11 @@
   const demo = (() => {
     const now = Date.now(), h = 36e5;
     const threads = [
-      { id: "d1", to: "comms", subject: "Can the CSC share our org's fundraiser?", by: "student@ust.edu.ph", at: now - 30 * h, lastAt: now - 26 * h, lastFrom: "team", status: "open", count: 2 },
+      { id: "d1", to: "comms", care: "Juan Dela Cruz", subject: "Can the CSC share our org's fundraiser?", by: "student@ust.edu.ph", at: now - 30 * h, lastAt: now - 26 * h, lastFrom: "team", status: "open", count: 2 },
       { id: "d2", to: "comms", subject: "Coverage for our college week", by: "another.student@ust.edu.ph", at: now - 5 * h, lastAt: now - 5 * h, lastFrom: "student", status: "open", count: 1 }];
     const msgs = {
       d1: [{ id: "m1", from: "student", by: "student@ust.edu.ph", text: "Hi! Our org is holding a fundraiser for typhoon relief. Can the CSC share the pubmat?", at: now - 30 * h },
-        { id: "m2", from: "team", text: "Hello! Yes, send it through Promote Your Event on the Events page and we'll review it this week.", at: now - 26 * h }],
+        { id: "m2", from: "team", who: "Juan Dela Cruz", text: "Hello! Yes, send it through Promote Your Event on the Events page and we'll review it this week.", at: now - 26 * h }],
       d2: [{ id: "m3", from: "student", by: "another.student@ust.edu.ph", text: "Will the CSC cover our college week opening on Monday?", at: now - 5 * h }]};
     return {
       start: async (t, text) => { const id = "d" + Date.now(); threads.push(Object.assign({ id }, t)); msgs[id] = [{ id: id + "m", from: "student", by: t.by, text, at: t.at }]; return id; },
@@ -57,19 +57,40 @@
   const errText = ex => ex && ex.code === "permission_denied" ? "The site didn't accept this. Sign out, sign in again, then try once more." : "It couldn't be sent. Check your connection and try again.";
   const show = (el, on) => { if (el) el.hidden = !on; };
   const textOf = s => String(s || "").replace(/\r\n/g, "\n").trim();
+  // profile pictures beside messages, like Messenger: the Google picture, or a letter in a circle
+  const myPic = side => {
+    if (PREVIEW) return "";
+    if (side === "student" && me && me.pic) return me.pic;
+    return window.CSC_FIRE && window.CSC_FIRE.inbox && window.CSC_FIRE.inbox.myPic ? window.CSC_FIRE.inbox.myPic() : "";
+  };
+  const avatar = (pic, name, team) => {
+    const letter = esc((String(name || "?").replace(/[^A-Za-z0-9]/g, "")[0] || "?").toUpperCase());
+    return pic && /^https:\/\//.test(pic) ? `<img class="mx-av" src="${esc(pic)}" alt="" referrerpolicy="no-referrer" loading="lazy" title="${esc(name || "")}">`
+      : `<span class="mx-av${team ? " is-team" : ""}" title="${esc(name || "")}" aria-hidden="true">${letter}</span>`;
+  };
+  // the team member's name, shown as Care of on a conversation they take
+  const myName = () => {
+    if (PREVIEW) return "Juan Dela Cruz";
+    const n = window.CSC_FIRE && window.CSC_FIRE.inbox && window.CSC_FIRE.inbox.myName ? window.CSC_FIRE.inbox.myName() : "";
+    return n || String((window.CSC_ACCESS || {}).email || "").split("@")[0];
+  };
 
   /* ---------- one conversation, for either side ---------- */
   const paintThread = async (box, t, side, who, onChange) => {
     box.hidden = false;
     box.innerHTML = `<div class="mx-th-head"><button type="button" class="mx-back" aria-label="Back to the list">←</button><div><h3>${esc(t.subject)}</h3>
-      <p>${t.kind && KINDS[t.kind] ? esc(KINDS[t.kind]) + " · " : ""}${side === "team" ? esc(t.by) + " · " : ""}${t.status === "done" ? "Marked done" : "Open"}</p></div></div>
-      <ol class="mx-msgs" aria-live="polite"><li class="mx-loading">Loading…</li></ol>`;
+      <p>${t.kind && KINDS[t.kind] ? esc(KINDS[t.kind]) + " · " : ""}${side === "team" ? esc(t.by) + " · " : ""}${t.status === "done" ? "Marked done" : "Open"}</p>
+      ${side === "team" ? `<p class="mx-care"><span>Care of: <strong>${t.care ? esc(t.care) : "no one yet"}</strong></span>
+        ${t.care === myName() ? `<button type="button" class="admin-mini" data-mx="care-off">Hand it back</button>` : `<button type="button" class="admin-mini" data-mx="care-on">${t.care ? "Take it over" : "I'll take care of this"}</button>`}</p>` : ""}</div></div>
+      <ol class="mx-msgs" data-side="${side}" aria-live="polite"><li class="mx-loading">Loading…</li></ol>`;
     let msgs = [];
     try { msgs = await api().messages(t.id); } catch (ex) { $(".mx-msgs", box).innerHTML = `<li class="mx-loading">${esc(errText(ex))}</li>`; return; }
     $(".mx-msgs", box).innerHTML = msgs.map(m => {
       const mine = m.from === side;
       const who2 = m.from === "team" ? (side === "team" ? (t.to === "report" ? "CSC" : "Committee") : TEAM_NAME[t.to || "comms"]) : (side === "team" ? t.by : "You");
-      return `<li class="mx-m ${mine ? "is-mine" : ""} ${m.from === "team" ? "is-team" : ""}"><span class="mx-m-who">${esc(who2)} · ${esc(when(m.at))}</span><p>${esc(m.text)}</p></li>`;
+      const nm = m.from === "team" ? (m.who || who2) : (side === "team" ? String(t.by || "").split("@")[0] : "You");
+      return `<li class="mx-m ${mine ? "is-mine" : ""} ${m.from === "team" ? "is-team" : ""}">${avatar(m.pic, nm, m.from === "team")}
+        <div class="mx-m-col"><span class="mx-m-who">${m.from === "team" && m.who ? esc(m.who) + " · " : ""}${esc(when(m.at))}</span><p>${esc(m.text)}</p></div></li>`;
     }).join("");
     markSeen(who, t);
     const can = side === "team" || t.status !== "done";
@@ -88,7 +109,9 @@
       if (!text) { err.textContent = "Write your reply first."; err.hidden = false; return; }
       const btn = $('button[type="submit"]', form); btn.disabled = true; btn.textContent = "Sending…";
       const at = Date.now();
-      const m = side === "team" ? { text, from: "team", at } : { text, from: "student", by: who, at };
+      const nm = side === "team" ? myName() : "";
+      const pic = myPic(side);
+      const m = Object.assign(side === "team" ? Object.assign({ text, from: "team", at }, nm ? { who: nm } : {}) : { text, from: "student", by: who, at }, pic ? { pic } : {});
       const patch = { lastAt: at, lastFrom: side, count: (t.count || 1) + 1, status: side === "student" ? "open" : t.status };
       try { await api().reply(t.id, m, patch); Object.assign(t, patch); onChange(t); }
       catch (ex) { err.textContent = errText(ex); err.hidden = false; btn.disabled = false; btn.textContent = "Send reply"; }
@@ -100,13 +123,20 @@
       try { await api().setStatus(t.id, patch); Object.assign(t, patch); onChange(t); }
       catch (ex) { err.textContent = errText(ex); err.hidden = false; st.disabled = false; }
     });
+    // Care of: the team member taking care of this conversation
+    $$('[data-mx^="care-"]', box).forEach(b => b.addEventListener("click", async () => {
+      const care = b.dataset.mx === "care-on" ? myName() : "";
+      b.disabled = true;
+      try { await api().setStatus(t.id, { care }); t.care = care; onChange(t); }
+      catch (ex) { b.disabled = false; const e2 = $(".mx-err", box); if (e2) { e2.textContent = errText(ex); e2.hidden = false; } }
+    }));
     $(".mx-back", box).addEventListener("click", () => { box.hidden = true; box.closest(".mx-split").classList.remove("is-reading"); const app = box.closest("#mx-app, #rp-app"); if (app) app.classList.remove("mx-app-reading"); });
     box.closest(".mx-split").classList.add("is-reading");
     const app = box.closest("#mx-app, #rp-app"); if (app) app.classList.add("mx-app-reading");
   };
   const listItem = (t, side, who) => {
     const u = unread(t, side, who);
-    const line = side === "team" ? (t.kind && KINDS[t.kind] ? KINDS[t.kind] + " · " : "") + t.by : (t.lastFrom === "team" ? (t.to === "report" ? "The CSC replied" : "The committee replied") : "Waiting for a reply");
+    const line = side === "team" ? (t.kind && KINDS[t.kind] ? KINDS[t.kind] + " · " : "") + t.by + (t.care ? " · c/o " + t.care : " · no one yet") : (t.lastFrom === "team" ? (t.to === "report" ? "The CSC replied" : "The committee replied") : "Waiting for a reply");
     return `<li><button type="button" class="mx-item${u ? " is-unread" : ""}" data-id="${esc(t.id)}">
       <span class="mx-i-top"><strong>${esc(t.subject)}</strong>${u ? '<span class="pr-badge is-new">New</span>' : t.status === "done" ? '<span class="pr-badge is-ok">Done</span>' : ""}</span>
       <span class="mx-i-sub">${esc(line)} · ${esc(when(t.lastAt || t.at))}</span></button></li>`;
@@ -134,7 +164,7 @@
     if (!/@ust\.edu\.ph$/.test(email)) { side.loginMsg("Use your UST email (@ust.edu.ph)."); return; }
     side.loginMsg("");
     try { await window.CSC_FIRE.signIn(resp.credential); } catch (err) { side.loginMsg("Sign-in didn't complete. Please try again."); return; }
-    me = { email, exp: Date.now() + 8 * 3600e3 }; setS(me); repaintAll();
+    me = { email, exp: Date.now() + 8 * 3600e3, pic: /^https:\/\//.test(c.picture || "") ? String(c.picture).slice(0, 500) : "" }; setS(me); repaintAll();
   };
   const makeSide = (P, to, o) => {
     const el = id => $("#" + P + "-" + id);
@@ -203,7 +233,7 @@
       const at = Date.now();
       const t = Object.assign({ to, subject: subject.slice(0, 120), by: me.email, at, lastAt: at, lastFrom: "student", status: "open", count: 1 }, kind ? { kind } : {});
       try {
-        const id = await api().start(t, text.slice(0, 2000));
+        const id = await api().start(t, text.slice(0, 2000), myPic("student"));
         mine.unshift(Object.assign({ id }, t));
         el("subject").value = ""; el("text").value = ""; if (el("kind")) el("kind").value = "";
         paintList();
@@ -300,7 +330,8 @@
   document.addEventListener("click", e => { if (e.target.closest("[data-open-chat]")) { e.preventDefault(); window.CSC_OPEN_CHAT(); } });
 
   /* ================= the people who answer: #inbox (the committee) and #reports (the Executive Board) ================= */
-  const canTeam = to => { const A = window.CSC_ACCESS || {}; if (PREVIEW) return !!window.CSC_ACCESS; return !!A.email && (to === "report" ? !!(A.owner || A.eb) : !!(A.owner || A.admin || A.comms)); };
+  // the committee (Communications access), the Executive Board, owners and Admin
+  const canTeam = to => { const A = window.CSC_ACCESS || {}; if (PREVIEW) return !!window.CSC_ACCESS; return !!A.email && !!(A.owner || A.admin || A.comms || A.eb); };
   const makeTeam = (P, to, o) => {
     const el = id => $("#" + P + "-" + id);
     if (!el("list")) return null;
@@ -358,9 +389,9 @@
     const items = [];
     try {
       const A = window.CSC_ACCESS || {}, s = getS() || (memberEmail() ? { email: memberEmail() } : null);
-      if (A.email && (A.owner || A.admin || A.comms)) {
+      if (A.email && (A.owner || A.admin || A.comms || A.eb)) {
         const who = "team:" + A.email, rows = [];
-        if (A.owner || A.admin || A.comms) rows.push(...await api().forTeam("comms").catch(() => []));
+        if (A.owner || A.admin || A.comms || A.eb) rows.push(...await api().forTeam("comms").catch(() => []));
         rows.filter(t => t.status !== "done" && unread(t, "team", who)).forEach(t => items.push({ id: "msg:" + t.id + ":" + t.lastAt, title: t.subject, sub: (t.to === "report" ? "Report from " : "Message from ") + t.by, href: t.to === "report" ? "#reports" : "#inbox", tone: "new" }));
       }
       if (s && s.email) {

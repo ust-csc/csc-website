@@ -31,6 +31,7 @@
   const savedAs = shape => {
     if (!dbPhotos()) return "It's resized automatically.";
     if (shape === "logo") return "Saved at 256 px with its transparent background, usually under 100 KB.";
+    if (shape === "art") return "Saved at 640 px with its transparent background, usually under 250 KB.";
     return shape === "portrait" ? "Saved at 720 px, about 60-90 KB." : shape === "flyer" ? "Saved at 1800 px, about 300-450 KB, sharp enough for small print." : "Saved at 1400 px wide, about 150-250 KB.";
   };
   // photos kept in the free Firebase database (no Storage) on the site's own address
@@ -167,25 +168,161 @@
     { k: "oicOther", label: "This OIC also holds another position", type: "check", hint: "Tick when the Officer-in-Charge is already an officer in another position, like the Vice President serving as OIC Auditor." },
     { k: "otherRole", label: "Their other position", hint: "Like Vice President. Used only when the box above is ticked; the card then says Also the Vice President." },
     { k: "hidden", label: "Hide this position on the website", type: "check", hint: "Keeps the entry here in Admin but takes the card off The Council page, like for a vacant position." }];
+  // seasons and events: preset colors, and whether one is on today
+  const SEASON_PRESETS = {
+    paskuhan: { btn: "#c8102e", btnText: "#ffffff", label: "#f8bc01", heroBg: "#1b1464", band: "#0e5b3a", bandText: "#ffffff", noticeBg: "#fde7ea", noticeFg: "#7a0a1c", pawColor: "#f8bc01" },
+    roar: { btn: "#f8bc01", btnText: "#050342", label: "#f8bc01", heroBg: "#050342", band: "#f8bc01", bandText: "#050342", noticeBg: "#fff6d6", noticeFg: "#5a4300", pawColor: "#f8bc01" },
+    bacc: { btn: "#e6e8f0", btnText: "#050342", label: "#c9ccda", heroBg: "#050342", band: "#3b3f5c", bandText: "#ffffff", noticeBg: "#eef0f6", noticeFg: "#2b2f4a", pawColor: "#c9ccda" },
+    normal: { btn: "", btnText: "", label: "", heroBg: "", band: "", bandText: "", noticeBg: "", noticeFg: "", pawColor: "" } };
+  const seasonOn = it => { const d = new Date(), t = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; return !it.off && it.start && it.end && it.start <= t && t <= it.end; };
+  const lum = h => { const c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(x => x <= .03928 ? x / 12.92 : Math.pow((x + .055) / 1.055, 2.4)); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; };
+  const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+  const SEASON_BASE = { btn: "#f8bc01", btnText: "#050342", label: "#f8bc01", heroBg: "#050342", band: "#f8bc01", bandText: "#050342", noticeBg: "#fff6d6", noticeFg: "#050342" };
+  const contrastHtml = it => {
+    const c = k => /^#[0-9a-f]{6}$/i.test(it[k] || "") ? it[k] : SEASON_BASE[k];
+    const bad = [["Button text", "btn", "btnText"], ["Band text", "band", "bandText"], ["Notice text", "noticeBg", "noticeFg"], ["Small labels", "heroBg", "label"]].filter(([, a, b]) => contrast(c(a), c(b)) < 4.5).map(x => x[0]);
+    return bad.length ? `<p class="admin-warn">Hard to read: ${bad.join(", ")}. Pick a lighter or darker color.</p>` : `<p class="note">All text is easy to read with these colors.</p>`;
+  };
+  /* ---- Seasons and events: the color studio ---- */
+  const SC_PARTS = [
+    { name: "Buttons", keys: [["btn", "Background"], ["btnText", "Text"]] },
+    { name: "Home top", keys: [["heroBg", "Background"], ["label", "Small labels"]] },
+    { name: "Moving band", keys: [["band", "Background"], ["bandText", "Text"]] },
+    { name: "Notice strip", keys: [["noticeBg", "Background"], ["noticeFg", "Text"]] },
+    { name: "Tiger's prints", keys: [["pawColor", "Prints"]] }];
+  const SC_LOOKS = [["paskuhan", "Paskuhan"], ["roar", "Roarientation"], ["bacc", "Baccalaureate"]];   // the normal site's own colors are fixed and not edited here
+  const SC_SWATCHES = ["#050342", "#1b1464", "#2c29a6", "#29a9e1", "#9fd8f5", "#f8bc01", "#ffd95c", "#fff6d6",
+    "#c8102e", "#7a0a1c", "#fde7ea", "#0e5b3a", "#3ddc84", "#e3f4ea", "#3b3f5c", "#c9ccda", "#eef0f6", "#ffffff", "#000000", "#6b3fa0"];
+  const PAW_PATH = "M12 21.5c-3.2 0-5.6-1.9-5.6-4.3 0-2.6 2.6-5.2 5.6-5.2s5.6 2.6 5.6 5.2c0 2.4-2.4 4.3-5.6 4.3ZM5.2 11.8a2.2 2.7 -18 1 1 .1 0ZM18.8 11.8a2.2 2.7 18 1 1 .1 0ZM9 6.4a2.2 2.8 -6 1 1 .1 0ZM15 6.4a2.2 2.8 6 1 1 .1 0Z";
+  // color math for the picker: hex <-> hue (0-360), saturation and brightness (0-1)
+  const hexHsv = h => { const r = parseInt(h.slice(1, 3), 16) / 255, g = parseInt(h.slice(3, 5), 16) / 255, b = parseInt(h.slice(5, 7), 16) / 255;
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; let hu = 0;
+    if (d) hu = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    return [Math.round(((hu * 60) + 360) % 360), mx ? d / mx : 0, mx]; };
+  const hsvHex = (h, sa, v) => { const f = n => { const k = (n + h / 60) % 6; return v - v * sa * Math.max(0, Math.min(k, 4 - k, 1)); };
+    return "#" + [f(5), f(3), f(1)].map(x => Math.round(x * 255).toString(16).padStart(2, "0")).join(""); };
+  // 12 hues × 6 shades, plus grays
+  const SC_MANY = [...[0, 15, 30, 45, 60, 90, 140, 170, 200, 220, 250, 290, 330].flatMap(h => [[.15, 1], [.35, 1], [.65, .95], [.9, .85], [.9, .6], [.9, .35]].map(([sa, v]) => hsvHex(h, sa, v))),
+    ...[1, .85, .7, .55, .4, .25, .12, 0].map(v => hsvHex(0, 0, v))];
+  let scRecent = []; try { scRecent = JSON.parse(localStorage.getItem("csc-sc-recent") || "[]").filter(x => /^#[0-9a-f]{6}$/i.test(x)).slice(0, 10); } catch (e) {}
+  const scRemember = h => { if (!h) return; scRecent = [h, ...scRecent.filter(x => x !== h)].slice(0, 10); try { localStorage.setItem("csc-sc-recent", JSON.stringify(scRecent)); } catch (e) {} };
+  let scOpen = "";   // "at:key" of the color being picked
+  const artColors = {};   // main colors found in an uploaded picture, by its address
+  const scColor = (it, k) => /^#[0-9a-f]{6}$/i.test(it[k] || "") ? it[k] : SEASON_BASE[k] || (k === "pawColor" ? "#f8bc01" : "#ffffff");
+  const findArtColors = u => {
+    if (!u || artColors[u]) return; artColors[u] = [];
+    const im = new Image(); im.crossOrigin = "anonymous";
+    im.onload = () => {
+      try {
+        const c = document.createElement("canvas"); c.width = 48; c.height = Math.max(1, Math.round(48 * im.height / im.width));
+        const g = c.getContext("2d"); g.drawImage(im, 0, 0, c.width, c.height);
+        const d = g.getImageData(0, 0, c.width, c.height).data, bins = {};
+        for (let i = 0; i < d.length; i += 4) { if (d[i + 3] < 200) continue; const key = [d[i], d[i + 1], d[i + 2]].map(x => Math.min(7, x >> 5)).join(); (bins[key] = bins[key] || { n: 0, r: 0, g: 0, b: 0 }); const B = bins[key]; B.n++; B.r += d[i]; B.g += d[i + 1]; B.b += d[i + 2]; }
+        artColors[u] = Object.values(bins).sort((a, b) => b.n - a.n).slice(0, 6).map(B => "#" + [B.r, B.g, B.b].map(x => Math.round(x / B.n).toString(16).padStart(2, "0")).join(""));
+      } catch (e) { artColors[u] = []; }
+      $$(".sc").forEach(el => { const o = objAt(el.dataset.scAt); if (o) el.innerHTML = studioHtml(o, el.dataset.scAt); });
+    };
+    im.src = u;
+  };
+  const studioHtml = (it, at) => {
+    const c = k => scColor(it, k);
+    const arts = [it.cover, it.art].map(u => imgSrc(u || "")).filter(Boolean);
+    arts.forEach(findArtColors);
+    const fromArt = [...new Set(arts.flatMap(u => artColors[u] || []))].slice(0, 8);
+    const hat = imgSrc(it.hat || ""), crest = (document.querySelector(".site-header .logo") || {}).src || "";
+    const pick = scOpen.startsWith(at + ":") ? scOpen.slice(at.length + 1) : "";
+    const pickName = pick && SC_PARTS.flatMap(p => p.keys.map(([k, l]) => [k, `${p.name}: ${l}`])).find(x => x[0] === pick);
+    const lines = (it.lines || []).filter(Boolean);
+    return `
+      <div class="sc-looks" role="group" aria-label="Start from a look">${SC_LOOKS.map(([k, n]) => { const P = SEASON_PRESETS[k], dots = ["btn", "band", "noticeBg"].map(x => P[x] || SEASON_BASE[x]);
+        return `<button type="button" class="sc-look" data-act="sc-look" data-look="${k}" data-at="${at}"><span class="sc-dots">${dots.map(d => `<i style="background:${d}"></i>`).join("")}</span>${n}</button>`; }).join("")}<button type="button" class="sc-look sc-default" data-act="sc-look" data-look="normal" data-at="${at}"><span class="sc-dots"><i style="background:#f8bc01"></i><i style="background:#050342"></i><i style="background:#fff6d6"></i></span>Default</button></div>
+      <div class="sc-preview" aria-label="Sample of how the site will look">
+        <div class="sc-p-head"><span class="sc-p-logo">${crest ? `<img src="${esc(crest)}" alt="">` : ""}${hat ? `<img class="sc-p-hat" src="${esc(hat)}" alt="">` : ""}</span><b>Central Student Council</b></div>
+        <div class="sc-p-notice" style="background:${c("noticeBg")};color:${c("noticeFg")}">${esc(String(it.message || "").trim() || "Your notice shows here")}</div>
+        <div class="sc-p-hero" style="background:${c("heroBg")}">
+          <small style="color:${c("label")}">UST Central Student Council</small>
+          <strong>A council for every Thomasian.</strong>
+          <span class="sc-p-row"><span class="sc-p-btn" style="background:${c("btn")};color:${c("btnText")}">What's new</span>
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="${PAW_PATH}" fill="${c("pawColor")}"/></svg><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" style="transform:rotate(25deg) translate(4px,-6px)"><path d="${PAW_PATH}" fill="${c("pawColor")}"/></svg></span>
+        </div>
+        <div class="sc-p-band" style="background:${c("band")};color:${c("bandText")}">${esc((lines.length ? lines : ["Your band line", "Another line"]).join("  ✦  "))}  ✦</div>
+      </div>
+      <div class="sc-parts">${SC_PARTS.map(p => `<div class="sc-part"><span class="sc-part-n">${p.name}</span><span class="sc-part-k">${p.keys.map(([k, l]) => `
+        <button type="button" class="sc-chip${pick === k ? " is-on" : ""}" data-act="sc-open" data-k="${k}" data-at="${at}" aria-expanded="${pick === k}"><i style="background:${c(k)}"></i><span>${l}<small>${/^#[0-9a-f]{6}$/i.test(it[k] || "") ? it[k].toUpperCase() : "Default"}</small></span></button>`).join("")}</span></div>`).join("")}</div>
+      ${pick ? `<div class="sc-picker" role="group" aria-label="Pick a color for ${esc(pickName ? pickName[1] : "")}">
+        <div class="sc-picker-top"><strong>${esc(pickName ? pickName[1] : "")}</strong><button type="button" class="admin-mini" data-act="sc-close" data-at="${at}">Done</button></div>
+        <p class="sc-sub">Council and season colors</p>
+        <div class="sc-sw">${SC_SWATCHES.map(h => `<button type="button" class="sc-swatch${c(pick).toLowerCase() === h ? " is-on" : ""}" style="background:${h}" data-act="sc-set" data-k="${pick}" data-v="${h}" data-at="${at}" aria-label="${h}"></button>`).join("")}</div>
+        ${fromArt.length ? `<p class="sc-sub">From your artwork</p><div class="sc-sw">${fromArt.map(h => `<button type="button" class="sc-swatch" style="background:${h}" data-act="sc-set" data-k="${pick}" data-v="${h}" data-at="${at}" aria-label="${h}"></button>`).join("")}</div>` : `<p class="sc-sub">Upload the cover pubmat or home artwork below to get its colors here.</p>`}
+        <p class="sc-sub">Every color</p>
+        <div class="sc-vast" data-sc-vast="${pick}" data-at="${at}">
+          <div class="sc-sv" style="--h:${hexHsv(c(pick))[0]}" data-sc-sv><span class="sc-sv-dot" style="left:${hexHsv(c(pick))[1] * 100}%;top:${(1 - hexHsv(c(pick))[2]) * 100}%;background:${c(pick)}"></span></div>
+          <div class="sc-hue" data-sc-hue><span class="sc-hue-dot" style="left:${hexHsv(c(pick))[0] / 3.6}%"></span></div>
+        </div>
+        <details class="sc-more"><summary>More ready colors</summary><div class="sc-sw sc-sw-many">${SC_MANY.map(h => `<button type="button" class="sc-swatch" style="background:${h}" data-act="sc-set" data-k="${pick}" data-v="${h}" data-at="${at}" aria-label="${h}"></button>`).join("")}</div></details>
+        ${scRecent.length ? `<p class="sc-sub">Used lately</p><div class="sc-sw">${scRecent.map(h => `<button type="button" class="sc-swatch" style="background:${h}" data-act="sc-set" data-k="${pick}" data-v="${h}" data-at="${at}" aria-label="${h}"></button>`).join("")}</div>` : ""}
+        <div class="sc-custom">
+          <label class="sc-wheel"><input type="color" data-sc-k="${pick}" data-at="${at}" value="${c(pick)}" aria-label="Any color"><span>Any color</span></label>
+          <label class="sc-hex"><span>Code</span><input type="text" data-sc-hex="${pick}" data-at="${at}" value="${c(pick).toUpperCase()}" maxlength="7" spellcheck="false" autocomplete="off"></label>
+          ${window.EyeDropper ? `<button type="button" class="btn btn-ghost btn-sm" data-act="sc-drop" data-k="${pick}" data-at="${at}">Pick from screen</button>` : ""}
+          <button type="button" class="btn btn-ghost btn-sm" data-act="sc-set" data-k="${pick}" data-v="" data-at="${at}">Default</button>
+        </div>
+      </div>` : ""}
+      <div class="admin-contrast">${contrastHtml(it)}</div>
+      <p class="sc-actions"><button type="button" class="btn btn-ghost btn-sm" data-act="sc-preview" data-at="${at}">Preview on the site ↗</button>
+      <small class="note">Opens the home page in a new tab dressed up with what you have here, even before you save. Only you see it.</small></p>`;
+  };
+  const scPaint = at => { const el = $(`.sc[data-sc-at="${at}"]`, editorEl), o = objAt(at); if (el && o) el.innerHTML = studioHtml(o, at); };
+  const scSet = (at, k, v, keep) => { const o = objAt(at); if (!o) return; setK(o, k, v); refreshBar(); if (!keep) scRemember(v); scPaint(at); };
+  // dragging on the big square (saturation and brightness) or the rainbow bar (hue)
+  let scDrag = null;
+  const scDragAt = (e, done) => {
+    const D2 = scDrag; if (!D2) return;
+    const r = D2.el.getBoundingClientRect(), x = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), y = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height));
+    const o = objAt(D2.at); if (!o) return;
+    let [h, sa, v] = hexHsv(scColor(o, D2.k)); if (D2.h != null) h = D2.h;
+    if (D2.kind === "sv") { sa = x; v = 1 - y; } else { h = Math.round(x * 360); D2.h = h; }
+    D2.h = h;
+    const hex = hsvHex(h, sa, v); setK(o, D2.k, hex); refreshBar();
+    const box = D2.el.closest(".sc"); if (!box) return;
+    const sv = box.querySelector("[data-sc-sv]"), dot = box.querySelector(".sc-sv-dot"), hd = box.querySelector(".sc-hue-dot");
+    if (sv) sv.style.setProperty("--h", h); if (dot) { dot.style.left = sa * 100 + "%"; dot.style.top = (1 - v) * 100 + "%"; dot.style.background = hex; } if (hd) hd.style.left = h / 3.6 + "%";
+    const hx = box.querySelector("[data-sc-hex]"), w = box.querySelector("[data-sc-k]"); if (hx) hx.value = hex.toUpperCase(); if (w) w.value = hex;
+    const t = document.createElement("div"); t.innerHTML = studioHtml(o, D2.at);
+    ["sc-preview", "sc-parts"].forEach(cl => { const a2 = box.querySelector("." + cl), b2 = t.querySelector("." + cl); if (a2 && b2) a2.replaceWith(b2); });
+    const ca = box.querySelector(".admin-contrast"), cb = t.querySelector(".admin-contrast"); if (ca && cb) ca.replaceWith(cb);
+    if (done) { scRemember(hex); scDrag = null; }
+  };
+  document.addEventListener("pointerdown", e => {
+    const el = e.target.closest("[data-sc-sv], [data-sc-hue]"); if (!el) return;
+    const v = el.closest("[data-sc-vast]"); if (!v) return;
+    e.preventDefault(); el.setPointerCapture && el.setPointerCapture(e.pointerId);
+    scDrag = { el, kind: el.matches("[data-sc-sv]") ? "sv" : "hue", k: v.dataset.scVast, at: v.dataset.at, h: null };
+    const o = objAt(v.dataset.at); if (o) scDrag.h = hexHsv(scColor(o, scDrag.k))[0];
+    scDragAt(e);
+  });
+  document.addEventListener("pointermove", e => { if (scDrag) scDragAt(e); });
+  document.addEventListener("pointerup", e => { if (scDrag) scDragAt(e, true); });
+  document.addEventListener("pointercancel", () => { scDrag = null; });
   // a reform's own steps, or the usual four
   const RF_DEFAULT = ["Proposed", "Under review", "Approved", "Implemented"];
   const rfStagesOf = it => { const a = (Array.isArray(it && it.stages) ? it.stages : []).map(x => String(x || "").trim()).filter(x => x && x !== "Not adopted"); return a.length ? [...new Set(a)] : RF_DEFAULT; };
   const LISTS = [
     /* ---- Access (owners only) ---- */
     { key: "approvals", group: "Approvals", label: "Waiting for approval", kind: "approvals", adminOnly: true,
-      intro: "Changes that Marketing, Communications and Promoted events staff sent. Nothing they save goes live until the PRO or a PRO coordinator (Admin) or an owner approves it here. Check each change, then approve to publish it, or decline with a note they can see.",
+      intro: "Everything that needs a yes before it goes live: changes that Marketing, Communications and Promoted events staff saved, and events that local student councils and student organizations sent from Promote Your Event. Only the PRO, a PRO coordinator (Admin) or an owner approves here. Check each one, then approve to publish it, or decline with a note they can see.",
       fromData: () => ({}), toContent: () => ({}), fields: [] },
     { key: "access", group: "Access", label: "Members access", kind: "access",
       intro: "Who can open the Members Hub and which parts of Admin they can use. Owners and Admin access see this tab.",
       fromData: () => { const A = D.members.auth || {}, M = D.members.admin || {};
-        return { members: clone(A.allowlistSha256 || []), admins: clone(M.adminSha256 || []), marketing: clone(M.marketingSha256 || []), comms: clone(M.commsSha256 || []), promo: clone(M.promoSha256 || []), office: clone(A.officeSha256 || []), owners: clone(M.ownerSha256 || []) }; },
-      toContent: v => ({ "members.auth.allowlistSha256": v.members, "members.auth.oproSha256": [], "members.admin.adminSha256": v.admins, "members.admin.marketingSha256": v.marketing, "members.admin.commsSha256": v.comms, "members.admin.promoSha256": v.promo || [], "members.auth.officeSha256": v.office, "members.admin.ownerSha256": v.owners }),
+        return { members: clone(A.allowlistSha256 || []), admins: clone(M.adminSha256 || []), marketing: clone(M.marketingSha256 || []), comms: clone(M.commsSha256 || []), promo: clone(M.promoSha256 || []), eb: clone(M.ebSha256 || []), office: clone(A.officeSha256 || []), owners: clone(M.ownerSha256 || []) }; },
+      toContent: v => ({ "members.auth.allowlistSha256": v.members, "members.auth.oproSha256": [], "members.admin.adminSha256": v.admins, "members.admin.marketingSha256": v.marketing, "members.admin.commsSha256": v.comms, "members.admin.promoSha256": v.promo || [], "members.admin.ebSha256": v.eb || [], "members.auth.officeSha256": v.office, "members.admin.ownerSha256": v.owners }),
       fields: [] },
     /* ---- Home ---- */
     { key: "home", group: "Home", path: "home", label: "Moving band & cover", kind: "object",
       intro: "The gold band of phrases that scrolls under the top of the home page, and the cover picture below it with its words.",
-      fromData: (X = D) => { const H = X.home || {}; return { marquee: clone(H.marquee || []), coverImage: H.coverImage || "", coverImageAlt: H.coverImageAlt || "", coverWords: H.coverWords || "", coverWordsLatin: H.coverWordsLatin === true ? true : undefined, video: H.video || "", videoTitle: H.videoTitle || "", videoText: H.videoText || "", videoPlay: H.videoPlay || "" }; },
-      toContent: v => ({ home: { marquee: v.marquee || [], coverImage: v.coverImage || "", coverImageAlt: v.coverImageAlt || "", coverWords: v.coverWords || "", coverWordsLatin: v.coverWordsLatin === true, video: String(v.video || "").trim(), videoTitle: v.videoTitle || "", videoText: v.videoText || "", videoPlay: v.videoPlay === "link" ? "link" : "" } }),
+      fromData: (X = D) => { const H = X.home || {}; return { marquee: clone(H.marquee || []), coverImage: H.coverImage || "", coverImageAlt: H.coverImageAlt || "", coverWords: H.coverWords || "", coverWordsLatin: H.coverWordsLatin === true ? true : undefined, video: H.video || "", videoTitle: H.videoTitle || "", videoText: H.videoText || "", videoPlay: H.videoPlay || "", tigerWalk: H.tigerWalk === false ? "off" : "", tigerSpeed: H.tigerSpeed || "" }; },
+      toContent: v => ({ home: { marquee: v.marquee || [], coverImage: v.coverImage || "", coverImageAlt: v.coverImageAlt || "", coverWords: v.coverWords || "", coverWordsLatin: v.coverWordsLatin === true, video: String(v.video || "").trim(), videoTitle: v.videoTitle || "", videoText: v.videoText || "", videoPlay: v.videoPlay === "link" ? "link" : "", tigerWalk: v.tigerWalk !== "off", tigerSpeed: ["slow", "fast"].includes(v.tigerSpeed) ? v.tigerSpeed : "" } }),
       fields: [
         { k: "marquee", label: "Moving band phrases", type: "lines", hint: "One phrase per line. They scroll in this order, separated by ✦. Leave empty to hide the band." },
         { k: "coverImage", label: "Cover picture", type: "image", shape: "cover", hint: "A wide picture works best, about 1700 × 630. OPRO's own art only." },
@@ -195,7 +332,38 @@
         { k: "video", label: "Home video link", hint: "Optional. A YouTube, Facebook, Vimeo or Google Drive video shown under the cover. Leave empty to hide." },
         { k: "videoTitle", label: "Video heading", hint: "Like Beyond the Arch: the aftermovie." },
         { k: "videoPlay", label: "How the video opens", type: "select", values: [["", "Play on the site"], ["link", "Open in a new tab"]] },
-        { k: "videoText", label: "Video description", type: "textarea", rows: 2, hint: "Optional line under the heading." }] },
+        { k: "videoText", label: "Video description", type: "textarea", rows: 2, hint: "Optional line under the heading." },
+        { k: "tigerWalk", label: "Tiger walk at the top of the home page", type: "select", values: [["", "On"], ["off", "Off"]], hint: "Gold paw prints follow the mouse or a finger, and a tiger walks across by itself when no one touches the page." },
+        { k: "tigerSpeed", label: "Tiger walk speed", type: "select", values: [["", "Normal"], ["slow", "Slow"], ["fast", "Fast"]] }] },
+    { key: "seasons", group: "Home", path: "seasons", label: "Seasons and events", noun: "season or event", kind: "list",
+      intro: "Dress up the site for Paskuhan, Roarientation, Baccalaureate Mass or an event. It turns on by itself on the dates you set and goes back to normal after. Fill in only what you have: anything left empty keeps the normal site. Use OPRO's own artwork.",
+      title: it => it.name, meta: it => it.onNow ? "On now (turned on by hand)" : it.start && it.end ? `${it.start} to ${it.end}${seasonOn(it) ? " · on now" : ""}` : "No dates yet",
+      fromData: (X = D) => clone(X.seasons || [
+        { name: "Paskuhan", kind: "season", ...SEASON_PRESETS.paskuhan },
+        { name: "Roarientation", kind: "season", ...SEASON_PRESETS.roar },
+        { name: "Baccalaureate Mass", kind: "season", ...SEASON_PRESETS.bacc }]),
+      fields: [
+        { k: "name", label: "Name", req: 1, hint: "Like Paskuhan, Roarientation or the event's name." },
+        { k: "kind", label: "Type", type: "select", values: [["season", "Season"], ["event", "Event"]] },
+        { k: "start", label: "Starts", type: "date" },
+        { k: "end", label: "Ends", type: "date", hint: "The site goes back to normal the day after." },
+        { k: "onNow", label: "Turn on now, whatever the dates", type: "check", hint: "For a preview, or an event that starts early. Everyone sees it while this is ticked, so untick it after checking." },
+        { k: "off", label: "Pause this one", type: "check", hint: "Keeps everything here but doesn't turn on, even on its dates." },
+        { k: "scope", label: "Where it shows", type: "select", values: [["", "The whole site"], ["page", "Only one page"]] },
+        { k: "page", label: "That page", hint: "Only for Only one page: the page's link after the site address, like #events or #updates/thomasian-week." },
+        { k: "h-colors", label: "Colors", type: "heading", hint: "Pick a starting look, then tap any part to change its color. Default goes back to the site's usual colors. The sample updates as you go." },
+        { k: "studio", label: "Colors", type: "studio" },
+        ...["btn", "btnText", "label", "heroBg", "band", "bandText", "noticeBg", "noticeFg", "pawColor"].map(k => ({ k, type: "color", hide: true })),
+        { k: "h-art", label: "Artwork", type: "heading", hint: "PNG with a see-through background works best for the hat, home artwork and paw mark." },
+        { k: "hat", label: "Logo hat", type: "image", shape: "logo", hint: "Sits tilted on the crest's top corner in the header." },
+        { k: "art", label: "Home artwork", type: "image", shape: "art", hint: "Takes the place of the faded crest at the top of the home page." },
+        { k: "cover", label: "Cover pubmat", type: "image", shape: "cover", hint: "Replaces the home cover picture, about 1700 × 630." },
+        { k: "pawMark", label: "Paw mark", type: "image", shape: "logo", hint: "The tiger's prints use this instead of the paw." },
+        { k: "footer", label: "Footer strip", type: "image", shape: "cover", hint: "Optional, like sponsors or partners." },
+        { k: "h-words", label: "Words", type: "heading" },
+        { k: "lines", label: "Moving band lines", type: "lines", hint: "One per line. Leave empty to keep the usual phrases." },
+        { k: "message", label: "Notice at the top", type: "textarea", rows: 2, hint: "Like the schedule. Leave empty for no notice." },
+        { k: "link", label: "Notice link", hint: "Optional: the post's link, like #updates/paskuhan-2026 or https://www.facebook.com/…" }] },
     /* ---- Contact & links ---- */
     { key: "contact", group: "Contact & links", label: "Contact details", kind: "object",
       intro: "The main email, office address and the line above the office directory. They show in the footer, the Council Directory and the site's search.",
@@ -388,7 +556,7 @@
         { k: "spotEvery", label: "Events spotlight: new batch every", type: "select", values: [["day", "Day"], ["3days", "3 days"], ["week", "Week"]],
           hint: "When more events are marked than fit, the next batch shows after this long, so every event gets its turn." }] },
     { key: "promoRequests", group: "Promos", label: "Event requests", kind: "requests",
-      intro: "Events that local student councils sent, and student organizations' events that Marketing staff referred. Approve one to post it in Events around campus right away, or decline it with a note they can see. Owners, Admin and people with Promoted events access (the Marketing Director, the PRO coordinators and the PRO) can approve. Marketing staff can refer, but not approve.",
+      intro: "Events that local student councils sent, and student organizations' events that Marketing staff referred. Promoted events staff can check them here; approving or declining happens in Approvals → Waiting for approval, by the PRO, a PRO coordinator (Admin) or an owner.",
       fromData: () => ({}), toContent: () => ({}), fields: [] },
     { key: "orgs", group: "Promos", label: "Organizations and emails", kind: "orgs",
       intro: "The emails that can sign in on Promote Your Event besides each council's CSC Directory email: student organizations (more than one email each is fine) and council officers' UST emails. Also the asks to register or change an email. Approved organizations change every academic year: remove last year's and add this year's. Organization emails stay private; only Admin and Promoted events access see them.",
@@ -583,6 +751,8 @@
   const cleanField = (f, v) => {
     switch (f.type) {
       case "check": return v === true ? true : undefined;
+      case "color": return /^#[0-9a-f]{6}$/i.test(v || "") ? String(v).toLowerCase() : "";
+      case "contrast": case "studio": return undefined;
       case "heading": return undefined;
       case "number": { const n = Number(v); return v !== "" && v !== null && Number.isFinite(n) && n >= 0 ? Math.round(n) : (v === "" || v === undefined ? "" : ""); }
       case "lines": case "paras": return (Array.isArray(v) ? v : []).slice(0, 60).map(x => str(x)).filter(x => x.trim());
@@ -610,7 +780,7 @@
     return o;
   };
   const HASH = /^[0-9a-f]{64}$/;
-  const ACC_KEYS = ["members", "admins", "marketing", "comms", "promo", "office", "owners"];
+  const ACC_KEYS = ["members", "admins", "marketing", "comms", "promo", "eb", "office", "owners"];
   const STAFF_KEYS = ["admins", "marketing", "comms"];
   // the spotlight routine at a glance (Promoted events → Feature requests)
   const spotPlanHtml = () => {
@@ -765,6 +935,10 @@
         return wrap(`<select ${common}><option value="">Not part of a campaign</option>${opts.map(t => `<option value="${esc(t)}"${t === v ? " selected" : ""}>${esc(t)}</option>`).join("")}</select>`);
       }
       case "page": return wrap(`<select ${common}><option value="">No link</option>${PAGES.map(p => `<option value="${esc(p.v)}"${p.v === v ? " selected" : ""}>${esc(p.t)}</option>`).join("")}</select>`);
+      case "color": { const hex = /^#[0-9a-f]{6}$/i.test(v || "") ? v : "";
+        return `<div class="admin-field admin-colorf">${labelFor(id, f)}<span class="admin-color-row"><input type="color" ${common} value="${hex || "#ffffff"}"${hex ? "" : ' data-empty="1"'}><code>${hex ? esc(hex.toUpperCase()) : "Usual color"}</code>${hex ? `<button type="button" class="admin-mini" data-act="colclear" data-f="${esc(f.k)}" data-at="${at}">Use usual</button>` : ""}</span>${tail(id, f)}</div>`; }
+      case "studio": return `<div class="admin-field is-wide sc" data-sc-at="${at}">${studioHtml(it, at)}</div>`;
+      case "contrast": return `<div class="admin-field is-wide admin-contrast" data-contrast-at="${at}">${contrastHtml(it)}</div>`;
       case "heading": return `<h4 class="admin-subh">${esc(f.label)}</h4>${f.hint ? `<p class="note admin-subnote">${esc(f.hint)}</p>` : ""}`;
       case "check": return `<label class="admin-check"><input type="checkbox" ${common}${v ? " checked" : ""}> ${esc(f.label)}</label>`;
       case "image": {
@@ -820,7 +994,7 @@
       }
     }
   };
-  const fieldsHtml = (L, it, at) => `<div class="admin-fields">${L.fields.map(f => fieldHtml(f, it, at)).join("")}</div>`;
+  const fieldsHtml = (L, it, at) => `<div class="admin-fields">${L.fields.filter(f => !f.hide).map(f => fieldHtml(f, it, at)).join("")}</div>`;
   const itemHtml = (L, it, at, idx, count, openKey) => {
     const t = L.title(it) || `New ${L.noun}`, m = L.meta(it);
     const thumbF = L.fields.find(f => f.type === "image"), thumb = thumbF && imgSrc(getK(it, thumbF.k) || "");
@@ -883,15 +1057,16 @@
     { k: "marketing", t: "Marketing", d: "Hub, plus Posts in Admin (UST account)" },
     { k: "comms", t: "Communications", d: "Hub and Messages, plus Posts and Services in Admin (UST account)" },
     { k: "promo", t: "Promoted events", d: "Manage promos and approve event requests (UST account)" },
+    { k: "eb", t: "Executive Board", d: "Hub and Messages: reads and replies to students' messages (UST account)" },
     { k: "office", t: "Office account", d: "Members Hub, for a Google account that isn't UST" },
     { k: "owners", t: "Owner", d: "Everything, and can add or remove owners" }];
   let accPick = new Set(["members"]);
-  const rolesOf = (v, h) => ["owners", "admins", "marketing", "comms", "promo", "office", "members"].filter(k => (v[k] || []).includes(h));
-  const ROLE_TXT = { members: "CSC member", admins: "Admin", marketing: "Marketing", comms: "Communications", promo: "Promoted events", office: "Office account", owners: "Owner" };
+  const rolesOf = (v, h) => ["owners", "admins", "marketing", "comms", "promo", "eb", "office", "members"].filter(k => (v[k] || []).includes(h));
+  const ROLE_TXT = { members: "CSC member", admins: "Admin", marketing: "Marketing", comms: "Communications", promo: "Promoted events", eb: "Executive Board", office: "Office account", owners: "Owner" };
   const accessHtml = v => `
       <div class="admin-object admin-access">
         <div class="acc-stats">
-          ${ACC_KEYS.map(k => `<div class="acc-stat"><strong>${(v[k] || []).length}</strong><span>${{ members: "CSC members", admins: "Admin access", marketing: "Marketing access", comms: "Communications access", promo: "Promoted events access", office: "Office accounts", owners: "Owners" }[k]}</span></div>`).join("")}
+          ${ACC_KEYS.map(k => `<div class="acc-stat"><strong>${(v[k] || []).length}</strong><span>${{ members: "CSC members", admins: "Admin access", marketing: "Marketing access", comms: "Communications access", promo: "Promoted events access", eb: "Executive Board", office: "Office accounts", owners: "Owners" }[k]}</span></div>`).join("")}
         </div>
         <div class="admin-fields">
           <div class="admin-field is-wide"><label for="acc-email">Email address</label>
@@ -1002,7 +1177,7 @@
   };
   document.addEventListener("input", e => { if (e.target.id === "admin-menufind") { menuQ = e.target.value; filterMenu(); } });
   // where each section shows on the site (opens in a new tab so unsaved work stays here)
-  const VIEW_ON_SITE = { home: "#home", contact: "#directory", social: "#home", offices: "#directory", lsc: "#directory", site: "#council", officers: "#council", centralBoard: "#council", adviser: "#council", pastCouncils: "#council",
+  const VIEW_ON_SITE = { home: "#home", seasons: "#home", contact: "#directory", social: "#home", offices: "#directory", lsc: "#directory", site: "#council", officers: "#council", centralBoard: "#council", adviser: "#council", pastCouncils: "#council",
     posts: "#updates", promos: "#events", promoAsk: "#events", promoRequests: "#promote", orgs: "#promote", announcements: "#updates", writings: "#latest", advisories: "#updates", latest: "#home", tigerTrace: "#tiger-trace", reforms: "#reforms", gpoaPlan: "#council", processes: "#members", ujrf: "#members", faqs: "#faqs", downloads: "#downloads", grievance: "#services", services: "#services", calls: "#partners", found: "#lost-found" };
   const findQ = {};
   const applyFind = () => {
@@ -1019,7 +1194,7 @@
   const renderEditor = () => {
     { let go = null; try { go = sessionStorage.getItem("csc-admin-go"); if (go) sessionStorage.removeItem("csc-admin-go"); } catch (err) {}
       if (go && byKey[go] && canList(byKey[go])) active = go; }   // opened from a notice: go straight to that tab
-    if (!apprStarted && mode === "live" && APR()) { apprStarted = true; setTimeout(() => { if (isFullNow()) loadApprovals(); else loadMine(); }, 0); }
+    if (!apprStarted && mode === "live" && APR()) { apprStarted = true; setTimeout(() => { if (isFullNow()) { loadApprovals(); if (REQ()) loadReqs(); if (OGF()) loadOg(); } else loadMine(); }, 0); }
     if (!canList(byKey[active])) { const first = LISTS.find(canList); if (!first) { tabsEl.innerHTML = ""; editorEl.innerHTML = '<p class="admin-empty">Your account has no Admin tabs.</p>'; return; } active = first.key; }
     const L = byKey[active], val = work[active];
     const hadFocus = document.activeElement && document.activeElement.id === "admin-menufind";
@@ -1082,7 +1257,7 @@
     saveBtn.disabled = !d || saving || busy > 0 || canWrite === false;
     saveBtn.textContent = saving ? "Saving…" : busy ? "Uploading photo…" : mode === "live" ? (needsApproval() ? "Send for approval" : "Save and publish") : "Save in this browser";
     const at = tabsEl.querySelector('[data-tab="approvals"]');
-    if (at) { let c = at.querySelector(".admin-count"); const n = (apprAll || []).filter(x => x.status === "pending").length;
+    if (at) { let c = at.querySelector(".admin-count"); const n = (apprAll || []).filter(x => x.status === "pending").length + (reqs || []).filter(x => x.status === "pending").length + (ogAsks || []).filter(x => x.status === "pending").length;
       if (n && !c) { at.insertAdjacentHTML("beforeend", `<span class="admin-count">${n}</span>`); } else if (c) { if (n) c.textContent = n; else c.remove(); } }
     $$("[data-tab]", tabsEl).forEach(b => {
       const k = b.dataset.tab, dot = b.querySelector(".admin-dot");
@@ -1221,6 +1396,29 @@
       ["status", "stoppedAt"].forEach(k => { const sel = $(`[data-at="${at}"][data-f="${k}"]`, editorEl); if (sel) sel.dispatchEvent(new Event("input", { bubbles: true })); });
     }
   });
+  // color studio: the any-color wheel and the code box
+  editorEl.addEventListener("input", e => {
+    const el = e.target; if (!el.dataset) return;
+    if (el.dataset.scK) { const o = objAt(el.dataset.at); if (!o) return; setK(o, el.dataset.scK, el.value.toLowerCase()); refreshBar();
+      const box = el.closest(".sc"); if (box) { const hx = box.querySelector("[data-sc-hex]"); if (hx) hx.value = el.value.toUpperCase();
+        box.querySelectorAll(".sc-preview, .sc-parts, .admin-contrast").forEach(x => x.remove()); const t = document.createElement("div"); t.innerHTML = studioHtml(o, el.dataset.at);
+        const pk = box.querySelector(".sc-picker"); ["sc-preview", "sc-parts"].forEach(cl => { const n = t.querySelector("." + cl); if (n) box.insertBefore(n, pk); }); const ct = t.querySelector(".admin-contrast"); if (ct) pk.after(ct); } }
+    if (el.dataset.scHex) { let v = el.value.trim(); if (v && v[0] !== "#") v = "#" + v; if (/^#[0-9a-f]{6}$/i.test(v)) { const o = objAt(el.dataset.at); if (!o) return; setK(o, el.dataset.scHex, v.toLowerCase()); refreshBar();
+      const box = el.closest(".sc"), w = box && box.querySelector("[data-sc-k]"); if (w) { w.value = v.toLowerCase(); w.dispatchEvent(new Event("input", { bubbles: true })); } } }
+  });
+  // seasons and events: a color shows its code and the readability check updates as it changes; a preset fills the colors
+  editorEl.addEventListener("input", e => {
+    const el = e.target; if (!el.matches || !el.matches('input[type="color"][data-f]')) return;
+    el.removeAttribute("data-empty");
+    const code = el.parentElement.querySelector("code"); if (code) code.textContent = el.value.toUpperCase();
+    const box = $(`[data-contrast-at="${el.dataset.at}"]`, editorEl), obj = objAt(el.dataset.at);
+    if (box && obj) box.innerHTML = contrastHtml(obj);
+  });
+  editorEl.addEventListener("change", e => {
+    const el = e.target; if (!el.matches || !el.matches('select[data-f="preset"]') || !SEASON_PRESETS[el.value]) return;
+    const obj = objAt(el.dataset.at); if (!obj) return;
+    Object.assign(obj, SEASON_PRESETS[el.value]); obj.preset = ""; rerender();
+  });
   editorEl.addEventListener("toggle", e => {
     const d = e.target; if (!d.matches || !d.matches(".admin-item")) return;
     d.open ? openKeys.add(d.dataset.openKey) : openKeys.delete(d.dataset.openKey);
@@ -1244,6 +1442,19 @@
     if (act.startsWith("ps-") || act.startsWith("ms-")) return;   // photo storage: handled below
     if (act.startsWith("tx-")) return;   // page text: handled below
     if (act.startsWith("rq-") || act.startsWith("apr-") || act.startsWith("og-")) return;   // event requests, approvals, organizations: handled below
+    if (act.startsWith("sc-")) {
+      const o = objAt(at); if (!o) return;
+      if (act === "sc-look") { Object.assign(o, SEASON_PRESETS[b.dataset.look] || {}); refreshBar(); scPaint(at); }
+      else if (act === "sc-open") { scOpen = scOpen === at + ":" + b.dataset.k ? "" : at + ":" + b.dataset.k; scPaint(at); }
+      else if (act === "sc-close") { scOpen = ""; scPaint(at); }
+      else if (act === "sc-set") scSet(at, b.dataset.k, b.dataset.v || "");
+      else if (act === "sc-drop") { try { new window.EyeDropper().open().then(r => r && r.sRGBHex && scSet(at, b.dataset.k, r.sRGBHex.slice(0, 7).toLowerCase())).catch(() => {}); } catch (e) {} }
+      else if (act === "sc-preview") {
+        try { localStorage.setItem("csc-season-preview", JSON.stringify({ exp: Date.now() + 30 * 60e3, season: Object.assign(cleanItem(L, o), { onNow: true, off: false, scope: "" }) })); } catch (e) {}
+        window.open("#home", "_blank", "noopener");
+      }
+      return;
+    }
     if (act.startsWith("acc-")) { accessAction(act, b); return; }
     if (act.startsWith("pp-")) { peopleAction(act, b); return; }
     if (act === "pick") { const inp = document.getElementById(b.dataset.pick); if (inp) inp.click(); return; }
@@ -1268,7 +1479,7 @@
       const obj = objAt(at), list = getK(obj, b.dataset.f) || [];
       if (act === "cadd") list.push({ name: "", members: [] }); else list.splice(+b.dataset.ci, 1);
       setK(obj, b.dataset.f, list);
-    } else if (act === "imgclear") {
+    } else if (act === "imgclear" || act === "colclear") {
       setK(objAt(at), b.dataset.f, "");
     } else if (["phleft", "phright", "phdel"].includes(act)) {
       const obj = objAt(at), list = getK(obj, b.dataset.f) || [], i = +b.dataset.gi;
@@ -1367,7 +1578,7 @@
   const levelOf = (v, h) => v.owners.includes(h) ? "owners" : v.admins.includes(h) ? "admins" : v.marketing.includes(h) ? "marketing" : v.comms.includes(h) ? "comms" : v.office.includes(h) ? "office" : v.members.includes(h) ? "members" : "";
   const LEVEL_TXT = { "": "No access", ...ROLE_TXT };
   const setLevel = (v, h, level) => {
-    ACC_KEYS.filter(k => k !== "promo").forEach(k => { v[k] = (v[k] || []).filter(x => x !== h); });
+    ACC_KEYS.filter(k => k !== "promo" && k !== "eb").forEach(k => { v[k] = (v[k] || []).filter(x => x !== h); });
     if (level === "members") v.members.push(h);
     if (STAFF_KEYS.includes(level)) { v[level].push(h); v.members.push(h); }
     if (level === "office") v.office.push(h);
@@ -1377,7 +1588,7 @@
   const setRoles = (v, h, roles, ust) => {
     ACC_KEYS.forEach(k => { v[k] = (v[k] || []).filter(x => x !== h); });
     roles.forEach(k => { if (v[k] && !v[k].includes(h)) v[k].push(h); });
-    if (ust !== false && roles.some(k => STAFF_KEYS.includes(k) || k === "promo") && !v.members.includes(h)) v.members.push(h);
+    if (ust !== false && roles.some(k => STAFF_KEYS.includes(k) || k === "promo" || k === "eb") && !v.members.includes(h)) v.members.push(h);
   };
   const peopleHtml = () => {
     if (!rosterReady) return `<p class="note">Loading the list…</p>`;
@@ -1605,7 +1816,7 @@
       const fresh = picked.filter(k => !v[k].includes(r.h));
       if (!fresh.length) return `${r.email} already has ${roleTxt(picked)} access`;
       fresh.forEach(k => v[k].push(r.h));
-      if ((picked.some(k => STAFF_KEYS.includes(k)) || picked.includes("promo")) && r.ust && !v.members.includes(r.h)) v.members.push(r.h);
+      if ((picked.some(k => STAFF_KEYS.includes(k)) || picked.includes("promo") || picked.includes("eb")) && r.ust && !v.members.includes(r.h)) v.members.push(r.h);
       return "";
     };
     const commit = async (msg, email) => {
@@ -1694,13 +1905,13 @@
       const live = !!assets, db = live && dbPhotos();
       // database photos (free plan) are sized to last for years: about 60-90 KB portraits,
       // 150-250 KB wide photos and 300-450 KB flyers (big enough to read the small print)
-      const max = shape === "logo" ? 256 : shape === "portrait" ? (db ? 720 : live ? 900 : 600) : shape === "flyer" ? (db ? 1800 : live ? 2000 : 1300) : (db ? 1400 : live ? 1600 : 1100);
+      const max = shape === "logo" ? 256 : shape === "art" ? 640 : shape === "portrait" ? (db ? 720 : live ? 900 : 600) : shape === "flyer" ? (db ? 1800 : live ? 2000 : 1300) : (db ? 1400 : live ? 1600 : 1100);
       const s = Math.min(1, max / Math.max(w, h));
       const c = document.createElement("canvas"); c.width = Math.round(w * s); c.height = Math.round(h * s);
-      const ctx = c.getContext("2d"); if (shape !== "logo") { ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height); }
+      const ctx = c.getContext("2d"); if (shape !== "logo" && shape !== "art") { ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height); }
       ctx.drawImage(im, sx, sy, w, h, 0, 0, c.width, c.height);
       URL.revokeObjectURL(url);
-      if (shape === "logo") { c.toBlob(b => b ? resolve(b) : reject(new Error("encode")), "image/png"); return; }
+      if (shape === "logo" || shape === "art") { c.toBlob(b => b ? resolve(b) : reject(new Error("encode")), "image/png"); return; }
       c.toBlob(b => b ? resolve(b) : reject(new Error("encode")), "image/jpeg", db ? (shape === "flyer" ? 0.8 : 0.78) : live ? 0.85 : 0.78);
     };
     im.onerror = () => { URL.revokeObjectURL(url); reject(new Error("read")); };
@@ -1923,9 +2134,9 @@
   const loadReqs = async () => {
     const R = REQ(); if (!R || reqBusy) return;
     reqBusy = true; reqMsg = "";
-    try { reqs = await R.all(); syncLsc().then(() => { if (active === "promoRequests") rerender(); }); }
+    try { reqs = await R.all(); syncLsc().then(() => { if (active === "promoRequests" || active === "approvals") rerender(); }); }
     catch (err) { reqs = reqs || []; reqMsg = err && err.code === "permission_denied" ? "The site didn't accept your sign-in for reading requests. Publish the newest Firebase rules, then sign out and in again." : "Requests couldn't load. Check your connection and try again."; }
-    finally { reqBusy = false; if (active === "promoRequests") rerender(); }
+    finally { reqBusy = false; if (active === "promoRequests" || active === "approvals") rerender(); else refreshBar(); }
   };
   const reqDate = t => t ? new Date(t).toLocaleDateString("en-PH", { month: "short", day: "numeric", year: "numeric" }) : "";
   const requestsHtml = () => {
@@ -1946,12 +2157,12 @@
           ${r.link && r.link !== r.proofUrl ? `<p><strong>Button:</strong> ${esc(r.ctaLabel || "Register")} → <a href="${esc(r.link)}" target="_blank" rel="noopener">${esc(r.link)}</a></p>` : r.link ? `<p><strong>Button:</strong> ${esc(r.ctaLabel || "Learn more")}, opens the official post</p>` : ""}
           <p><strong>Show until:</strong> ${esc(r.showUntil || "")}</p>
           <label class="rq-spot"><input type="checkbox" id="rq-spot-${esc(r.id)}"${r.spotlight ? " checked" : ""}> Feature in the Events spotlight${r.spotlight ? ' <span class="pr-badge is-pending">Requested</span>' : ""}</label>
-          <div class="admin-field is-wide"><label for="rq-note-${esc(r.id)}">Note to the sender if you decline</label>
-            <input type="text" id="rq-note-${esc(r.id)}" maxlength="300" placeholder="Like Please send a 4:5 pubmat."></div>
-          <div class="admin-item-actions">
+          ${isFullNow() ? "" : "<!--"}<div class="admin-field is-wide"><label for="rq-note-${esc(r.id)}">Note to the sender if you decline</label>
+            <input type="text" id="rq-note-${esc(r.id)}" maxlength="300" placeholder="Like Please send a 4:5 pubmat."></div>${isFullNow() ? "" : "-->"}
+          ${!isFullNow() ? `<p class="note">The PRO or a PRO coordinator approves this in Approvals → Waiting for approval.</p>` : `<div class="admin-item-actions">
             <button type="button" class="btn btn-primary btn-sm" data-act="rq-approve" data-id="${esc(r.id)}">Approve and post</button>
             <button type="button" class="admin-mini admin-danger" data-act="rq-decline" data-id="${esc(r.id)}">Decline</button>
-          </div>
+          </div>`}
         </div>
       </div>`;
     return `<div class="admin-object rq-top">
@@ -1970,7 +2181,7 @@
     const R = REQ(); if (!R) return;
     const act = b.dataset.act, r = (reqs || []).find(x => x.id === b.dataset.id);
     if (act === "rq-refresh") { reqs = null; rerender(); return; }
-    if (!r || !(isFullNow() || roleNow().promo)) return;
+    if (!r || !isFullNow()) return;   // every approval happens in Approvals → Waiting for approval
     if (act === "rq-approve") {
       b.disabled = true; b.textContent = "Posting…";
       const item = { title: r.title, image: r.image, imageAlt: r.imageAlt || "", date: r.date || "", when: r.when || "", text: r.text || "", link: r.link || "", ctaLabel: r.ctaLabel || "", showUntil: r.showUntil || "", by: r.org ? "org" : (D.lscDirectory || []).some(c => c && c.name === r.council) ? r.council : "", org: r.org || "",
@@ -2004,9 +2215,9 @@
     ogBusy = true; ogMsg = "";
     try { const [a, b] = await Promise.all([F.orgs.all(), F.emailAsks.all()]); ogList = a; ogAsks = b; }
     catch (err) { ogList = ogList || []; ogAsks = ogAsks || []; ogMsg = err && err.code === "permission_denied" ? "The site didn't accept your sign-in for this list. Publish the newest Firebase rules, then sign out and in again." : "The list couldn't load. Check your connection and try again."; }
-    finally { ogBusy = false; if (active === "orgs") rerender(); }
+    finally { ogBusy = false; if (active === "orgs" || active === "approvals") rerender(); else refreshBar(); }
   };
-  const orgsHtml = () => {
+  const orgsHtml = asksOnly => {
     if (!OGF()) return '<div class="admin-object"><p>Organizations and email asks work on the site\'s own address, ustcsc.com.</p></div>';
     if (!ogList) { loadOg(); return '<div class="admin-object"><p>Loading…</p></div>'; }
     const full = isFullNow();
@@ -2022,14 +2233,15 @@
           ${a.proofUrl && /^https:\/\//i.test(a.proofUrl) ? `<p class="rq-proof"><strong>Official page:</strong> <a href="${esc(a.proofUrl)}" target="_blank" rel="noopener">${esc(a.proofUrl.replace(/^https:\/\/(www\.)?/i, "").slice(0, 60))} ↗</a><br><small>Check that it's a recognized organization for this academic year.</small></p>` : ""}
           ${a.kind === "lsc" && !a.replaces ? '<p class="note">Approving adds this as another sign-in email for the council. The CSC Directory doesn\'t change.</p>' : ""}
           ${a.kind === "lsc" && a.replaces && !full ? '<p class="note">Only Admin (the PRO and the PRO coordinators) can change a council\'s email, since it also changes the CSC Directory.</p>' : ""}
-          <div class="admin-field is-wide"><label for="og-note-${esc(a.id)}">Note if you decline</label>
+          ${!full ? '<p class="note">The PRO or a PRO coordinator approves this in Approvals → Waiting for approval.</p><!--' : ""}          <div class="admin-field is-wide"><label for="og-note-${esc(a.id)}">Note if you decline</label>
             <input type="text" id="og-note-${esc(a.id)}" maxlength="300" placeholder="${a.kind === "lsc" ? "Like Please send this from your council's UST email." : "Like Your organization isn't on this year's recognized list yet."}"></div>
           <div class="admin-item-actions">
             <button type="button" class="btn btn-primary btn-sm" data-act="og-approve" data-id="${esc(a.id)}"${a.kind === "lsc" && a.replaces && !full ? " disabled" : ""}>Approve</button>
             <button type="button" class="admin-mini admin-danger" data-act="og-decline" data-id="${esc(a.id)}">Decline</button>
-          </div>
+          </div>${!full ? "-->" : ""}
         </div>
       </div>`;
+    if (asksOnly) return pend.length ? pend.map(askCard).join("") : '<p class="admin-empty">No sign-in email asks are waiting.</p>';
     const all = (ogList || []).slice().sort((a, b) => String(a.name).localeCompare(String(b.name)) || String(a.email).localeCompare(String(b.email)));
     const list = all.filter(o => (o.kind || "org") === "org"), extra = all.filter(o => o.kind === "lsc");
     const row = o => ogEdit === o.id ? `
@@ -2040,8 +2252,8 @@
           <span class="og-acts"><button type="button" class="btn btn-primary btn-sm" data-act="og-esave" data-id="${esc(o.id)}">Save</button>
           <button type="button" class="admin-mini" data-act="og-ecancel">Cancel</button></span></li>`
       : `<li class="og-row"><span class="og-name"><strong>${esc(o.kind === "lsc" ? lscName(o.name) : o.name)}</strong><span class="muted">${esc(o.email)}${o.ay ? " · " + esc(o.ay) : ""}</span></span>
-          <span class="og-acts"><button type="button" class="admin-mini" data-act="og-edit" data-id="${esc(o.id)}">Edit</button>
-          <button type="button" class="admin-mini admin-danger" data-act="og-del" data-id="${esc(o.id)}">Remove</button></span></li>`;
+          ${full ? `<span class="og-acts"><button type="button" class="admin-mini" data-act="og-edit" data-id="${esc(o.id)}">Edit</button>
+          <button type="button" class="admin-mini admin-danger" data-act="og-del" data-id="${esc(o.id)}">Remove</button></span>` : ""}</li>`;
     return `<div class="admin-object rq-top">
         <p>${pend.length ? `<strong>${pend.length} email ${pend.length === 1 ? "ask" : "asks"} waiting.</strong>` : "There are no email asks waiting at the moment."}
           ${list.length} registered ${list.length === 1 ? "organization" : "organizations"}.</p>
@@ -2050,7 +2262,7 @@
       </div>
       ${pend.length ? `<h3 class="tx-h">Email asks <span>(${pend.length})</span></h3>` + pend.map(askCard).join("") : ""}
       <h3 class="tx-h">Registered organizations <span>(${list.length})</span></h3>
-      <div class="admin-object og-add">
+      ${!full ? '<p class="note">Only the PRO and the PRO coordinators (Admin) change this list. Send them the change, or ask the organization to send an email ask from Promote Your Event; it comes to Approvals → Waiting for approval.</p><!--' : ""}<div class="admin-object og-add">
         <h4 class="og-h">Add a sign-in email</h4>
         <p class="muted">An organization can have more than one email: add each officer's. A council signs in with its CSC Directory email; add officers' UST emails here so more than one person can send.</p>
         <div class="admin-fields">
@@ -2067,11 +2279,11 @@
           <button type="button" class="btn btn-primary btn-sm" data-act="og-addmany">Add all</button>
         </details>
         <p class="admin-err" id="og-err" hidden></p>
-      </div>
+      </div>${!full ? "-->" : ""}
       ${list.length ? `<ul class="og-list">${list.map(row).join("")}</ul>` : '<p class="admin-empty">No organizations registered yet. Add them above, or approve their asks.</p>'}
       <h3 class="tx-h">More council emails <span>(${extra.length})</span></h3>
       ${extra.length ? `<ul class="og-list">${extra.map(row).join("")}</ul>` : '<p class="admin-empty">None yet. Each council signs in with its CSC Directory email; officers\' emails added here work too.</p>'}
-      ${list.length ? `<div class="admin-object og-reset"><p><strong>New academic year?</strong> Remove every registered organization, then add this year's recognized list. Removed organizations can ask to register again.</p>
+      ${list.length && full ? `<div class="admin-object og-reset"><p><strong>New academic year?</strong> Remove every registered organization, then add this year's recognized list. Removed organizations can ask to register again.</p>
         <button type="button" class="admin-mini admin-danger" data-act="og-clear">Remove all ${list.length} organizations</button></div>` : ""}
       ${done.length ? `<h3 class="tx-h">Decided asks <span>(${done.length})</span></h3>
       <ul class="rq-done">${done.map(a => `<li><strong>${esc(a.name)}</strong> <span class="muted">${esc(a.email)}${a.replaces ? " (replaces " + esc(a.replaces) + ")" : ""} · ${a.status === "approved" ? "approved" : "declined"} ${esc(reqDate(a.decidedAt))}${a.decidedBy ? " by " + esc(a.decidedBy) : ""}</span>${a.status === "declined" && a.note ? `<br><span class="muted">Note: ${esc(a.note)}</span>` : ""}
@@ -2085,6 +2297,7 @@
     const b = e.target.closest('#admin-editor [data-act^="og-"]'); if (!b) return;
     const F = OGF(); if (!F || !(isFullNow() || roleNow().promo)) return;
     const act = b.dataset.act, id = b.dataset.id || "";
+    if (act !== "og-refresh" && act !== "og-ecancel" && !isFullNow()) return;   // changes and approvals: owners and Admin only
     const again = () => { ogList = null; ogAsks = null; rerender(); };
     try {
       if (act === "og-refresh") return again();
@@ -2337,6 +2550,8 @@
     return "";
   };
   const approvalsHtml = () => {
+    if (REQ() && !reqs && !reqBusy && isFullNow()) loadReqs();
+    if (OGF() && !ogList && !ogBusy && isFullNow()) loadOg();
     if (!APR()) return '<div class="admin-object"><p>Approvals work on the site\'s own address, ustcsc.com. In this copy, saves publish directly.</p></div>';
     if (!apprAll) { loadApprovals(); return '<div class="admin-object"><p>Loading approvals…</p></div>'; }
     const pending = apprAll.filter(r => r.status === "pending").sort((a, b) => (a.at || 0) - (b.at || 0));
@@ -2368,6 +2583,8 @@
     return (apprMsg ? `<p class="admin-empty">${esc(apprMsg)}</p>` : "") +
       `<div class="admin-item-actions"><button type="button" class="admin-mini" data-act="apr-refresh">Refresh</button></div>` +
       (pending.length ? pending.map(card).join("") : '<p class="admin-empty">Nothing is waiting for approval.</p>') +
+      `<h3 class="apr-done-h" id="apr-requests">Event requests from councils and organizations</h3>` + requestsHtml() +
+      `<h3 class="apr-done-h" id="apr-asks">Sign-in email asks</h3>` + orgsHtml(true) +
       (done.length ? `<h3 class="apr-done-h">Recently decided</h3><ul class="apr-done">${done.map(r => `<li><strong>${esc(r.label || r.key)}</strong> from ${esc(r.byName || r.by)} · <span class="apr-t is-${r.status === "approved" ? "added" : "removed"}">${r.status === "approved" ? "Approved" : "Declined"}</span> ${esc(apprDate(r.decidedAt))}${r.decidedBy ? " by " + esc(r.decidedBy) : ""}${r.note ? ` · “${esc(r.note)}”` : ""}</li>`).join("")}</ul>` : "");
   };
   const plainTxt = t => String(t || "").replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/[*#>_]/g, "").replace(/\s+/g, " ").trim();

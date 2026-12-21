@@ -38,7 +38,7 @@
       <a href="#home" class="brand" aria-label="UST CSC home">
         <img src="assets/csc-logo.png" alt="" class="logo" width="56" height="56">
         <span class="brand-text">
-          <strong>Central Student Council</strong>
+          <strong><span class="bn-a">Central</span> <span class="bn-b">Student Council</span></strong>
           <small>University of Santo Tomas</small>
         </span>
       </a>
@@ -61,8 +61,8 @@
       <button type="button" class="lang-btn" data-lang-toggle aria-label="Basahin sa Filipino" title="English / Filipino"><span class="lang-on">EN</span><span class="lang-sep">|</span><span class="lang-off">FIL</span></button>
       <button type="button" class="theme-btn" id="theme-btn" aria-label="Switch to dark mode" title="Light / dark"><svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" fill="currentColor"/></svg><svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></g></svg></button>
       <button type="button" class="bell-btn" id="bell-btn" aria-label="Notifications" aria-expanded="false" aria-controls="bell-panel" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0-6 6v3.2L4.3 15a1 1 0 0 0 .9 1.5h13.6a1 1 0 0 0 .9-1.5L18 12.2V9a6 6 0 0 0-6-6zM9.5 18.5a2.5 2.5 0 0 0 5 0"/></svg><span class="bell-count" hidden></span></button>
-      <a href="#members" class="members-btn" data-route="members">
-        <span class="lock" aria-hidden="true"></span><span class="mb-avatar" id="mb-avatar" aria-hidden="true" hidden></span> <span>Members<span class="mb-long"> Hub</span></span>
+      <a href="#profile" class="members-btn" data-route="members">
+        <svg class="lock mb-person" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.6" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="9.4" r="3.9" fill="currentColor"/><path d="M4.9 19.6c1.3-3.2 4-5 7.1-5s5.8 1.8 7.1 5A10.6 10.6 0 0 1 12 22.6a10.6 10.6 0 0 1-7.1-3Z" fill="currentColor"/></svg><span class="mb-avatar" id="mb-avatar" aria-hidden="true" hidden></span> <span>Members<span class="mb-long"> Hub</span></span>
       </a>
       <div class="bell-panel" id="bell-panel" role="dialog" aria-label="Notifications" hidden>
         <div class="bell-head"><strong>Notifications</strong><button type="button" class="bell-close" aria-label="Close">×</button></div>
@@ -104,7 +104,7 @@
       <section class="section home-video" id="home-video" aria-label="Featured video" hidden></section>
 
       <div class="wrap section" data-sec="homeHelp">
-        <p class="eyebrow">One Thomasian community</p>
+        <p class="eyebrow">One Thomasian Community</p>
         <h2 class="display-2">What can we help you with?</h2>
         <div class="help-grid bento">
           <a href="#services" class="help">
@@ -152,7 +152,8 @@
           <p class="eyebrow">Discover</p>
           <h2 class="display-2">In the loop, on campus.</h2>
           <p class="lead">Where to bring a concern, how to get involved, and how the council stays accountable.</p>
-          <div class="latest-grid" id="home-stories"></div>
+          <div class="latest-grid h-rail" id="home-stories" tabindex="0" aria-label="Swipe or use the arrows."></div>
+          <span class="rail-nav rail-nav-light" data-rail="home-stories"><button type="button" class="rail-btn" data-dir="-1" aria-label="Previous">‹</button><button type="button" class="rail-btn" data-dir="1" aria-label="Next">›</button></span>
         </div>
       </div>
 
@@ -162,9 +163,12 @@
             <p class="eyebrow">Latest</p>
             <h2 class="display-2">From the council's desk.</h2>
           </div>
-          <a class="btn btn-ghost" href="#latest">Read all</a>
+          <div class="rail-head-acts">
+            <span class="rail-nav" data-rail="home-writings"><button type="button" class="rail-btn" data-dir="-1" aria-label="Previous">‹</button><button type="button" class="rail-btn" data-dir="1" aria-label="Next">›</button></span>
+            <a class="btn btn-ghost" href="#latest">Read all</a>
+          </div>
         </div>
-        <div class="card-grid" id="home-writings"></div>
+        <div class="card-grid h-rail" id="home-writings" tabindex="0" aria-label="Latest from the council. Swipe or use the arrows."></div>
       </div>
 
       <div class="wrap section listen">
@@ -182,7 +186,7 @@
         <span class="ph-fill" id="council-photo-fill" aria-hidden="true"></span>
         <img class="ph-img" id="council-photo" alt="" decoding="async">
         <div class="wrap">
-          <p class="eyebrow">The council</p>
+          <p class="eyebrow">The Council</p>
           <h1>Get to Know Your Council</h1>
         </div>
       </div>
@@ -207,7 +211,7 @@
           </div>
           <div class="motto-side">
             <aside class="ust-motto">
-              <p class="eyebrow">UST motto</p>
+              <p class="eyebrow">UST Motto</p>
               <p class="latin" data-bind="ustLatin"></p>
               <p class="meaning" data-bind="ustMeaning"></p>
               <p class="cite" data-bind="ustSource"></p>
@@ -250,7 +254,7 @@
             <button type="button" class="btn btn-primary" id="open-directory">Council Directory</button>
           </div>
           <div class="dir-cta">
-            <p class="eyebrow">Work with the council</p>
+            <p class="eyebrow">Work with the Council</p>
             <p class="muted">Organizations and brands can partner with the CSC or sponsor its projects for the Thomasian community.</p>
             <a class="btn btn-primary" href="#partners">Partners and Sponsors</a>
           </div>
@@ -371,7 +375,7 @@
       <div class="promo-band" id="promo-band">
         <div class="wrap section">
           <div class="promo-band-head">
-            <div><p class="eyebrow">Promoted events</p><h2 class="display-2">Events Around Campus</h2></div>
+            <div><p class="eyebrow">Promoted Events</p><h2 class="display-2">Events Around Campus</h2></div>
           </div>
           <section class="promos" id="promos" aria-label="Promoted events"></section>
           <p class="ev-past-link ev-past-all"><a class="see-more" href="#calendar" data-cal-past-go>See past events of councils and organizations in the Calendar →</a></p>
@@ -414,7 +418,7 @@
     <section class="page" data-page="promote" hidden>
       <div class="page-head">
         <div class="wrap">
-          <p class="eyebrow">Councils and organizations</p>
+          <p class="eyebrow">Councils and Organizations</p>
           <h1>Promote Your Event</h1>
           <p class="lead">Local student councils and student organizations can ask the CSC to feature an event in Events around campus on the Events page. Sign in with your council's or organization's registered email, then send your pubmat and details. The CSC reviews each request before it's posted.</p>
         </div>
@@ -565,7 +569,7 @@
     <section class="page" data-page="reforms" hidden>
       <div class="page-head page-head-accent">
         <div class="wrap">
-          <p class="eyebrow">Policy and advocacy</p>
+          <p class="eyebrow">Policy and Advocacy</p>
           <h1>Reforms</h1>
           <p class="lead">The changes the council is pushing for, and where each one stands.</p>
         </div>
@@ -573,12 +577,6 @@
       <div class="wrap section">
         <div id="rf-reader" hidden></div>
         <div id="rf-index">
-          <ol class="rf-legend" aria-label="How a reform moves">
-            <li><strong>Proposed</strong></li>
-            <li><strong>Under review</strong></li>
-            <li><strong>Approved</strong></li>
-            <li><strong>Implemented</strong></li>
-          </ol>
           <div class="trace-head">
             <h2>All Reforms</h2>
             <div class="filters" role="group" aria-label="Filter reforms" id="rf-filters"></div>
@@ -593,7 +591,7 @@
     <section class="page" data-page="services" hidden>
       <div class="page-head">
         <div class="wrap">
-          <p class="eyebrow">Student services</p>
+          <p class="eyebrow">Student Services</p>
           <h1>Find the right place to raise a concern.</h1>
           <p class="lead" id="contact-lead"></p>
         </div>
@@ -652,7 +650,7 @@
       <div class="wrap section">
         <div class="desk">
           <div class="desk-copy">
-            <p class="eyebrow">Student rights and welfare</p>
+            <p class="eyebrow">Student Rights and Welfare</p>
             <h2>What Counts as Red-Tagging</h2>
             <p class="lead">Red-tagging is publicly accusing a person or a group of being linked to armed or "subversive" groups without proof, whether in person, in a post, a comment, a poster or a message. It often targets students, organizations and student councils for their advocacies.</p>
             <ul class="desk-steps">
@@ -760,7 +758,7 @@
       <div class="wrap section">
         <div class="desk">
           <div class="desk-copy">
-            <p class="eyebrow">For the student body</p>
+            <p class="eyebrow">For the Student Body</p>
             <h2>How to Report</h2>
             <ul class="desk-steps">
               <li><strong>1</strong><span>Fill in the form with your UST email, what you're reporting, and what happened.</span></li>
@@ -872,7 +870,7 @@
     <section class="page" data-page="members" hidden>
       <div class="page-head page-head-accent">
         <div class="wrap">
-          <p class="eyebrow">For CSC officers and staff</p>
+          <p class="eyebrow">For CSC Officers and Staff</p>
           <h1>Members Hub</h1>
           <p class="lead">Internal processes of the Central Student Council, for officers and staff signed in with their UST account.</p>
           <p class="hub-user" id="hub-user" hidden></p>
@@ -984,9 +982,9 @@
     <section class="page" data-page="profile" data-members="1" hidden>
       <div class="page-head page-head-accent">
         <div class="wrap">
-          <p class="eyebrow">For CSC officers and staff</p>
-          <h1>My Profile</h1>
-          <p class="lead">The account you're signed in with, and what it can open on this site.</p>
+          <p class="eyebrow">For CSC Officers and Staff</p>
+          <h1 id="pf-h1">My Profile</h1>
+          <p class="lead" id="pf-lead">The account you're signed in with, and what it can open on this site.</p>
         <nav class="hub-tabs" aria-label="Members pages">
           <a href="#profile" data-hubtab="profile">Profile</a>
           <a href="#members" data-hubtab="members">Hub</a>
@@ -1006,7 +1004,7 @@
         <div class="wrap">
           <p class="eyebrow">Communications and Internal Affairs Committee</p>
           <h1>Messages</h1>
-          <p class="lead">Students' messages to the committee. Answer them here; students read your reply on the site.</p>
+          <p class="lead">Students' messages to the committee. The committee and the Executive Board answer them here; students read your reply on the site, with the name of whoever replied.</p>
           <p class="hub-user hub-user-copy"></p>
         <nav class="hub-tabs" aria-label="Members pages">
           <a href="#profile" data-hubtab="profile">Profile</a>
@@ -1018,7 +1016,7 @@
         </div>
       </div>
       <div class="wrap section">
-        <p class="mx-off" id="ib-noaccess" hidden>Messages are for the Communications and Internal Affairs Committee, Admin and owners. Ask the PRO to switch on Communications access for you in Admin → Members access.</p>
+        <p class="mx-off" id="ib-noaccess" hidden>Messages are for the Communications and Internal Affairs Committee, the Executive Board, Admin and owners. Ask the PRO to switch on Communications or Executive Board access for you in Admin → Members access.</p>
         <div id="ib-app" hidden>
           <div class="mx-bar">
             <div class="chips" role="group" aria-label="Show">
@@ -1040,7 +1038,7 @@
     <section class="page" data-page="requests" data-members="1" hidden>
       <div class="page-head page-head-accent">
         <div class="wrap">
-          <p class="eyebrow">For CSC officers and staff</p>
+          <p class="eyebrow">For CSC Officers and Staff</p>
           <h1>Requests &amp; Reports</h1>
           <p class="lead">File HR reports here. For anything you need from a CSC office, use the Unified Job Request Form (UJRF).</p>
           <p class="hub-user hub-user-copy"></p>
@@ -1277,6 +1275,8 @@
   <script src="js/textedit.js"></script>
   <script src="js/promote.js"></script>
   <script src="js/inbox.js"></script>
+  <script src="js/hero-fx.js"></script>
+  <script src="js/seasons.js"></script>
   <script src="js/notify.js"></script>
 </body>
 </html>

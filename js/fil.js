@@ -31,14 +31,14 @@ window.CSC_FIL = {
   "All artwork by the Office of the Public Relations Officer.": "Lahat ng artwork ay gawa ng Office of the Public Relations Officer.",
   "Admin Sign-In": "Mag-sign in (Admin)",
   "Follow UST CSC": "I-follow ang UST CSC",
-  "Copied!": "Nakopya!",
+  "Copied": "Nakopya!",
   "Press Ctrl+C to copy": "Pindutin ang Ctrl+C para kopyahin",
   // home
   "A council for every Thomasian.": "Isang konseho para sa bawat Tomasino.",
   "Your voice matters here. Stay informed, find support, and take part in shaping our Thomasian community.": "Mahalaga ang tinig mo. Alamin ang balita, humingi ng tulong, at makibahagi sa paghubog ng ating pamayanang Tomasino.",
   "Explore student services": "Tingnan ang mga serbisyo",
   "Meet your council": "Kilalanin ang iyong konseho",
-  "One Thomasian community": "Iisang pamayanang Tomasino",
+  "One Thomasian Community": "Iisang pamayanang Tomasino",
   "Meet the Council": "Kilalanin ang konseho",
   "What can we help you with?": "Paano ka namin matutulungan?",
   "Student Support": "Suporta sa mag-aaral",
@@ -69,7 +69,7 @@ window.CSC_FIL = {
   "Watch": "Panoorin",
   // student services
   "Student services": "Mga serbisyo para sa mag-aaral",
-  "Questions, concerns or partnership offers? Email the office that handles it, or visit us at the CSC office.": "May tanong, hinaing, o alok na partnership? Mag-email sa opisinang humahawak nito, o pumunta sa opisina ng CSC.",
+  "Questions or concerns? Email the office that handles it, or visit us at the CSC office.": "May tanong o hinaing? Mag-email sa opisinang humahawak nito, o pumunta sa opisina ng CSC.",
   "Grievance Desk": "Grievance Desk",
   "Raise a concern about academics, facilities, services or your rights as a Thomasian.": "Ilapit ang hinaing tungkol sa pag-aaral, pasilidad, serbisyo, o iyong mga karapatan bilang Tomasino.",
   "Lost and Found": "Lost and Found",
@@ -120,7 +120,7 @@ window.CSC_FIL = {
   // newer pages and boxes
   "Report a Red-Tagging Incident": "Mag-ulat ng red-tagging",
   "Report it safely and confidentially.": "Mag-ulat nang ligtas at kumpidensiyal.",
-  "Student rights and welfare": "Karapatan at kapakanan ng mag-aaral",
+  "Student Rights and Welfare": "Karapatan at kapakanan ng mag-aaral",
   "Being labeled a communist, a terrorist or an \"enemy of the state\" without basis can put you in danger. If it happened to you or someone you know, tell the council.": "Maaaring malagay ka sa panganib kapag tinawag kang komunista, terorista o \"kaaway ng estado\" nang walang batayan. Kung nangyari ito sa iyo o sa kakilala mo, ipaalam sa konseho.",
   "What Counts as Red-Tagging": "Ano ang red-tagging",
   "Red-tagging is publicly accusing a person or a group of being linked to armed or \"subversive\" groups without proof, whether in person, in a post, a comment, a poster or a message. It often targets students, organizations and student councils for their advocacies.": "Ang red-tagging ay ang hayagang pag-akusa sa isang tao o grupo na konektado sa armado o \"subersibong\" grupo nang walang patunay, harapan man, sa post, comment, poster o mensahe. Madalas itong ginagawa sa mga mag-aaral, organisasyon at student council dahil sa kanilang mga adbokasiya.",
@@ -147,7 +147,7 @@ window.CSC_FIL = {
   "Report to the CSC": "Mag-ulat sa CSC",
   "Report a CSC officer or staff member, or a campus facility or safety issue.": "Mag-ulat tungkol sa isang opisyal o staff ng CSC, o sa pasilidad o kaligtasan sa kampus.",
   "Report a CSC officer or staff member, or a campus facility or safety issue. Your report goes to the council's email.": "Mag-ulat tungkol sa isang opisyal o staff ng CSC, o sa pasilidad o kaligtasan sa kampus. Mapupunta ang iyong ulat sa email ng konseho.",
-  "For the student body": "Para sa mga mag-aaral",
+  "For the Student Body": "Para sa mga mag-aaral",
   "How to Report": "Paano Mag-ulat",
   "Fill in the form with your UST email, what you're reporting, and what happened.": "Punan ang form ng iyong UST email, kung ano ang iniuulat mo, at kung ano ang nangyari.",
   "Add proof if you have it: links to posts, and Google Drive links to screenshots or photos.": "Maglagay ng patunay kung mayroon: mga link sa post, at Google Drive link ng mga screenshot o larawan.",
@@ -182,6 +182,6 @@ window.CSC_FIL = {
   "Looking for someone?": "May hinahanap ka ba?",
   "Council Directory": "Direktoryo ng Konseho",
   "The directory lists the Executive Board, Central Board, adviser, and every office's coordinators and committee directors.": "Nakalista sa direktoryo ang Executive Board, Central Board, adviser, at ang mga coordinator at committee director ng bawat opisina.",
-  "Work with the council": "Makipagtulungan sa konseho",
+  "Work with the Council": "Makipagtulungan sa konseho",
   "Organizations and brands can partner with the CSC or sponsor its projects for the Thomasian community.": "Maaaring makipag-partner ang mga organisasyon at brand sa CSC o mag-sponsor ng mga proyekto nito para sa komunidad ng Tomasino."
 };

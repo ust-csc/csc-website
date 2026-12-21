@@ -39,7 +39,7 @@ window.CSC_DATA = {
   // Contact directory. "main" is shown in the footer.
   contact: {
     main: "csc@ust.edu.ph",
-    lead: "Questions, concerns or partnership offers? Email the office that handles it, or visit us at the CSC office.",
+    lead: "Questions or concerns? Email the office that handles it, or visit us at the CSC office.",
     location: "Rm. 201, Tan Yan Kee Student Center, UST, España Boulevard, Sampaloc, Manila",
     offices: [
       { office: "General inquiries", lines: [
@@ -260,7 +260,7 @@ window.CSC_DATA = {
   calls: [
     {
       id: "partners",
-      title: "Be one of our partners!",
+      title: "Be one of our partners",
       tag: "Partnerships · Office of the Vice President",
       pitch: "Ignite the future of Thomasian leadership! The UST Central Student Council is calling on partners to co-create game-changing experiences. Let’s join forces to break boundaries, empower students, and spark lasting change across the campus!",
       email: "ustcsc.partnerships@gmail.com",
@@ -274,7 +274,7 @@ window.CSC_DATA = {
     },
     {
       id: "sponsors",
-      title: "Be one of our sponsors!",
+      title: "Be one of our sponsors",
       tag: "Sponsorships · Office of the Treasurer",
       pitch: "",
       email: "ustcsc.sponsorships@gmail.com",
@@ -1105,6 +1105,8 @@ window.CSC_DATA = {
       ],
       // Promoted events access, added on top of other access (like the Marketing Director): manage promos, approve requests
       promoSha256: [],
+      // Executive Board: reads and replies to students' messages (Members Hub → Messages)
+      ebSha256: [],
       allowOpro: true,
       // largest photo file Admin accepts, in MB (photos are shrunk before saving)
       photoMaxMb: 10,

@@ -60,7 +60,7 @@
     let id;
     if (host === "youtu.be") id = path.slice(1).split("/")[0];
     else if (/(^|\.)youtube\.com$/.test(host)) id = url.searchParams.get("v") || (path.match(/^\/(?:shorts|embed|live)\/([^/?#]+)/) || [])[1];
-    if (ok(id)) return { kind: "YouTube", embed: `https://www.youtube-nocookie.com/embed/${id}?rel=0`, link: u, tall: /\/shorts\//.test(path) };
+    if (ok(id)) return { kind: "YouTube", embed: `https://www.youtube.com/embed/${id}?rel=0&playsinline=1&modestbranding=1`, link: u, tall: /\/shorts\//.test(path), thumb: `https://i.ytimg.com/vi/${id}/hqdefault.jpg` };
     const vm = host === "vimeo.com" && (path.match(/^\/(\d{5,12})/) || [])[1];
     if (vm) return { kind: "Vimeo", embed: `https://player.vimeo.com/video/${vm}`, link: u };
     const dv = host === "drive.google.com" && (path.match(/^\/file\/d\/([A-Za-z0-9_-]{10,})/) || [])[1];
@@ -75,6 +75,12 @@
     const label = title ? String(title) : "Video";
     const open = `<a class="video-open" href="${esc(v.link)}" target="_blank" rel="noopener">Watch${v.kind ? ` on ${esc(v.kind)}` : ""} ↗</a>`;
     if (!v.embed) return `<div class="video-block ${cls || ""}"><a class="btn btn-primary" href="${esc(v.link)}" target="_blank" rel="noopener">▶ Watch the video ↗</a></div>`;
+    // the Claude preview copy can't play videos from other sites inside the page, so it shows a poster that opens the video
+    if (window.claude && typeof window.claude.use === "function") return `<figure class="video-block ${cls || ""}">
+        <a class="video-frame video-poster${v.tall ? " is-tall" : ""}" href="${esc(v.link)}" target="_blank" rel="noopener" aria-label="Play ${esc(label)} on ${esc(v.kind || "the video site")} (opens in a new tab)">
+          ${v.thumb ? `<img src="${esc(v.thumb)}" alt="" loading="lazy" onerror="this.remove()">` : ""}<span class="video-play" aria-hidden="true">▶</span></a>
+        <figcaption>${title ? `<span>${esc(title)}</span>` : ""}${open}</figcaption>
+      </figure>`;
     return `<figure class="video-block ${cls || ""}">
         <div class="video-frame${v.tall ? " is-tall" : ""}"><iframe src="${esc(v.embed)}" title="${esc(label)}" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
         <figcaption>${title ? `<span>${esc(title)}</span>` : ""}${open}</figcaption>
@@ -1121,6 +1127,26 @@
     const tr = e.target.closest && e.target.closest(".rs-track"); if (!tr) return;
     if (e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); const fig = tr.closest("[data-slides]"); slideTo(fig, slideAt(fig) + (e.key === "ArrowRight" ? 1 : -1)); }
   });
+  // home rows (Latest, In the loop): swipe on phones, arrows on computers; the arrows hide at either end
+  const railPaint = rail => {
+    const nav = document.querySelector(`.rail-nav[data-rail="${rail.id}"]`); if (!nav) return;
+    const max = rail.scrollWidth - rail.clientWidth - 2;
+    nav.hidden = max <= 0;
+    const [prev, next] = nav.querySelectorAll(".rail-btn");
+    prev.disabled = rail.scrollLeft <= 2; next.disabled = rail.scrollLeft >= max;
+  };
+  document.addEventListener("click", e => {
+    const b = e.target.closest(".rail-btn"); if (!b) return;
+    const rail = document.getElementById(b.closest(".rail-nav").dataset.rail); if (!rail) return;
+    const card = rail.firstElementChild, step = card ? card.getBoundingClientRect().width + parseFloat(getComputedStyle(rail).columnGap || 16) : rail.clientWidth;
+    rail.scrollBy({ left: step * Number(b.dataset.dir), behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  });
+  document.addEventListener("scroll", e => { const r = e.target; if (r && r.classList && r.classList.contains("h-rail")) { clearTimeout(r._t); r._t = setTimeout(() => railPaint(r), 60); } }, true);
+  const railsPaint = () => document.querySelectorAll(".h-rail").forEach(railPaint);
+  addEventListener("resize", railsPaint);
+  document.addEventListener("csc-rendered", () => setTimeout(railsPaint, 50));
+  setTimeout(railsPaint, 800);
+
   /* ---------- campaigns: posts and writing can belong to a campaign; the campaign lists them ---------- */
   const campKey = t => String(t || "").trim().toLowerCase().replace(/\s+/g, " ");
   const isCampItem = it => it && (it.type === "Campaign" || it.kind === "Campaign" || it.kind === "Advocacy");
@@ -1308,9 +1334,10 @@
     $("#writings-list").innerHTML = rest.map(x => writingCard(x.w, x.k, false, x.href)).join("");
     $("#writings-empty").textContent = writingKind === CAMP ? "There are no campaigns or advocacies at the moment." : "There are no posts here at the moment.";
     $("#writings-empty").hidden = list.length > 0;
-    const top = all.slice(0, 3);
+    const top = all.slice(0, 6);   // the newest six, in a row people swipe through; Read all opens the rest
     $("#home-writings-wrap").hidden = !top.length;
-    $("#home-writings").innerHTML = top.map(x => writingCard(x.w, x.k, false, x.href)).join("");
+    $("#home-writings").innerHTML = top.map(x => writingCard(x.w, x.k, false, x.href)).join("")
+      + (top.length ? `<a class="rail-end" href="#latest"><span>Read all</span><small>${all.length} post${all.length === 1 ? "" : "s"} from the council</small><b aria-hidden="true">→</b></a>` : "");
   };
   $("#writing-kinds").addEventListener("click", e => {
     const b = e.target.closest("[data-kind]"); if (!b) return;
@@ -1628,13 +1655,13 @@
     const list = rfList(), ids = rfIds(), f = $("#rf-filters"), g = $("#rf-list"); if (!g) return;
     const count = g => list.filter(r => rfGroup(r) === g).length;
     const chips = ["All", ...["In progress", "Completed", "Not adopted"].filter(g => g !== "Not adopted" || count(g))];
-    if (!chips.includes(rfFilter)) rfFilter = "All";
+    if (!chips.includes(rfFilter) && !rfFilter.startsWith("stage:")) rfFilter = "All";
     f.innerHTML = chips.map(c => `<button type="button" class="chip${c === rfFilter ? " is-active" : ""}" data-rf="${esc(c)}" aria-pressed="${c === rfFilter}">${esc(c)} <span class="rf-n">${c === "All" ? list.length : count(c)}</span></button>`).join("");
     f.hidden = !list.length;
     const order = r => ({ "In progress": 0, Completed: 1, "Not adopted": 2 })[rfGroup(r)];
     const share = r => rfAt(r) / Math.max(1, rfSteps(r).length - 1);
     const shown = list.map((r, i) => ({ r, id: ids[i], k: (D.reforms || []).indexOf(r) }))
-      .filter(x => rfFilter === "All" || rfGroup(x.r) === rfFilter)
+      .filter(x => rfFilter === "All" || (rfFilter.startsWith("stage:") ? rfStatus(x.r) === rfFilter.slice(6) && rfSteps(x.r) === RF_DEFAULT : rfGroup(x.r) === rfFilter))
       .sort((a, b) => order(a.r) - order(b.r) || share(b.r) - share(a.r) || String(rfLast(b.r)).localeCompare(String(rfLast(a.r))));
     g.innerHTML = shown.map(({ r, id, k }) => { const last = rfLast(r); return `
       <a class="rf-card ${rfClass(r)}" href="#reforms/${esc(id)}">
@@ -1646,9 +1673,7 @@
       </a>`; }).join("");
     const e = $("#rf-empty");
     e.hidden = !!shown.length;
-    e.textContent = list.length ? `No reforms are ${rfFilter.toLowerCase()} at the moment.` : "There are no reforms posted at the moment.";
-    // the four-step guide fits only when every reform uses the usual steps
-    $(".rf-legend") && ($(".rf-legend").hidden = !list.length || list.some(r => rfSteps(r) !== RF_DEFAULT));
+    e.textContent = !list.length ? "There are no reforms posted at the moment." : rfFilter.startsWith("stage:") ? `No reforms are at "${rfFilter.slice(6)}" right now.` : `No reforms are ${rfFilter.toLowerCase()} at the moment.`;
     rfOpen();
   };
   const rfOpen = () => {
@@ -1775,7 +1800,7 @@
   let lastAccessR = null;
   const applyCards = R => {
     const staff = R.owner || R.admin || R.marketing || R.comms || R.promo;
-    $$("[data-access]").forEach(c => { const a = c.dataset.access; c.hidden = !(a === "staff" ? staff : a === "opro" ? (staff || R.opro) : a === "inbox" ? !!(R.owner || R.admin || R.comms) : true); });
+    $$("[data-access]").forEach(c => { const a = c.dataset.access; c.hidden = !(a === "staff" ? staff : a === "opro" ? (staff || R.opro) : a === "inbox" ? !!(R.owner || R.admin || R.comms || R.eb) : true); });
   };
   renderProcesses();
   $("#processes").addEventListener("click", e => {
@@ -1915,6 +1940,10 @@
   };
   const renderProfile = () => {
     const s = getSession(), el = $("#profile-card"); if (!el) return;
+    const h1 = $("#pf-h1"), ld = $("#pf-lead");
+    if (h1) h1.textContent = s ? "My Profile" : "Sign In";
+    if (ld) ld.textContent = s ? "The account you're signed in with, and what it can open on this site." : "Sign in with your UST account to open your profile and the Members Hub.";
+    el.hidden = !s; if (el.closest(".section")) el.closest(".section").hidden = !s;
     if (!s) { el.innerHTML = ""; pfEditing = false; return; }
     const p = getPf(s);
     el.style.setProperty("--pf-accent", PF_COLORS[p.color || "gold"]);
@@ -1931,7 +1960,7 @@
     const opens = [["#members", "Members Hub", "Internal processes and the UJRF"], ["#requests", "Requests & reports", "HR reports and office requests"]];
     if (r.owner || r.admin || s.preview) opens.push(["#admin", "Admin", "Edit every part of the site and manage access"]);
     else if (r.marketing || r.comms) opens.push(["#admin", "Admin", r.comms ? "Posts and Services" : "Posts"]);
-    if (r.owner || r.admin || r.comms || s.preview) opens.push(["#inbox", "Messages", "Students' messages to the Communications and Internal Affairs Committee"]);
+    if (r.owner || r.admin || r.comms || r.eb || s.preview) opens.push(["#inbox", "Messages", "Students' messages to the Communications and Internal Affairs Committee"]);
     const where = [p.position, p.committee, p.office].filter(Boolean);
     el.innerHTML = `
       <div class="pf-banner" aria-hidden="true"></div>
@@ -2037,7 +2066,7 @@
     const s = getSession(), a = $("#mb-avatar"), btn = $(".members-btn"); if (!a) return;
     a.hidden = !s; a.innerHTML = s ? avatarHtml(s, "mb-av") : "";
     btn.classList.toggle("is-signed", !!s);
-    btn.setAttribute("href", s ? "#profile" : "#members");
+    btn.setAttribute("href", "#profile");
     btn.setAttribute("aria-label", s ? `My profile (${s.email})` : "Members Hub");
   };
 
@@ -2054,7 +2083,7 @@
     if (s) {
       let next = null;
       try { next = sessionStorage.getItem("csc-after-login"); sessionStorage.removeItem("csc-after-login"); } catch (err) {}
-      if (next && next !== "members" && location.hash === "#members") location.hash = next;
+      if (next && next !== "members" && next !== "profile" && (location.hash === "#members" || location.hash === "#profile")) location.hash = next;
     }
     applyAccess(s);
     recheck(s);
@@ -2076,6 +2105,7 @@
         R.marketing = lower(A.marketingSha256).includes(h);
         R.comms = lower(A.commsSha256).includes(h);
         R.promo = lower(A.promoSha256).includes(h);
+        R.eb = lower(A.ebSha256).includes(h);
         R.office = lower(AUTH.officeSha256).includes(h);
         R.opro = lower(AUTH.oproSha256).includes(h);
       } catch (err) {}
@@ -2084,7 +2114,7 @@
     lastRoles = R; renderProfile();
     lastAccessR = R; applyCards(R);
     window.CSC_CAN_EDIT = R.owner || R.admin;   // the in-page editor changes any page text, so admins only
-    window.CSC_ACCESS = { opro: staff, staff, owner: R.owner, admin: R.admin, marketing: R.marketing, comms: R.comms, promo: !!R.promo, email: (s && !s.preview && s.email) ? String(s.email).toLowerCase() : "" };   // for scripts that load later
+    window.CSC_ACCESS = { opro: staff, staff, owner: R.owner, admin: R.admin, marketing: R.marketing, comms: R.comms, promo: !!R.promo, eb: !!R.eb, email: (s && !s.preview && s.email) ? String(s.email).toLowerCase() : "" };   // for scripts that load later
     document.dispatchEvent(new CustomEvent("csc-access", { detail: window.CSC_ACCESS }));
   };
 
@@ -2103,7 +2133,7 @@
     if (!inDomain) return false;
     const list = lower(AUTH.allowlistSha256);
     const A = (D.members && D.members.admin) || {};
-    return !list.length || list.includes(h) || ["adminSha256", "marketingSha256", "commsSha256", "promoSha256"].some(k => lower(A[k]).includes(h));
+    return !list.length || list.includes(h) || ["adminSha256", "marketingSha256", "commsSha256", "promoSha256", "ebSha256"].some(k => lower(A[k]).includes(h));
   };
   // re-check a saved sign-in against the current lists, so removing someone takes effect
   const recheck = async s => {
@@ -2384,6 +2414,8 @@
   $("#ujrf-link").addEventListener("click", e => { if ($("#ujrf-link").getAttribute("aria-disabled") === "true") e.preventDefault(); });
   renderUjrf();
 
+  /* the sign-in card lives on Profile */
+  (() => { const hl = $("#hub-login"), pc = $("#profile-card"); if (hl && pc && pc.closest(".section")) pc.closest(".section").after(hl); })();
   /* ---------- routing ---------- */
   const routes = $$(".page").map(p => p.dataset.page);
   const show = () => {
@@ -2391,11 +2423,12 @@
     const route = route0 || "home";
     let target = routes.includes(route) ? route : "home";
     const page = $(`.page[data-page="${target}"]`);
-    if (page && page.dataset.members && !getSession()) {
-      try { sessionStorage.setItem("csc-after-login", target); } catch (err) {}
-      if (location.hash !== "#members") { location.hash = "members"; return; }
-      target = "members";
+    // signed out: every members page (and the Hub) opens the sign-in on Profile
+    if (!getSession() && ((page && page.dataset.members) || target === "members")) {
+      if (target !== "profile" && target !== "members") { try { sessionStorage.setItem("csc-after-login", target); } catch (err) {} }
+      if (target !== "profile") { location.hash = "profile"; return; }
     }
+    if (target === "profile" && !getSession()) renderHub();
     if (target === "members") renderHub();
     if (target === "profile") renderProfile();
     if (!(page && page.dataset.members) && target !== "members" && target !== "request-form") { try { sessionStorage.removeItem("csc-after-login"); } catch (err) {} }
@@ -2947,7 +2980,7 @@ document.addEventListener("click", e => {
   if (!a || document.body.classList.contains("is-editing")) return;
   e.preventDefault();
   const addr = a.textContent.trim(), note = document.getElementById("footer-email-note");
-  const done = ok => { if (!note) return; note.textContent = ok ? "Copied!" : "Press Ctrl+C to copy"; clearTimeout(note._t); note._t = setTimeout(() => { note.textContent = ""; }, 1800); };
+  const done = ok => { if (!note) return; note.textContent = ok ? "Copied" : "Press Ctrl+C to copy"; clearTimeout(note._t); note._t = setTimeout(() => { note.textContent = ""; }, 1800); };
   const fallback = () => { const r = document.createRange(); r.selectNodeContents(a); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); let ok = false; try { ok = document.execCommand("copy"); } catch (_) {} if (ok) sel.removeAllRanges(); done(ok); };
   if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(addr).then(() => done(true), fallback); else fallback();
 });
@@ -3007,7 +3040,6 @@ document.addEventListener("click", e => { const a = e.target.closest && e.target
     ["Latest and Calendar", [["ltPast", "Latest: Past campaigns", "#writings-past"], ["calPast", "Calendar: Past events", "#cal-past"]]],
     ["The Council page", [["coMv", "Mission and vision", "[data-sec=coMv]"], ["coGpoa", "GPOA motto", "[data-sec=coGpoa]"], ["coGp", "GPOA Progress", "#gpoa-progress"], ["coCb", "Central Board", "[data-sec=coCb]"],
       ["coAdv", "Adviser", "[data-sec=coAdv]"], ["coDir", "Council Directory button", ".dir-end"], ["coPast", "Past Councils", "#past-wrap"]]],
-    ["Reforms", [["rfLegend", "The four steps", ".rf-legend"]]],
     ["Footer", [["ftSocial", "Social media buttons", "#social-links"]]]];
   window.CSC_HIDE_DEF = { PAGES, SECTIONS };
   const H = () => (window.CSC_DATA && window.CSC_DATA.hide) || {};
