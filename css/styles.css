@@ -4479,10 +4479,15 @@ a.request-card:hover { border-top-color: var(--navy) !important; }
 .pr-me-btns { display: flex; flex-wrap: wrap; gap: .5rem; }
 .pr-me .pr-me-form { border: 0; border-top: 1px solid var(--line); border-radius: 0; padding: 1rem 0 0; margin-top: .8rem; box-shadow: none; background: none; }
 /* Local Student Councils: the way in for council and organization officers */
-.lc-officers { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-top: 1.4rem; padding: 1rem 1.2rem; border-radius: var(--radius-lg); background: var(--navy-tint); color: var(--t-navy); text-decoration: none; border: 1px solid var(--line); }
-.lc-officers:hover { border-color: var(--t-navy); }
-.lc-officers:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
-.lc-officers-t { flex: 1 1 260px; line-height: 1.5; }
+#lc a.lc-officers, a.lc-officers { display: flex; align-items: center; gap: 1rem 1.1rem; flex-wrap: wrap; margin-top: 1.6rem; padding: 1.1rem 1.3rem; border-radius: var(--radius-lg); background: #fff; color: var(--t-navy); text-decoration: none !important; border: 1px solid var(--line); box-shadow: 0 10px 28px -20px rgba(5,3,66,.35); transition: border-color .2s, box-shadow .2s, transform .2s; }
+a.lc-officers:hover { border-color: var(--t-navy); box-shadow: 0 14px 32px -18px rgba(5,3,66,.4); transform: translateY(-1px); }
+a.lc-officers:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+.lc-officers-ico { flex: none; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: var(--gold); color: var(--navy); }
+.lc-officers-t { flex: 1 1 280px; display: grid; gap: .2rem; line-height: 1.5; text-decoration: none; }
+.lc-officers-t strong { font-size: 1.02rem; }
+.lc-officers-t small { font-size: .9rem; color: var(--ink-soft); }
+.lc-officers-b { flex: none; white-space: nowrap; }
+@media (max-width: 560px) { .lc-officers-b { width: 100%; justify-content: center; } }
 .login-other { margin-top: .4rem; }
 /* Promote Your Event: councils and organizations pick their own sign-in */
 .pr-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin: 0 0 1.1rem; padding: 4px; border-radius: 999px; background: var(--navy-tint); }
@@ -4503,3 +4508,9 @@ a.request-card:hover { border-top-color: var(--navy) !important; }
 .pr-as select { min-height: 46px; padding: .5rem .8rem; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: inherit; }
 .pr-as small { font-size: .82rem; color: var(--ink-soft); }
 .pr-me-admin { margin: .5rem 0 0; font-size: .86rem; }
+/* Chat with us: the team's view, and CSC members */
+.mx-off { display: none !important; }
+.mx-menu-note { margin: .2rem .3rem .6rem; font-size: .88rem; line-height: 1.5; color: var(--ink-soft); }
+.mx-fab.is-team { background: var(--gold); color: var(--navy); }
+.mx-fab.is-team svg { color: var(--navy); }
+.pr-pick[hidden] { display: none !important; }

@@ -299,6 +299,7 @@
       + '<a href="#message">Open full page</a>';
   };
   const openPop = on => {
+    if (on && fabMode() === "member") { openMenu("member"); return; }
     if (on) {
       if (route() === "message") { location.hash = "message"; return; }
       parts.forEach(n => $(".mx-pop-body", pop).appendChild(n));
@@ -320,12 +321,36 @@
     menu.hidden = !on; fab.setAttribute("aria-expanded", on ? "true" : "false");
     if (!on) return;
     const C = D.chat || {}, u = msgrUrl();
+    if (on === "member") {   // CSC members: no messages on this site
+      menu.innerHTML = `<p class="mx-menu-h">Chat with us</p><p class="mx-menu-note">You're signed in as a CSC member. Messaging on this site is for students reaching the CSC, so members can't send messages here.</p>`
+        + (u ? `<a role="menuitem" class="mx-opt" href="${esc(u)}" target="_blank" rel="noopener" data-mx-go="msgr"><span class="mx-opt-ico is-msgr">${MSGR_SVG}</span><span><strong>Chat on Messenger</strong><small>${esc(C.hours || "Opens Messenger in a new tab.")}</small></span></a>` : "");
+      const f = menu.querySelector(".mx-opt"); if (f) f.focus(); return;
+    }
     menu.innerHTML = `<p class="mx-menu-h">How do you want to reach us?</p>
       <button type="button" role="menuitem" class="mx-opt" data-mx-go="site"><span class="mx-opt-ico is-site">${CHAT_SVG}</span><span><strong>Message on this site</strong><small>Sign in with your UST email. Read the reply here.</small></span></button>
       <a role="menuitem" class="mx-opt" href="${esc(u)}" target="_blank" rel="noopener" data-mx-go="msgr"><span class="mx-opt-ico is-msgr">${MSGR_SVG}</span><span><strong>Chat on Messenger</strong><small>${esc(C.hours || "Opens Messenger in a new tab.")}</small></span></a>`;
     const f = menu.querySelector(".mx-opt"); if (f) f.focus();
   };
+  // who's using the button: the people who answer (Admin, owners, Communications, Executive Board) get the students' messages;
+  // CSC members can't send messages here; everyone else messages the CSC
+  const fabMode = () => { const A = window.CSC_ACCESS || {}; if (!A.email) return "public"; return (A.owner || A.admin || A.comms || A.eb) ? "team" : "member"; };
+  const paintFab = () => {
+    const mode = fabMode(), t = $(".mx-fab-t", fab), b = $(".mx-fab-n", fab);
+    const n = bellItems.filter(x => mode === "team" ? x.href === "#inbox" || x.href === "#reports" : x.href === "#message").length;
+    t.textContent = mode === "team" ? "Student messages" : ((D.chat && D.chat.label) || "Chat with us");
+    fab.classList.toggle("is-team", mode === "team");
+    fab.setAttribute("aria-haspopup", mode === "team" ? "false" : "true");
+    b.hidden = !n; b.textContent = n > 9 ? "9+" : n;
+    fab.setAttribute("aria-label", mode === "team" ? (n ? `Student messages, ${n} unread` : "Student messages") : n ? `${(D.chat && D.chat.label) || "Chat with us"}, ${n} new ${n === 1 ? "reply" : "replies"}` : (D.chat && D.chat.label) || "Chat with us");
+    // the full message page: CSC members see a note instead of the form
+    const note = $("#mx-member-note");
+    if (note) { note.hidden = mode !== "member"; parts.forEach(p => { if (p && p.parentElement === homeBox) p.classList.toggle("mx-off", mode === "member"); }); }
+  };
+  document.addEventListener("csc-access", () => setTimeout(paintFab, 0));
   fab.addEventListener("click", () => {
+    const mode = fabMode();
+    if (mode === "team") { openMenu(false); if (!pop.hidden) openPop(false); location.hash = "inbox"; return; }
+    if (mode === "member") { openMenu(!menu.hidden ? false : "member"); return; }
     if (!pop.hidden) { openPop(false); return; }
     if (!msgrUrl()) { openPop(true); return; }   // no Messenger link set: go straight to the site's messaging
     openMenu(menu.hidden);
@@ -341,14 +366,10 @@
   pop.addEventListener("click", e => { if (e.target.closest(".mx-pop-foot a[href='#message']")) openPop(false); });
   document.addEventListener("keydown", e => { if (e.key === "Escape" && !pop.hidden) { openPop(false); fab.focus(); } });
   // the count on the bubble: replies the student hasn't opened
-  document.addEventListener("csc-inbox", () => {
-    const n = bellItems.filter(x => x.href === "#message").length, b = $(".mx-fab-n", fab);
-    b.hidden = !n; b.textContent = n > 9 ? "9+" : n;
-    fab.setAttribute("aria-label", n ? `${(D.chat && D.chat.label) || "Chat with us"}, ${n} new ${n === 1 ? "reply" : "replies"}` : (D.chat && D.chat.label) || "Chat with us");
-  });
+  document.addEventListener("csc-inbox", paintFab);
   fab.setAttribute("aria-label", (D.chat && D.chat.label) || "Chat with us");
   // other buttons on the site that open the same chat (like Questions? Message the council in Student Services)
-  window.CSC_OPEN_CHAT = () => { if (!menu.hidden) openMenu(false); openPop(true); };
+  window.CSC_OPEN_CHAT = () => { if (!menu.hidden) openMenu(false); const m = fabMode(); if (m === "team") { location.hash = "inbox"; return; } if (m === "member") { openMenu("member"); return; } openPop(true); };
   document.addEventListener("click", e => { if (e.target.closest("[data-open-chat]")) { e.preventDefault(); window.CSC_OPEN_CHAT(); } });
 
   /* ================= the people who answer: #inbox (the committee) and #reports (the Executive Board) ================= */

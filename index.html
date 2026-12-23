@@ -419,9 +419,13 @@
     <section class="page" data-page="promote" hidden>
       <div class="page-head">
         <div class="wrap">
-          <p class="eyebrow">Councils and Organizations</p>
+          <p class="eyebrow" data-pr-head="any">Councils and Organizations</p>
+          <p class="eyebrow" data-pr-head="lsc" hidden>Local Student Councils</p>
+          <p class="eyebrow" data-pr-head="org" hidden>Student Organizations</p>
           <h1>Promote Your Event</h1>
-          <p class="lead">Local student councils and student organizations can ask the CSC to feature an event in Events around campus on the Events page. Sign in with your council's or organization's registered email, then send your pubmat and details. The CSC reviews each request before it's posted.</p>
+          <p class="lead" data-pr-head="any">Local student councils and student organizations can ask the CSC to feature an event in Events around campus on the Events page. Sign in with your council's or organization's registered email, then send your pubmat and details. The CSC reviews each request before it's posted.</p>
+          <p class="lead" data-pr-head="lsc" hidden>Local student councils can ask the CSC to feature an event in Events around campus on the Events page. Sign in with your council's email or your PRO's email, then send your pubmat and details. The CSC reviews each request before it's posted.</p>
+          <p class="lead" data-pr-head="org" hidden>Recognized student organizations can ask the CSC to feature an event in Events around campus on the Events page. Sign in with your organization's email or your PRO's email, then send your pubmat and details. The CSC reviews each request before it's posted.</p>
         </div>
       </div>
       <div class="wrap section">
@@ -765,6 +769,10 @@
         </div>
       </div>
       <div class="wrap section">
+        <div class="login-card mx-member-note" id="mx-member-note" hidden>
+          <h2>Messages Are for Students</h2>
+          <p class="muted">You're signed in as a CSC member. Messaging on this site is for students reaching the CSC, so members can't send messages here. To answer students' messages, the Communications committee, the Executive Board and Admin use Student messages.</p>
+        </div>
         <div class="login-card" id="mx-login">
           <img src="assets/csc-logo.png" alt="" class="login-logo" width="72" height="72">
           <h2>Sign In with Your UST Email</h2>
@@ -915,8 +923,9 @@
         <ul class="lc-grid" id="lc-grid"></ul>
         <p class="empty" id="lc-empty" hidden>No council matches that. Try another word.</p>
         <a class="lc-officers" href="#promote/council">
-          <span class="lc-officers-t"><strong>Council officer?</strong> Sign in to promote your council's events and update its logo and Facebook page in this directory.</span>
-          <span class="btn btn-primary btn-sm" aria-hidden="true">Sign in</span>
+          <span class="lc-officers-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg></span>
+          <span class="lc-officers-t"><strong>For council officers</strong><small>Sign in with your council's email or your PRO's email to promote events and update your council's logo and Facebook page here.</small></span>
+          <span class="btn btn-primary btn-sm lc-officers-b" aria-hidden="true">Council sign in <span aria-hidden="true">→</span></span>
         </a>
       </div>
     </section>

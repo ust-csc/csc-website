@@ -71,12 +71,24 @@
 
   /* ---------- councils and organizations sign in separately: the page follows #promote/council or #promote/org ---------- */
   let signAs = "lsc";
+  // the page's heading follows who it's for: a council, an organization, or both (plain #promote, CSC accounts)
+  const paintHead = () => {
+    const sub = location.hash.replace("#", "").split("/");
+    const k = me && !me.csc ? (me.org ? "org" : "lsc") : me && me.csc ? "any" : sub[1] === "org" ? "org" : sub[1] === "council" ? "lsc" : "any";
+    document.querySelectorAll("[data-pr-head]").forEach(el => { el.hidden = el.dataset.prHead !== k; });
+  };
   const setAs = as => {
     signAs = as === "org" ? "org" : "lsc";
     document.querySelectorAll("[data-pr-as]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.prAs === signAs)));
     document.querySelectorAll("#pr-login [data-pr-for]").forEach(el => { el.hidden = el.dataset.prFor !== signAs; });
   };
-  const asFromHash = () => { const sub = location.hash.replace("#", "").split("/"); if (sub[0] !== "promote") return; if (sub[1] === "org") setAs("org"); else if (sub[1] === "council") setAs("lsc"); };
+  // a link that already says council or organization (#promote/council, #promote/org) hides the switch; plain #promote shows it
+  const asFromHash = () => {
+    const sub = location.hash.replace("#", "").split("/"); if (sub[0] !== "promote") return;
+    if (sub[1] === "org") setAs("org"); else if (sub[1] === "council") setAs("lsc");
+    const pick = document.querySelector("#pr-login .pr-pick"); if (pick) pick.hidden = sub[1] === "org" || sub[1] === "council";
+    paintHead();
+  };
   document.querySelectorAll("[data-pr-as]").forEach(b => b.addEventListener("click", () => { setAs(b.dataset.prAs); try { history.replaceState(null, "", "#promote/" + (signAs === "org" ? "org" : "council")); } catch (err) {} }));
   addEventListener("hashchange", asFromHash); asFromHash();
 
@@ -223,7 +235,7 @@
     me = me || getSession();
     if (!me && askEmail) return;   // the register form stays open
     $("#pr-login").hidden = !!me; $("#pr-app").hidden = !me; $("#pr-ask").hidden = true;
-    if (!me) { startGoogle(); return; }   // set up each time: other pages use the same Google button script
+    if (!me) { paintHead(); startGoogle(); return; }   // set up each time: other pages use the same Google button script
     $("#pr-council").textContent = me.council; $("#pr-email").textContent = me.email;
     $("#pr-csc").hidden = !me.csc;
     $("#pr-change").hidden = true;   // the profile card says how to change the email
@@ -270,6 +282,7 @@
     return { logo: c.logo || (D.lscLogos || {})[me.council] || "", page: c.facebook || "", email: c.email || "" };
   };
   const paintMe = async () => {
+    paintHead();
     const box = $("#pr-me"); if (!box) return;
     box.hidden = !me || me.csc; if (box.hidden) return;
     const e0 = myEntry(), lg = e0.logo, init = String(me.council || "").replace(/^(UST|The)\s+/i, "").split(/[\s-]+/).filter(w => /^[A-Za-z]/.test(w) && !/^(of|and|the|for)$/i.test(w)).slice(0, 2).map(w => w[0].toUpperCase()).join("") || "★";
