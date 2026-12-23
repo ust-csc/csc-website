@@ -78,10 +78,13 @@ window.CSC_SETUP_LABEL = b => { if (b && window.CSC_SETUP_OK()) b.textContent = 
       const v = content && valid(c, content[c]) ? content[c] : BASE[c];
       set(D, c, clone(v));
     });
+    // a Term & GPOA save from before the GPOA logo existed has an empty logo: keep the logo that comes with the site
+    if (D.about && D.about.gpoa && !D.about.gpoa.logo && BASE["about.gpoa"] && BASE["about.gpoa"].logo) D.about.gpoa.logo = BASE["about.gpoa"].logo;
   };
   let cached = null;
   try { cached = JSON.parse(localStorage.getItem(SHARED_CACHE) || "null"); } catch (err) {}
   if (cached && cached.content) COLLECTIONS.forEach(c => { if (valid(c, cached.content[c])) set(D, c, clone(cached.content[c])); });
+  if (D.about && D.about.gpoa && !D.about.gpoa.logo && BASE["about.gpoa"] && BASE["about.gpoa"].logo) D.about.gpoa.logo = BASE["about.gpoa"].logo;
 
   // Edits made with the old "Edit page" button stayed in one browser only; they're no longer applied,
   // so every browser shows what Admin saved.
