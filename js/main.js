@@ -214,6 +214,30 @@
         delete R.wm; delete R.wmFor; rs.removeProperty("--wm-img"); rs.removeProperty("--wm-ratio");
       }
     }
+    // the GPOA logo can be a photo kept in the database (fsimg:…): it arrives a moment after the page, so paint it again then.
+    // A saved logo that can't load (a removed photo, a link that isn't an image) falls back to the one that comes with the site.
+    { const DEF = "assets/gpoa-logo.png";
+      const paintGpoa = useDef => {
+        const raw = (D.about.gpoa || {}).logo || ""; if (!raw) return;
+        let gp = useDef ? src(DEF) : src(raw);
+        if (!gp) gp = src(DEF);                       // the photo couldn't be found
+        if (!/^(data:|blob:|https?:)/.test(gp)) { try { gp = new URL(gp, location.href).href; } catch (err) {} }
+        if (/^data:image\/gif/.test(gp)) return;     // still loading: wait for csc-img
+        const rs = document.documentElement.style, ds = document.documentElement.dataset;
+        if (L.bgLogo !== "crest") {
+          ds.wm = "gpoa"; rs.setProperty("--wm-img", `url("${gp}")`);
+          const im = new Image(); im.onload = () => { if (im.naturalHeight) rs.setProperty("--wm-ratio", String(im.naturalWidth / im.naturalHeight)); }; im.src = gp;
+          const fg = $("#footer-gpoa"), fgi = $("#footer-gpoa-img"); if (fg && fgi) { if (fgi.getAttribute("src") !== gp) fgi.src = gp; fg.hidden = false; }
+        }
+        const lg = $("#gpoa-logo"); if (lg) { lg.hidden = false; if (lg.getAttribute("src") !== gp) lg.src = gp; }
+        const crest = $(".brand img.logo:not(.logo-2)"), mode = L.headerLogo || "";
+        if (crest && mode === "gpoa") { crest.src = gp; crest.classList.add("is-gpoa"); }
+        const second = $(".brand img.logo-2"); if (second && mode === "both") second.src = gp;
+        if (!useDef && gp !== src(DEF) && !/^data:/.test(gp) && !/assets\/gpoa-logo\.png$/.test(gp)) { const t = new Image(); t.onerror = () => paintGpoa(true); t.src = gp; }
+      };
+      paintGpoa(false);
+      document.addEventListener("csc-img", () => paintGpoa(false));
+    }
     // browser tab icon
     const ic = L.tabIcon ? src(L.tabIcon) : "", fav = document.querySelector('link[rel="icon"]');
     if (fav) { if (!fav.dataset.orig) fav.dataset.orig = fav.getAttribute("href"); fav.href = ic || fav.dataset.orig; }
