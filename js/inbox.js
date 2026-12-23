@@ -89,8 +89,13 @@
       const mine = m.from === side;
       const who2 = m.from === "team" ? (side === "team" ? (t.to === "report" ? "CSC" : "Committee") : TEAM_NAME[t.to || "comms"]) : (side === "team" ? t.by : "You");
       const nm = m.from === "team" ? (m.who || who2) : (side === "team" ? String(t.by || "").split("@")[0] : "You");
-      return `<li class="mx-m ${mine ? "is-mine" : ""} ${m.from === "team" ? "is-team" : ""}">${avatar(m.pic, nm, m.from === "team")}
-        <div class="mx-m-col"><span class="mx-m-who">${m.from === "team" && m.who ? esc(m.who) + " · " : ""}${esc(when(m.at))}</span><p>${m.title ? `<strong class="mx-m-title">${esc(m.title)}</strong>` : ""}${esc(m.text)}</p></div></li>`;
+      // students see the council, not the officer: "UST CSC" with the council's logo; the team still sees who replied
+      const csc = m.from === "team" && side === "student";
+      const logo = (document.querySelector(".site-header .logo") || {}).src || "";
+      const av = csc ? (logo ? `<img class="mx-av mx-av-csc" src="${esc(logo)}" alt="" title="UST CSC">` : avatar("", "UST CSC", true)) : avatar(m.pic, nm, m.from === "team");
+      const label = m.from === "team" ? (csc ? "UST CSC · " : (m.who ? esc(m.who) + " · " : "")) : "";
+      return `<li class="mx-m ${mine ? "is-mine" : ""} ${m.from === "team" ? "is-team" : ""}">${av}
+        <div class="mx-m-col"><span class="mx-m-who">${label}${esc(when(m.at))}</span><p>${m.title ? `<strong class="mx-m-title">${esc(m.title)}</strong>` : ""}${esc(m.text)}</p></div></li>`;
     }).join("");
     markSeen(who, t);
     const can = side === "team" || t.status !== "done";

@@ -334,9 +334,19 @@
   const approvals = {
     send: (id, data) => withFs(fs => fs.doc(AP + "/" + id).set(data)),
     mine: email => withFs(async fs => rows(await fs.collection(AP).where("by", "==", email).get())),
+    // a Director's committee: its waiting changes
+    team: t => withFs(async fs => rows(await fs.collection(AP).where("team", "==", t).get())),
     all: () => withFs(async fs => rows(await fs.collection(AP).get())),
     decide: (id, patch) => withFs(fs => fs.doc(AP + "/" + id).update(patch)),
     remove: id => withFs(fs => fs.doc(AP + "/" + id).delete())
+  };
+
+  /* ---------- change history: who sent, endorsed and approved each change (never edited or deleted) ---------- */
+  const CH = "data/site/changes";
+  const changes = {
+    add: data => withFs(fs => fs.doc(CH + "/" + newId()).set(data)),
+    recent: n => withFs(async fs => rows(await fs.collection(CH).orderBy("at", "desc").limit(n || 200).get())),
+    mine: email => withFs(async fs => rows(await fs.collection(CH).where("by", "==", email).get()))
   };
 
   /* ---------- students' messages to a committee (Communications, Internal Affairs) ---------- */
@@ -371,8 +381,32 @@
     })
   };
 
+  /* ---------- the council's own font (Admin → Customize the site → Look of the site) ---------- */
+  const fontCache = {};
+  const fonts = {
+    async upload(data) {
+      if (!(await authed())) throw notSignedIn();
+      const id = newId(), { fs } = await sdkP;
+      try { await fs.doc("data/site/fonts/" + id).set({ data, at: Date.now(), bytes: data.length }); }
+      catch (err) { throw mapErr(err); }
+      fontCache[id] = data;
+      return "fsfont:" + id;
+    },
+    async get(u) {
+      const m = /^fsfont:([a-z0-9]{6,40})$/i.exec(String(u || "")); if (!m) return "";
+      const id = m[1]; if (fontCache[id]) return fontCache[id];
+      const r = await fetch(`https://firestore.googleapis.com/v1/projects/${encodeURIComponent(C.projectId)}/databases/(default)/documents/data/site/fonts/${encodeURIComponent(id)}?key=${encodeURIComponent(C.apiKey)}`);
+      if (!r.ok) throw new Error("font " + r.status);
+      const j = await r.json(), data = decode(j.fields && j.fields.data);
+      if (typeof data !== "string" || !/^data:font\/(woff2|woff|ttf|otf);base64,[A-Za-z0-9+/=]+$/.test(data)) throw new Error("bad font");
+      return (fontCache[id] = data);
+    }
+  };
+
   window.CSC_FIRE = {
-    photoList, deletePhotos, requests, approvals, orgs, emailAsks, inbox,
+    photoList, deletePhotos, requests, approvals, changes, orgs, emailAsks, inbox,
+    fonts,
+    backupStatus: () => withFs(async fs => { const d = await fs.doc("data/site/status/backup").get(); return d.exists ? d.data() : null; }),
     use: name => Promise.resolve(name === "db" ? db : name === "user" ? user : name === "assets" ? assets : null),
     signIn, signOut,
     signedIn: async () => !!(await authed()),

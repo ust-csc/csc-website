@@ -59,14 +59,17 @@ service cloud.firestore {
     function isAdmin() { return isOwner() || (signedIn() && atUst() && me() in roleList('admins', startAdmins())); }
     function isMarketing() { return signedIn() && atUst() && me() in roleList('marketing', startMarketing()); }
     function isComms() { return signedIn() && atUst() && me() in roleList('comms', startComms()); }
+    // Directors: endorse their own committee's changes (the PRO or a PRO coordinator still approves each one)
+    function isDirOf(team) { return signedIn() && atUst() && exists(accPath())
+        && me() in get(accPath()).data.value.get(team == 'comms' ? 'commsdir' : 'mkdir', []); }
     // who answers students' messages: the Communications and Internal Affairs Committee (Communications access), the Executive Board, owners and Admin
     // the Executive Board also reads and replies to students' messages
     function isEb() { return signedIn() && atUst() && exists(accPath())
         && me() in get(accPath()).data.value.get('eb', []); }
     function teamFor(to) { return to == 'comms' && (isAdmin() || isComms() || isEb()); }
-    // Promoted events access (like the Marketing Director), on top of any other access
-    function isPromo() { return signedIn() && atUst() && exists(accPath())
-        && me() in get(accPath()).data.value.get('promo', []); }
+    // Promoted events access is part of Marketing (the old separate list still works until it is emptied)
+    function isPromo() { return isMarketing() || (signedIn() && atUst() && exists(accPath())
+        && me() in get(accPath()).data.value.get('promo', [])); }
     // local student councils: the emails in the Council Directory (Admin keeps this list in step)
     function lscPath() { return /databases/$(database)/documents/data/lscPromoters; }
     function isLsc() { return signedIn() && atUst() && exists(lscPath())
@@ -79,18 +82,18 @@ service cloud.firestore {
     function orgKind() { return myOrg().get('kind', 'org'); }
     function myCouncil() { return get(lscPath()).data.get('names', {}).get(request.auth.token.email.lower(), '-'); }
 
-    // Marketing: posts only. Communications: posts and services.
-    // Owners and Admin: everything (only owners can add or remove owners).
-    // Publishing: owners and Admin (the PRO and the PRO coordinators) only.
-    // Marketing, Communications and Promoted events staff send changes for approval instead (below).
+    // Publishing: owners and Admin (the PRO and the PRO coordinators) only. Owners alone add or remove owners.
+    // Marketing and Communications staff send changes for approval instead (below); their Directors endorse them.
     function canSave(key) {
       return isAdmin();
     }
     // what staff may send for approval, by section
+    // Marketing: projects and events, Home stories, promoted events, the home cover and band, Seasons.
+    // Communications: announcements, advisories, Latest Writing, Tiger Trace, Services, Contact & links. Reforms: Admin only.
     function canPropose(key) {
       return (key in ['promos', 'promoAsk'] && isPromo())
-        || (key in ['posts', 'announcements', 'writings', 'advisories', 'latest', 'tigerTrace', 'reforms'] && (isMarketing() || isComms()))
-        || (key in ['faqs', 'downloads', 'grievance', 'found', 'calls', 'services'] && isComms());
+        || (key in ['posts', 'latest', 'home', 'seasons', 'orgDir'] && isMarketing())
+        || (key in ['announcements', 'writings', 'advisories', 'tigerTrace', 'faqs', 'downloads', 'grievance', 'found', 'calls', 'services', 'contact', 'social'] && isComms());
     }
 
     // only an owner can add or remove owners
@@ -99,13 +102,32 @@ service cloud.firestore {
         == (resource == null ? startOwners() : resource.data.value.owners);
     }
 
+    // change history: written by owners and Admin as they approve, decline or publish; never changed afterwards
+    match /data/site/changes/{id} {
+      allow read: if isAdmin() || (signedIn() && resource.data.by == request.auth.token.email.lower());
+      allow create: if isAdmin() && request.resource.data.approvedBy == request.auth.token.email.lower()
+        && request.resource.data.status in ['approved', 'declined', 'published']
+        && request.resource.data.keys().hasOnly(['key', 'label', 'status', 'summary', 'by', 'byName', 'sentAt', 'endorsedBy', 'endorsedByName', 'endorsedAt', 'approvedBy', 'approvedByName', 'at', 'note', 'team']);
+      allow update, delete: if false;
+    }
+
     // approvals: staff changes wait here; owners and Admin approve or decline them
     match /data/site/approvals/{id} {
-      allow read: if isAdmin() || (signedIn() && resource.data.by == request.auth.token.email.lower());
+      allow read: if isAdmin() || (signedIn() && resource.data.by == request.auth.token.email.lower())
+        || isDirOf(resource.data.get('team', ''));
       allow create, update: if isAdmin()
         || (signedIn() && request.resource.data.by == request.auth.token.email.lower() && request.resource.data.status == 'pending'
             && canPropose(request.resource.data.key)
+            && request.resource.data.get('team', 'marketing') in ['marketing', 'comms']
+            && request.resource.data.get('endorsedBy', '') == ''
             && (resource == null || resource.data.by == request.auth.token.email.lower()));
+      // a Director endorses (or takes back) a teammate's waiting change; never their own, never approves
+      allow update: if isDirOf(resource.data.get('team', '')) && resource.data.status == 'pending'
+        && resource.data.by != request.auth.token.email.lower()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['endorsedBy', 'endorsedByName', 'endorsedAt', 'endorseNote'])
+        && (request.resource.data.endorsedBy == request.auth.token.email.lower()
+          || (request.resource.data.endorsedBy == '' && resource.data.get('endorsedBy', '') == request.auth.token.email.lower()))
+        && request.resource.data.endorseNote is string && request.resource.data.endorseNote.size() <= 300;
       allow delete: if isAdmin() || (signedIn() && resource.data.by == request.auth.token.email.lower());
     }
 
@@ -115,17 +137,36 @@ service cloud.firestore {
       allow create, update: if key in ['access', 'home', 'site', 'officers', 'centralBoard', 'adviser',
             'pastCouncils', 'posts', 'announcements', 'promos', 'promoAsk', 'writings', 'advisories', 'latest', 'tigerTrace', 'reforms', 'gpoaPlan', 'processes',
             'faqs', 'downloads', 'grievance', 'found', 'calls', 'services',
-            'contact', 'social', 'offices', 'lsc', 'ujrf', 'chat', 'visits', 'texts', 'hide', 'seasons']
+            'contact', 'social', 'offices', 'lsc', 'ujrf', 'chat', 'visits', 'texts', 'hide', 'seasons', 'look', 'orgDir']
         && request.resource.data.keys().hasOnly(['value', 'updatedAt', 'updatedBy'])
         && canSave(key)
         && (key != 'access' || isOwner() || ownersKept());
-      allow delete: if isOwner();
+      // Admin can do everything owners can, except add or remove owners (ownersKept above)
+      allow delete: if isAdmin();
     }
 
     // photos kept in the database (when Storage isn't switched on): one per document
+    // when the weekly Drive backup last ran (written by the backup script, which signs in as the project's owner)
+    match /data/site/status/{id} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+    // the council's own font, uploaded in Admin → Customize the site → Look of the site
+    match /data/site/fonts/{id} {
+      allow read: if true;
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(['data', 'at', 'bytes'])
+        && request.resource.data.data is string
+        && request.resource.data.data.size() < 1000000
+        && request.resource.data.data.matches('data:font/(woff2|woff|ttf|otf);base64,[A-Za-z0-9+/=]+');
+      allow update: if false;
+      allow delete: if isAdmin();
+    }
     match /data/site/photos/{id} {
       allow read: if true;
-      allow create: if (isAdmin() || isMarketing() || isComms() || isPromo() || isLsc())
+      // also: a registered organization, and someone who has just asked to register (for their logo)
+      allow create: if (isAdmin() || isMarketing() || isComms() || isPromo() || isLsc() || isOrg()
+          || (signedIn() && exists(/databases/$(database)/documents/data/site/emailAsks/$(request.auth.token.email.lower()))))
         && request.resource.data.keys().hasOnly(['data', 'at', 'bytes'])
         && request.resource.data.data is string
         && request.resource.data.data.size() < 1000000
@@ -134,7 +175,7 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // event requests: councils send theirs, Marketing staff refer organizations'; owners and Admin approve
+    // event requests: councils send theirs, Marketing staff refer organizations'; Promoted events endorses; owners and Admin approve
     match /data/site/promoRequests/{id} {
       allow create: if (isLsc() || isAdmin() || isPromo() || isMarketing()
           || (isOrg() && orgKind() == 'org' && request.resource.data.get('org', '') == myOrg().name && request.resource.data.council == '')
@@ -163,8 +204,15 @@ service cloud.firestore {
         || (isOrg() && orgKind() == 'org' && resource.data.get('org', '') == myOrg().name)
         || (isOrg() && orgKind() == 'lsc' && resource.data.council == myOrg().name);
       // approving and declining: only owners and Admin (the PRO and the PRO coordinators), in Approvals
-      allow update: if isAdmin()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'note', 'decidedAt', 'decidedBy']);
+      allow update: if (isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'note', 'decidedAt', 'decidedBy', 'endorsedBy', 'endorsedAt', 'endorseNote']))
+      // Promoted events staff only endorse (or take back their own endorsement); they never approve
+        || (isPromo() && resource.data.status == 'pending'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['endorsedBy', 'endorsedAt', 'endorseNote'])
+          && (request.resource.data.endorsedBy == request.auth.token.email.lower()
+            || (request.resource.data.endorsedBy == '' && resource.data.get('endorsedBy', '') == request.auth.token.email.lower()))
+          && request.resource.data.endorsedAt is int
+          && request.resource.data.endorseNote is string && request.resource.data.endorseNote.size() <= 300);
       allow delete: if isAdmin() || (signedIn() && resource.data.submittedBy == request.auth.token.email.lower() && resource.data.status == 'pending');
     }
 
@@ -172,8 +220,9 @@ service cloud.firestore {
     match /data/site/orgs/{email} {
       allow read: if isAdmin() || isPromo() || (signedIn() && request.auth.token.email.lower() == email);
       allow write: if isAdmin()
-        && (request.method == 'delete' || (request.resource.data.keys().hasOnly(['name', 'email', 'ay', 'addedAt', 'addedBy', 'kind'])
+        && (request.method == 'delete' || (request.resource.data.keys().hasOnly(['name', 'email', 'ay', 'addedAt', 'addedBy', 'kind', 'role'])
           && request.resource.data.get('kind', 'org') in ['org', 'lsc']
+          && request.resource.data.get('role', 'org') in ['org', 'pro']
           && request.resource.data.email == email && request.resource.data.name is string
           && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 120));
     }
@@ -181,12 +230,15 @@ service cloud.firestore {
     // asks to register a sign-in email or change one: sent while signed in with that email (one per email)
     function askOk() {
       let d = request.resource.data;
-      return d.keys().hasOnly(['kind', 'name', 'replaces', 'person', 'position', 'proofUrl', 'email', 'status', 'at'])
-        && d.kind in ['org', 'lsc'] && d.status == 'pending'
+      return d.keys().hasOnly(['kind', 'name', 'replaces', 'person', 'position', 'proofUrl', 'logo', 'email', 'status', 'at'])
+        && d.kind in ['org', 'lsc', 'logo', 'dir'] && d.status == 'pending'
+        && (!('logo' in d) || (d.logo is string && d.logo.size() <= 600 && (d.logo == '' || d.logo.matches('(fsimg:[a-z0-9]{6,40}|https://.*)'))))
         && d.email == request.auth.token.email.lower()
         && d.name is string && d.name.size() > 0 && d.name.size() <= 120
-        && d.person is string && d.person.size() > 0 && d.person.size() <= 80
-        && d.position is string && d.position.size() > 0 && d.position.size() <= 80
+        && (d.kind in ['logo', 'dir'] || (d.person is string && d.person.size() > 0 && d.person.size() <= 80
+          && d.position is string && d.position.size() > 0 && d.position.size() <= 80))
+        && (!('person' in d) || (d.person is string && d.person.size() <= 80))
+        && (!('position' in d) || (d.position is string && d.position.size() <= 80))
         && (!('replaces' in d) || (d.replaces is string && d.replaces.size() <= 200))
         && (!('proofUrl' in d) || (d.proofUrl is string && d.proofUrl.size() <= 500 && d.proofUrl.matches('https://.*')))
         && d.at is int;

@@ -201,6 +201,7 @@
         </div>
       </div>
       <div class="wrap section" data-sec="coGpoa">
+        <img class="gpoa-logo" id="gpoa-logo" src="assets/gpoa-logo.png" alt="GPOA logo" width="640" height="506">
         <div class="motto-grid">
           <div class="gpoa">
             <p class="eyebrow" data-motto-part>GPOA motto<span data-bind="termComma">, A.Y. 2026-2027</span></p>
@@ -385,14 +386,14 @@
               <p>Send it to the CSC. Each request is reviewed before it's posted in Events around campus.</p>
             </div>
             <div class="promo-ask-ways">
-              <a class="promo-way" href="#promote">
+              <a class="promo-way" href="#promote/council">
                 <strong>Local Student Councils</strong>
                 <span>Sign in with your council's UST email and send your pubmat.</span>
                 <span class="promo-way-go">Sign in to send →</span>
               </a>
-              <a class="promo-way" id="promo-org" href="#promote">
+              <a class="promo-way" id="promo-org" href="#promote/org">
                 <strong>Student Organizations</strong>
-                <span id="promo-org-text">Sign in with your organization's registered email and send your pubmat. Not registered yet? Sign in to ask.</span>
+                <span id="promo-org-text">Sign in with the email the CSC registered for your organization, and send your pubmat.</span>
                 <span class="promo-way-go" id="promo-org-go">Sign in to send →</span>
               </a>
             </div>
@@ -426,27 +427,37 @@
       <div class="wrap section">
         <div class="login-card" id="pr-login">
           <img src="assets/csc-logo.png" alt="" class="login-logo" width="72" height="72">
-          <h2>Sign In with Your Registered Email</h2>
-          <p class="muted">Councils use the email listed in <a href="#councils">Local Student Councils</a>. Organizations use the email the CSC registered for them. You'll sign in on Google's own page, so this site never sees your password.</p>
+          <div class="pr-pick" role="group" aria-label="Signing in for">
+            <button type="button" class="pr-pick-b" data-pr-as="lsc" aria-pressed="true">Local student council</button>
+            <button type="button" class="pr-pick-b" data-pr-as="org" aria-pressed="false">Student organization</button>
+          </div>
+          <div data-pr-for="lsc">
+            <h2>Local Student Council Sign In</h2>
+            <p class="muted">Sign in with your council's email listed in <a href="#councils">Local Student Councils</a>, or with your PRO's UST email registered with the CSC. You'll sign in on Google's own page, so this site never sees your password.</p>
+          </div>
+          <div data-pr-for="org" hidden>
+            <h2>Student Organization Sign In</h2>
+            <p class="muted">Sign in with your organization's own email or your PRO's email, as registered with the CSC. Only registered emails can sign in. You'll sign in on Google's own page, so this site never sees your password.</p>
+          </div>
           <div class="gsi-slot" id="pr-gsi"></div>
           <p class="login-msg" id="pr-msg" role="alert" hidden></p>
           <div class="pr-asks">
-            <details class="pr-ask-q">
-              <summary>Want your organization's email registered?</summary>
-              <ol>
-                <li>Sign in above with the email your organization will use.</li>
-                <li>A short form opens. Fill in your organization's name and a link to its official page.</li>
-                <li>The CSC checks it. Once it's approved, sign in with that email to send your events.</li>
-              </ol>
-              <p class="muted">Registered organizations are renewed each academic year, so ask again if yours was removed. More than one officer can sign in: each one asks with their own email.</p>
+            <details class="pr-ask-q" data-pr-for="lsc">
+              <summary>Who signs in for the council?</summary>
+              <p>Two emails can sign in: the council's own email in Local Student Councils, and your PRO's UST email registered with the CSC. No other officers' emails.</p>
             </details>
-            <details class="pr-ask-q">
-              <summary>Want to change your council's or organization's email?</summary>
-              <ol>
-                <li>Sign in above with the new email.</li>
-                <li>In the form that opens, type the old email it replaces.</li>
-                <li>Once the CSC approves it, the new email works and the old one stops.</li>
-              </ol>
+            <details class="pr-ask-q" data-pr-for="lsc">
+              <summary>New PRO, or a new email?</summary>
+              <p>Email the CSC with the new PRO's name and UST email. Once the CSC changes it, the new email signs in and the old one stops.</p>
+            </details>
+            <details class="pr-ask-q" data-pr-for="org" hidden>
+              <summary>How does my organization get registered?</summary>
+              <p>The CSC registers each term's recognized student organizations, with two sign-in emails each: the organization's own email and its PRO's. If yours is recognized but can't sign in, email the CSC with your organization's name, its email and your PRO's email.</p>
+              <p class="muted">Already registered? Just sign in: you'll see your organization and can update its logo and page there. The list of registered organizations is renewed each term.</p>
+            </details>
+            <details class="pr-ask-q" data-pr-for="org" hidden>
+              <summary>New PRO, or a new email?</summary>
+              <p>Only your organization's own email and its PRO's can sign in. Email the CSC with the new email. Once the CSC changes it, the new email signs in and the old one stops.</p>
             </details>
             <p class="pr-help">Can't sign in at all? Email <a id="pr-help-mail" href="mailto:csc@ust.edu.ph">csc@ust.edu.ph</a>.</p>
           </div>
@@ -461,10 +472,13 @@
                 <label><input type="radio" name="pr-ask-kind" value="org" checked> <span>A student organization</span></label>
                 <label><input type="radio" name="pr-ask-kind" value="lsc"> <span>A local student council</span></label>
               </div></fieldset>
-            <label class="pr-field" id="pr-ask-org-f"><span class="pr-lab">Organization's full name <span class="req">*</span></span><input type="text" id="pr-ask-org" maxlength="120" autocomplete="off"><small>Like UST Architecture Society.</small></label>
+            <label class="pr-field" id="pr-ask-org-f"><span class="pr-lab">Organization's full name <span class="req">*</span></span><input type="text" id="pr-ask-org" maxlength="120" autocomplete="off" list="pr-ask-orgs"><datalist id="pr-ask-orgs"></datalist><small>Like UST Architecture Society.</small><span class="pr-known" id="pr-ask-known" hidden></span></label>
             <label class="pr-field" id="pr-ask-lsc-f" hidden><span class="pr-lab">Council <span class="req">*</span></span><select id="pr-ask-lsc"></select></label>
             <label class="pr-field"><span class="pr-lab">Old email it replaces</span><input type="email" id="pr-ask-old" maxlength="200" autocomplete="off"><small id="pr-ask-old-hint">Only if you're changing your email. Leave empty for a new registration.</small></label>
             <label class="pr-field" id="pr-ask-proof-f"><span class="pr-lab">Link to the organization's official page <span class="req">*</span></span><input type="url" id="pr-ask-proof" maxlength="500" placeholder="https://www.facebook.com/..."><small>So the CSC can check that the organization and this email are real.</small></label>
+            <label class="pr-field" id="pr-ask-logo-f"><span class="pr-lab">Logo</span><input type="file" id="pr-ask-logo" accept="image/jpeg,image/png,image/webp">
+              <small id="pr-ask-logo-hint">Your organization's logo, shown on its events. <strong>Standard size:</strong> a square PNG, 500 × 500 px or larger, with the logo centered and some empty space around it. A transparent background works best. Up to 5 MB. You can add it later too.</small>
+              <img class="pr-logo-prev" id="pr-ask-logo-prev" alt="" hidden></label>
             <div class="pr-row">
               <label class="pr-field"><span class="pr-lab">Your name <span class="req">*</span></span><input type="text" id="pr-ask-person" maxlength="80" autocomplete="name"></label>
               <label class="pr-field"><span class="pr-lab">Your position <span class="req">*</span></span><input type="text" id="pr-ask-pos" maxlength="80" placeholder="Like President"></label>
@@ -475,12 +489,44 @@
           <button type="button" class="btn btn-ghost btn-sm" id="pr-ask-out">Use a different email</button>
         </div>
         <div class="pr-app" id="pr-app" hidden>
-          <div class="pr-who"><p>Signed in as <strong id="pr-council"></strong> <span class="muted" id="pr-email"></span></p>
+          <div class="pr-as" id="pr-as" hidden>
+            <label for="pr-as-sel"><strong>Signed in as Admin.</strong> Act as</label>
+            <select id="pr-as-sel"></select>
+            <small>Send events and check requests for any council or organization. Requests you send still go to Waiting for approval.</small>
+          </div>
+          <div class="pr-who"><p><span class="pr-who-as">Signed in as <strong id="pr-council"></strong> </span><span class="pr-who-with">Signed in with </span><span class="muted" id="pr-email"></span></p>
             <button type="button" class="btn btn-ghost btn-sm" id="pr-signout">Sign out</button></div>
+          <section class="pr-me" id="pr-me" hidden aria-labelledby="pr-me-h">
+            <div class="pr-me-logo" id="pr-me-logo"></div>
+            <div class="pr-me-body">
+              <p class="pr-me-kind" id="pr-me-kind"></p>
+              <h2 id="pr-me-h"></h2>
+              <p class="muted" id="pr-me-line"></p>
+              <p class="pr-me-page" id="pr-me-page" hidden></p>
+              <p class="pr-me-status" id="pr-me-status" hidden></p>
+              <p class="pr-me-admin note" id="pr-me-admin" hidden>You're viewing this as Admin. Change its logo, page or emails in Admin → Councils &amp; organizations.</p>
+              <div class="pr-me-act">
+                <button type="button" class="btn btn-ghost btn-sm" id="pr-me-edit" aria-expanded="false" aria-controls="pr-me-form">Edit directory details</button>
+              </div>
+            </div>
+            <form class="pr-form pr-me-form" id="pr-me-form" novalidate hidden>
+              <h3>Your directory details</h3>
+              <p class="muted">Changes go to the CSC for approval, then show in the directory and on your events.</p>
+              <label class="pr-field"><span class="pr-lab">Logo</span><input type="file" id="pr-me-file" accept="image/jpeg,image/png,image/webp">
+                <small><strong>Standard size:</strong> a square PNG, 500 × 500 px or larger, with the logo centered and some empty space around it. A transparent background works best. Up to 5 MB. Leave empty to keep the current logo.</small>
+                <img class="pr-logo-prev" id="pr-me-prev" alt="" hidden></label>
+              <label class="pr-field"><span class="pr-lab" id="pr-me-page-l">Official page</span><input type="url" id="pr-me-url" maxlength="500" placeholder="https://www.facebook.com/…">
+                <small>Like your Facebook page. Leave as is to keep it.</small></label>
+              <p class="pr-me-mail" id="pr-me-mail"></p>
+              <p class="pr-err" id="pr-me-err" role="alert" hidden></p>
+              <div class="pr-me-btns"><button type="submit" class="btn btn-primary btn-sm" id="pr-me-send">Send for approval</button>
+                <button type="button" class="btn btn-ghost btn-sm" id="pr-me-cancel">Cancel</button></div>
+            </form>
+          </section>
           <details class="pr-ask-q pr-change" id="pr-change" hidden>
             <summary>Want to change this email?</summary>
-            <p>Sign out, then sign in with the new email. A short form opens; type this email as the old one it replaces. Once the CSC approves it, the new email works and this one stops.</p>
-            <button type="button" class="btn btn-ghost btn-sm" id="pr-change-go">Sign out and use the new email</button>
+            <p>Only your own email and your PRO's can sign in. Email the CSC with the new email. Once the CSC changes it, the new email signs in and this one stops.</p>
+            <button type="button" class="btn btn-ghost btn-sm" id="pr-change-go" hidden>Sign out</button>
           </details>
           <p class="note pr-csc" id="pr-csc" hidden>You're signed in with a CSC account. Use this form to send a student organization's event for them. It goes to Event requests for approval by Admin, the Marketing Director, the PRO coordinators or the PRO.</p>
           <form class="pr-form" id="pr-form" novalidate>
@@ -489,7 +535,7 @@
             <fieldset class="pr-when" id="pr-for" hidden>
               <legend>Sending for</legend>
               <label class="pr-field"><span class="pr-lab">Student organization <span class="req">*</span></span><input type="text" id="pr-org" maxlength="120" autocomplete="off"><small>The organization's full name, like UST Architecture Society.</small></label>
-              <label class="pr-field"><span class="pr-lab">Organization's contact email</span><input type="email" id="pr-org-contact" maxlength="200" autocomplete="off"><small>Optional. So the CSC can reach them about this event.</small></label>
+              <label class="pr-field"><span class="pr-lab">Organization's contact email <span class="req">*</span></span><input type="email" id="pr-org-contact" maxlength="200" autocomplete="off" aria-required="true"><small>So the CSC can reach them about this event.</small></label>
             </fieldset>
             <label class="pr-field"><span class="pr-lab">Event name <span class="req">*</span></span><input type="text" id="pr-title" maxlength="120" required></label>
             <label class="pr-field"><span class="pr-lab">Pubmat <span class="req">*</span></span><input type="file" id="pr-image" accept="image/jpeg,image/png,image/webp" required>
@@ -508,13 +554,14 @@
                 <label class="pr-field"><span class="pr-lab">Ends</span><input type="time" id="pr-t2" step="900"></label>
               </div>
               <label class="pr-field"><span class="pr-lab">Place <span class="req">*</span></span>
-                <input type="text" id="pr-place" maxlength="90" list="pr-places" autocomplete="off" placeholder="Start typing, or pick from the list">
+                <span class="pr-places" id="pr-places-box"><input type="text" id="pr-place" maxlength="90" list="pr-places" autocomplete="off" placeholder="Start typing, or pick from the list"></span>
                 <datalist id="pr-places">
                   <option value="Quadricentennial Pavilion"><option value="UST Grandstand and Open Field"><option value="Plaza Mayor">
                   <option value="Medicine Auditorium"><option value="Thomas Aquinas Research Complex Auditorium"><option value="Albertus Magnus Auditorium">
                   <option value="Tan Yan Kee Student Center"><option value="Main Building"><option value="Online">
                 </datalist>
                 <small>A building and room, like Albertus Magnus Building, Rm. 206. Type Online for an online event.</small></label>
+              <button type="button" class="btn btn-ghost btn-sm pr-place-add" id="pr-place-add">+ Add another place</button>
               <p class="pr-when-preview" id="pr-when-preview" aria-live="polite"><span>Shows as</span> <strong id="pr-when-text">Pick the first day and the place.</strong></p>
               <details class="pr-more">
                 <summary>Keep it up longer, or change how the date reads</summary>
@@ -702,6 +749,8 @@
         <p class="privacy-note">The details you give are used only to return items to their owners and are handled under the Data Privacy Act of 2012. <a href="#privacy">Read our Data Privacy Notice</a>.</p>
         <h2 class="h-sub lf-list-head">Items Waiting to Be Claimed</h2>
         <ul class="lf-items" id="lf-items"></ul>
+        <h3 class="lf-claimed-head" id="lf-claimed-head" hidden>Recently claimed</h3>
+        <ul class="lf-claimed" id="lf-claimed" hidden></ul>
       </div>
     </section>
 
@@ -865,6 +914,10 @@
           <input type="search" id="lc-find" placeholder="Find your college, faculty or school…" autocomplete="off"></label>
         <ul class="lc-grid" id="lc-grid"></ul>
         <p class="empty" id="lc-empty" hidden>No council matches that. Try another word.</p>
+        <a class="lc-officers" href="#promote/council">
+          <span class="lc-officers-t"><strong>Council officer?</strong> Sign in to promote your council's events and update its logo and Facebook page in this directory.</span>
+          <span class="btn btn-primary btn-sm" aria-hidden="true">Sign in</span>
+        </a>
       </div>
     </section>
 
@@ -1018,7 +1071,7 @@
         </div>
       </div>
       <div class="wrap section">
-        <p class="mx-off" id="ib-noaccess" hidden>Messages are for the Communications and Internal Affairs Committee, the Executive Board, Admin and owners. Ask the PRO to switch on Communications or Executive Board access for you in Admin → Members access.</p>
+        <p class="mx-off" id="ib-noaccess" hidden>Messages are for the Communications and Internal Affairs Committee, the Executive Board, Admin and owners. Ask the PRO to switch on Communications or Executive Board access for you in Admin → People &amp; access → Accounts &amp; roles.</p>
         <div id="ib-app" hidden>
           <div class="mx-bar">
             <div class="chips" role="group" aria-label="Show">
@@ -1260,6 +1313,7 @@
         </ul>
       </div>
     </div>
+    <div class="wrap footer-gpoa" id="footer-gpoa" hidden><img src="" alt="GPOA logo" id="footer-gpoa-img"></div>
     <div class="wrap footer-bottom">
       <p>© <span data-bind="term">A.Y. 2026-2027</span> · UST Central Student Council</p>
       <p class="footer-note">All artwork by the Office of the Public Relations Officer.</p>

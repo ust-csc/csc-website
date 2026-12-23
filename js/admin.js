@@ -63,6 +63,90 @@
     } catch (err) { photoMsg = err && err.code === "permission_denied" ? "Your account can't do this. Owners and Admin can, once the newest database rules are published." : "Couldn't reach the photo storage. Try again in a moment."; }
     photoBusy = false; rerender();
   });
+  /* ---------- Backups: the weekly copy in Drive, a copy now, and bringing one back ---------- */
+  let bkStatus, bkMsg = "", bkFile = null, bkBusy = false;
+  const BK_FOLDER = "CSC website backups";
+  const backupHtml = () => {
+    if (bkStatus === undefined && mode === "live" && window.CSC_FIRE && window.CSC_FIRE.backupStatus) {
+      bkStatus = null; window.CSC_FIRE.backupStatus().then(v => { bkStatus = v || false; rerender(); }).catch(() => { bkStatus = "error"; rerender(); });
+    }
+    const st = bkStatus, last = st && st.at ? Number(st.at) : 0, old = last && Date.now() - last > 8 * 864e5;
+    const weekly = mode !== "live" ? `<p class="bk-state">The weekly backup works on the site's own address, not in this preview copy.</p>`
+      : st === undefined || st === null ? `<p class="bk-state">Checking…</p>`
+      : st === "error" ? `<p class="bk-state is-warn">Couldn't check. Publish the newest database rules, then reload.</p>`
+      : !last ? `<p class="bk-state is-warn">Not set up yet, or it hasn't run yet. See the steps below.</p>`
+      : `<p class="bk-state${old ? " is-warn" : " is-ok"}"><strong>Last weekly backup: ${esc(when(last))}</strong>${old ? " — more than a week ago. Check that the script's schedule is still on." : ""}<br><span class="muted">${st.items ? esc(String(st.items)) + " items saved" : "Saved"}${st.photos ? ", photos too" : ""}, to the Drive folder “${esc(st.folder || BK_FOLDER)}”. The newest ${esc(String(st.kept || 12))} are kept.</span></p>`;
+    const rows = bkFile ? Object.keys(bkFile.items).filter(k => byKey[k] && canList(byKey[k])) : [];
+    return `<div class="admin-object bk">
+        <h3 class="bk-h">Weekly backup to Google Drive</h3>
+        ${weekly}
+        <p class="note">Every Sunday at about 2 AM, a copy of everything the site saved (pages, lists, settings, requests and photos) goes to the “${BK_FOLDER}” folder in the Drive of the account that runs the backup script. Member lists stay in that private folder.</p>
+        <details class="bk-how"><summary>How to set it up (once)</summary>
+          <ol>
+            <li>Sign in to Google as the account that owns the Firebase project, ideally the CSC's official UST account.</li>
+            <li>Open <a href="https://script.google.com" target="_blank" rel="noopener">script.google.com</a> → New project. Paste in <code>tools/notify.gs</code> from the website files, and replace the project settings with <code>tools/appsscript.json</code> (Project Settings → Show "appsscript.json").</li>
+            <li>Fill in the SETTINGS at the top: the approvers' emails. The backup folder and how many to keep are already filled in.</li>
+            <li>Choose <strong>setUp</strong> and press Run, then allow the permissions. This turns on the weekly backup and the approval emails.</li>
+            <li>To make a backup right away, choose <strong>backup</strong> and press Run. This page then shows the date.</li>
+          </ol>
+          <p class="note">To bring back something from a Drive backup, download the backup file from the Drive folder and use “Bring back from a backup file” below.</p>
+        </details>
+      </div>
+      <div class="admin-object bk">
+        <h3 class="bk-h">Download a backup now</h3>
+        <p>Saves everything edited in Admin to a file on this device, like before a big change or at turnover. Photos stay in the weekly backup.</p>
+        <button type="button" class="btn btn-primary btn-sm" data-act="bk-dl"${bkBusy ? " disabled" : ""}>Download backup</button>
+      </div>
+      <div class="admin-object bk">
+        <h3 class="bk-h">Bring back from a backup file</h3>
+        <p>Choose a backup file from this page or from the Drive folder. Pick what to bring back. It loads into Admin as unsaved changes, so you can check it before saving. Nothing changes on the site until you save.</p>
+        <button type="button" class="btn btn-ghost btn-sm" data-act="bk-pick"${bkBusy ? " disabled" : ""}>Choose backup file</button>
+        <input type="file" id="bk-file" accept=".json,application/json" hidden>
+        ${bkFile ? `<div class="bk-pickbox"><p><strong>${esc(bkFile.name)}</strong><br><span class="muted">Saved ${esc(bkFile.at ? when(bkFile.at) : "on an unknown date")}. ${rows.length} part${rows.length === 1 ? "" : "s"} you can bring back.</span></p>
+          ${rows.length ? `<div class="bk-rows">${rows.map(k => `<label class="admin-check"><input type="checkbox" data-bk-key="${esc(k)}" checked> ${esc(gName(byKey[k].group))} → ${esc(byKey[k].label)}${bkFile.items[k].updatedAt ? ` <span class="muted">(saved ${esc(when(bkFile.items[k].updatedAt))})</span>` : ""}</label>`).join("")}</div>
+          <div class="bk-actions"><button type="button" class="btn btn-primary btn-sm" data-act="bk-load">Load the ticked parts</button> <button type="button" class="admin-mini" data-act="bk-cancel">Cancel</button></div>` : `<p class="note">This file has nothing your account can bring back.</p>`}</div>` : ""}
+        ${bkMsg ? `<p class="bk-msg" role="status">${esc(bkMsg)}</p>` : ""}
+      </div>`;
+  };
+  const readBackup = (name, text) => {
+    const j = JSON.parse(text), items = {};
+    if (j && j.kind === "csc-website-backup" && j.shared) Object.keys(j.shared).forEach(k => { const r = j.shared[k]; if (r && typeof r === "object" && "value" in r) items[k] = r; });
+    else if (j && j.docs) Object.keys(j.docs).forEach(p => { const m = /^data\/site\/content\/([A-Za-z]+)$/.exec(p), r = j.docs[p]; if (m && r && typeof r === "object" && "value" in r) items[m[1]] = r; });
+    if (!Object.keys(items).length) throw new Error("empty");
+    return { name, at: j.at ? Date.parse(j.at) || j.at : 0, items };
+  };
+  document.addEventListener("click", e => {
+    const b = e.target.closest('#admin-editor [data-act^="bk-"]'); if (!b || bkBusy) return;
+    const act = b.dataset.act;
+    if (act === "bk-dl") {
+      const out = { kind: "csc-website-backup", version: 1, at: new Date().toISOString(), site: location.hostname, shared: {} };
+      Object.keys(shared).forEach(k => { if (byKey[k] && shared[k]) out.shared[k] = shared[k]; });
+      const n = Object.keys(out.shared).length;
+      const a = document.createElement("a"), d = new Date();
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(out, null, 1)], { type: "application/json" }));
+      a.download = `CSC website backup ${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}.json`;
+      document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+      bkMsg = n ? `Downloaded a backup of ${n} saved part${n === 1 ? "" : "s"}. Keep it somewhere safe, like the CSC's Drive.` : "Nothing has been saved in Admin yet, so the backup is empty.";
+      rerender(); return;
+    }
+    if (act === "bk-pick") { const f = $("#bk-file"); if (f) f.click(); return; }
+    if (act === "bk-cancel") { bkFile = null; bkMsg = ""; rerender(); return; }
+    if (act === "bk-load" && bkFile) {
+      const keys = [...editorEl.querySelectorAll("[data-bk-key]:checked")].map(x => x.dataset.bkKey).filter(k => byKey[k] && canList(byKey[k]));
+      if (!keys.length) { bkMsg = "Tick at least one part."; rerender(); return; }
+      keys.forEach(k => { const L = byKey[k]; work[k] = withDefaults(L, cleanValue(L, clone(bkFile.items[k].value))); });
+      bkMsg = `Loaded ${keys.length} part${keys.length === 1 ? "" : "s"} as unsaved changes: ${keys.map(k => byKey[k].label).join(", ")}. Open each one to check it, then save.`;
+      bkFile = null; rerender(); return;
+    }
+  });
+  document.addEventListener("change", async e => {
+    const inp = e.target.closest("#bk-file"); if (!inp || !inp.files.length) return;
+    const f = inp.files[0];
+    if (f.size > 25 * 1048576) { bkMsg = "That file is too big to be a website backup."; rerender(); return; }
+    try { bkFile = readBackup(f.name, await f.text()); bkMsg = ""; }
+    catch (err) { bkFile = null; bkMsg = "That file isn't a CSC website backup. Choose a file named like “CSC website backup 2026-12-21.json”."; }
+    rerender();
+  });
   const photosHtml = () => {
     if (!window.CSC_FIRE || (window.claude && typeof window.claude.use === "function")) return `<div class="admin-object"><p class="note">Photo storage is checked on the site's own address (GitHub Pages). This version keeps its photos separately.</p></div>`;
     if (!photoInfo) return `<div class="admin-object ps-card"><p>Check how many photos the site keeps and how much of the free 1 GB they use.</p>
@@ -307,22 +391,80 @@
   // a reform's own steps, or the usual four
   const RF_DEFAULT = ["Proposed", "Under review", "Approved", "Implemented"];
   const rfStagesOf = it => { const a = (Array.isArray(it && it.stages) ? it.stages : []).map(x => String(x || "").trim()).filter(x => x && x !== "Not adopted"); return a.length ? [...new Set(a)] : RF_DEFAULT; };
+  const HOME_BLOCKS = [["cover", "Cover picture"], ["video", "Home video"], ["help", "What can we help you with?"], ["trace", "Tiger Trace"], ["latest", "In the loop (latest)"], ["writings", "From the council's desk"], ["listen", "Listen / podcast"]];
+  const MENU_PAGES = [["services", "Student Services"], ["updates", "Updates"], ["latest", "Latest"], ["events", "Events"], ["reforms", "Reforms"], ["tiger-trace", "Tiger Trace"], ["downloads", "Downloads"], ["faqs", "FAQs"], ["council", "The Council"]];
+  const orderOf = (items, v) => { const keys = items.map(x => x[0]), have = (Array.isArray(v) ? v : []).filter(k => keys.includes(k)); return [...new Set([...have, ...keys])]; };
   const LISTS = [
     /* ---- Access (owners only) ---- */
     { key: "approvals", group: "Approvals", label: "Waiting for approval", kind: "approvals", adminOnly: true,
-      intro: "Everything that needs a yes before it goes live: changes that Marketing, Communications and Promoted events staff saved, and events that local student councils and student organizations sent from Promote Your Event. Only the PRO, a PRO coordinator (Admin) or an owner approves here. Check each one, then approve to publish it, or decline with a note they can see.",
+      intro: "Everything that needs a yes before it goes live: changes that Marketing and Communications staff saved, and events that local student councils and student organizations sent from Promote Your Event. Only the PRO, a PRO coordinator (Admin) or an owner approves here. Check each one, then approve to publish it, or decline with a note they can see.",
       fromData: () => ({}), toContent: () => ({}), fields: [] },
-    { key: "access", group: "Access", label: "Members access", kind: "access",
-      intro: "Who can open the Members Hub and which parts of Admin they can use. Owners and Admin access see this tab.",
+    { key: "endorse", group: "Approvals", label: "To endorse", kind: "endorse", dirOnly: true,
+      intro: "Changes your committee's members sent. Check each one and endorse it, or leave a note. Everything still goes live only once the PRO or a PRO coordinator approves it.",
+      fromData: () => ({}), toContent: () => ({}), fields: [] },
+    { key: "mine", group: "Approvals", label: "My changes", kind: "mine", staffOnly: true,
+      intro: "Everything you sent for approval: what's waiting, what was approved and by whom, and what wasn't approved, with the note.",
+      fromData: () => ({}), toContent: () => ({}), fields: [] },
+    { key: "history", group: "Approvals", label: "Change history", kind: "history", adminOnly: true,
+      intro: "Every change that went live or was declined: who sent it, who endorsed it and who approved it. Changes the PRO and coordinators publish themselves show as published directly.",
+      fromData: () => ({}), toContent: () => ({}), fields: [] },
+    { key: "access", group: "Access", label: "Accounts & roles", kind: "access",
+      intro: "Everyone who can sign in to the Members Hub, and what each person can do in Admin. Only owners and people with Admin access see this tab.",
       fromData: () => { const A = D.members.auth || {}, M = D.members.admin || {};
-        return { members: clone(A.allowlistSha256 || []), admins: clone(M.adminSha256 || []), marketing: clone(M.marketingSha256 || []), comms: clone(M.commsSha256 || []), promo: clone(M.promoSha256 || []), eb: clone(M.ebSha256 || []), office: clone(A.officeSha256 || []), owners: clone(M.ownerSha256 || []) }; },
-      toContent: v => ({ "members.auth.allowlistSha256": v.members, "members.auth.oproSha256": [], "members.admin.adminSha256": v.admins, "members.admin.marketingSha256": v.marketing, "members.admin.commsSha256": v.comms, "members.admin.promoSha256": v.promo || [], "members.admin.ebSha256": v.eb || [], "members.auth.officeSha256": v.office, "members.admin.ownerSha256": v.owners }),
+        return { members: clone(A.allowlistSha256 || []), admins: clone(M.adminSha256 || []), marketing: [...new Set([...(M.marketingSha256 || []), ...(M.promoSha256 || [])])], comms: clone(M.commsSha256 || []), mkdir: clone(M.mkdirSha256 || []), commsdir: clone(M.commsdirSha256 || []), reviewedTerm: String((D.members || {}).accessReviewed || ""), promo: [], eb: clone(M.ebSha256 || []), office: clone(A.officeSha256 || []), owners: clone(M.ownerSha256 || []) }; },
+      toContent: v => ({ "members.auth.allowlistSha256": v.members, "members.auth.oproSha256": [], "members.admin.adminSha256": v.admins, "members.admin.marketingSha256": v.marketing, "members.admin.commsSha256": v.comms, "members.admin.promoSha256": [], "members.admin.mkdirSha256": v.mkdir || [], "members.admin.commsdirSha256": v.commsdir || [], "members.accessReviewed": v.reviewedTerm || "", "members.admin.ebSha256": v.eb || [], "members.auth.officeSha256": v.office, "members.admin.ownerSha256": v.owners }),
       fields: [] },
     /* ---- Home ---- */
-    { key: "home", group: "Home", path: "home", label: "Moving band & cover", kind: "object",
+    { key: "look", group: "Customize", path: "look", label: "Look of the site", kind: "object",
+      intro: "How the whole site looks and moves. Every change applies to everyone once approved. Default is the site's usual look.",
+      fromData: (X = D) => { const L = X.look || {}, H = X.home || {}; const pick = (k, hk) => L[k] !== undefined && L[k] !== "" ? L[k] : (H[hk || k] || "");
+        return { style: pick("style", "look") === "timeless" ? "timeless" : "", fontHead: pick("fontHead"), fontBody: pick("fontBody"), textSize: pick("textSize"), motion: pick("motion"),
+          tigerWalk: (L.tigerWalk === false || (L.tigerWalk === undefined && H.tigerWalk === false)) ? "off" : "", tigerSpeed: pick("tigerSpeed"),
+          ownFont: L.ownFont || "", ownFontName: L.ownFontName || "",
+          mainColor: L.mainColor || "", accentColor: L.accentColor || "", headerLogo: L.headerLogo || "", tabIcon: L.tabIcon || "",
+          heroBg: L.heroBg || "", heroPhoto: L.heroPhoto || "", homeOrder: clone(L.homeOrder || []), menuOrder: clone(L.menuOrder || []), menuLinks: clone(L.menuLinks || []),
+          lineSpacing: L.lineSpacing || "", textAlign: L.textAlign || "", darkMode: L.darkMode || "", bgLogo: L.bgLogo || "" }; },
+      toContent: v => ({ look: { style: v.style === "timeless" ? "timeless" : "", fontHead: ["classic", "book", "simple", "own"].includes(v.fontHead) ? v.fontHead : "",
+        fontBody: ["book", "easy", "own"].includes(v.fontBody) ? v.fontBody : "", textSize: v.textSize === "larger" ? "larger" : "", motion: v.motion === "calm" ? "calm" : "",
+        tigerWalk: v.tigerWalk !== "off", tigerSpeed: ["slow", "fast"].includes(v.tigerSpeed) ? v.tigerSpeed : "",
+        ownFont: v.ownFont || "", ownFontName: String(v.ownFontName || "").slice(0, 60),
+        mainColor: v.mainColor || "", accentColor: v.accentColor || "", headerLogo: ["gpoa", "both"].includes(v.headerLogo) ? v.headerLogo : "", tabIcon: v.tabIcon || "",
+        heroBg: ["plain", "photo"].includes(v.heroBg) ? v.heroBg : "", heroPhoto: v.heroPhoto || "", homeOrder: v.homeOrder || [], menuOrder: v.menuOrder || [], menuLinks: (v.menuLinks || []).slice(0, 3),
+        lineSpacing: v.lineSpacing === "open" ? "open" : "", textAlign: v.textAlign === "left" ? "left" : "", darkMode: v.darkMode === "off" ? "off" : "", bgLogo: v.bgLogo === "crest" ? "crest" : "" } }),
+      sections: true,
+      fields: [
+        { k: "styleHead", type: "heading", label: "Style and fonts", sum: "Style, fonts for headings and text, your own font" },
+        { k: "style", label: "Style", type: "select", values: [["", "Default"], ["timeless", "Timeless"]], hint: "Timeless gives buttons and cards squarer corners, lighter shadows and one plain card style. Colors, fonts and pictures stay the same." },
+        { k: "fontHead", label: "Font for headings", type: "select", values: [["", "Default (Bricolage Grotesque)"], ["classic", "Classic serif (Fraunces)"], ["book", "Book serif (Source Serif)"], ["simple", "Simple (Inter)"], ["own", "Our own font (uploaded below)"]], hint: "Used for page titles, headings and the council's name." },
+        { k: "fontBody", label: "Font for text", type: "select", values: [["", "Default (Inter)"], ["book", "Book serif (Source Serif)"], ["easy", "Easy to read (Atkinson Hyperlegible)"], ["own", "Our own font (uploaded below)"]], hint: "Used for paragraphs, buttons and forms. Easy to read was made for readers with low vision." },
+        { k: "ownFont", label: "Our own font", type: "font", hint: "Upload a font file (WOFF2, WOFF, TTF or OTF, under 700 KB), like OPRO's brand font, then choose Our own font above for headings, text or both. Use only a font the council has the right to use on a website." },
+        { k: "ownFontName", label: "Font name", hint: "For your reference, like the font's name. Filled in from the file." },
+        { k: "colorHead", type: "heading", label: "Colors and logo", sum: "Main and accent colors, header logo, faded logo, tab icon", hint: "Leave a color on Default to keep the crest's navy and gold." },
+        { k: "mainColor", label: "Main color", type: "color", def: "#050342", hint: "Used for the header, buttons, headings and dark sections. Default is the crest's navy. Pick a dark color so white text stays readable." },
+        { k: "accentColor", label: "Accent color", type: "color", def: "#F8BC01", hint: "Used for highlights, the moving band and gold buttons. Default is the crest's gold." },
+        { k: "headerLogo", label: "Logo in the header", type: "select", values: [["", "Council crest"], ["gpoa", "GPOA logo"], ["both", "Both, side by side"]], hint: "The GPOA logo is the one set in Term & GPOA." },
+        { k: "bgLogo", label: "Faded logo behind headings", type: "select", values: [["", "The GPOA logo (the council crest if there's none)"], ["crest", "Always the council crest"]], hint: "Shown faintly behind page headings, in the footer and at the top of the home page. Upload the term's GPOA logo once in The Council page → Term & GPOA and it changes on every page." },
+        { k: "tabIcon", label: "Browser tab icon", type: "image", shape: "logo", hint: "The small picture on the browser tab and on phone home screens. A square logo works best. Leave empty for the crest." },
+        { k: "heroHead", type: "heading", label: "Top of the home page", sum: "Navy, plain or a picture behind the heading" },
+        { k: "heroBg", label: "Background", type: "select", values: [["", "Navy with the faded crest"], ["plain", "Plain, no crest"], ["photo", "A picture"]], hint: "The heading and buttons stay on top of it." },
+        { k: "heroPhoto", label: "Background picture", type: "image", shape: "cover", hint: "Used when Background is A picture. It's darkened so the white heading stays readable. OPRO's own photos or art only." },
+        { k: "orderHead", type: "heading", label: "Order and menu", sum: "Home page sections, menu order, extra links", hint: "Move things up or down. The top of the home page always stays first." },
+        { k: "homeOrder", label: "Home page sections", type: "order", items: HOME_BLOCKS },
+        { k: "menuOrder", label: "Menu", type: "order", items: MENU_PAGES },
+        { k: "menuLinks", label: "Extra menu links", type: "links", hint: "Up to 3 links to other sites, added at the end of the menu and opened in a new tab. One per line, written as Name | https://link" },
+        { k: "readHead", type: "heading", label: "Reading and motion", sum: "Text size, line spacing, paragraphs, dark mode, motion" },
+        { k: "lineSpacing", label: "Line spacing", type: "select", values: [["", "Default"], ["open", "More open"]], hint: "More open adds space between lines in long paragraphs." },
+        { k: "textAlign", label: "Long paragraphs", type: "select", values: [["", "Default (justified)"], ["left", "Left-aligned"]], hint: "Left-aligned avoids stretched gaps between words on phones." },
+        { k: "darkMode", label: "Dark mode", type: "select", values: [["", "Visitors can switch it on"], ["off", "Always light"]], hint: "Always light hides the moon button." },
+        { k: "textSize", label: "Text size", type: "select", values: [["", "Default"], ["larger", "Larger"]], hint: "Larger makes all text and spacing about an eighth bigger." },
+        { k: "motion", label: "Motion", type: "select", values: [["", "Default"], ["calm", "Calm"]], hint: "Calm turns off fading and sliding as pages and cards appear. The moving band and the tiger walk have their own settings." },
+        { k: "tigerHead", type: "heading", label: "Tiger walk", sum: "On or off, and its speed", hint: "The gold paw prints at the top of the home page." },
+        { k: "tigerWalk", label: "Tiger walk at the top of the home page", type: "select", values: [["", "On"], ["off", "Off"]], hint: "Gold paw prints follow the mouse or a finger, and a tiger walks across by itself when no one touches the page." },
+        { k: "tigerSpeed", label: "Tiger walk speed", type: "select", values: [["", "Normal"], ["slow", "Slow"], ["fast", "Fast"]] }] },
+    { key: "home", roles: ["marketing"], group: "Home", path: "home", label: "Moving band & cover", kind: "object",
       intro: "The gold band of phrases that scrolls under the top of the home page, and the cover picture below it with its words.",
-      fromData: (X = D) => { const H = X.home || {}; return { marquee: clone(H.marquee || []), coverImage: H.coverImage || "", coverImageAlt: H.coverImageAlt || "", coverWords: H.coverWords || "", coverWordsLatin: H.coverWordsLatin === true ? true : undefined, video: H.video || "", videoTitle: H.videoTitle || "", videoText: H.videoText || "", videoPlay: H.videoPlay || "", tigerWalk: H.tigerWalk === false ? "off" : "", tigerSpeed: H.tigerSpeed || "" }; },
-      toContent: v => ({ home: { marquee: v.marquee || [], coverImage: v.coverImage || "", coverImageAlt: v.coverImageAlt || "", coverWords: v.coverWords || "", coverWordsLatin: v.coverWordsLatin === true, video: String(v.video || "").trim(), videoTitle: v.videoTitle || "", videoText: v.videoText || "", videoPlay: v.videoPlay === "link" ? "link" : "", tigerWalk: v.tigerWalk !== "off", tigerSpeed: ["slow", "fast"].includes(v.tigerSpeed) ? v.tigerSpeed : "" } }),
+      fromData: (X = D) => { const H = X.home || {}; return { marquee: clone(H.marquee || []), coverImage: H.coverImage || "", coverImageAlt: H.coverImageAlt || "", coverWords: H.coverWords || "", coverWordsLatin: H.coverWordsLatin === true ? true : undefined, video: H.video || "", videoTitle: H.videoTitle || "", videoText: H.videoText || "", videoPlay: H.videoPlay || "" }; },
+      toContent: v => ({ home: { marquee: v.marquee || [], coverImage: v.coverImage || "", coverImageAlt: v.coverImageAlt || "", coverWords: v.coverWords || "", coverWordsLatin: v.coverWordsLatin === true, video: String(v.video || "").trim(), videoTitle: v.videoTitle || "", videoText: v.videoText || "", videoPlay: v.videoPlay === "link" ? "link" : "" } }),
       fields: [
         { k: "marquee", label: "Moving band phrases", type: "lines", hint: "One phrase per line. They scroll in this order, separated by ✦. Leave empty to hide the band." },
         { k: "coverImage", label: "Cover picture", type: "image", shape: "cover", hint: "A wide picture works best, about 1700 × 630. OPRO's own art only." },
@@ -332,10 +474,8 @@
         { k: "video", label: "Home video link", hint: "Optional. A YouTube, Facebook, Vimeo or Google Drive video shown under the cover. Leave empty to hide." },
         { k: "videoTitle", label: "Video heading", hint: "Like Beyond the Arch: the aftermovie." },
         { k: "videoPlay", label: "How the video opens", type: "select", values: [["", "Play on the site"], ["link", "Open in a new tab"]] },
-        { k: "videoText", label: "Video description", type: "textarea", rows: 2, hint: "Optional line under the heading." },
-        { k: "tigerWalk", label: "Tiger walk at the top of the home page", type: "select", values: [["", "On"], ["off", "Off"]], hint: "Gold paw prints follow the mouse or a finger, and a tiger walks across by itself when no one touches the page." },
-        { k: "tigerSpeed", label: "Tiger walk speed", type: "select", values: [["", "Normal"], ["slow", "Slow"], ["fast", "Fast"]] }] },
-    { key: "seasons", group: "Home", path: "seasons", label: "Seasons and events", noun: "season or event", kind: "list",
+        { k: "videoText", label: "Video description", type: "textarea", rows: 2, hint: "Optional line under the heading." }] },
+    { key: "seasons", roles: ["marketing"], group: "Customize", path: "seasons", label: "Seasons and events", noun: "season or event", kind: "list",
       intro: "Dress up the site for Paskuhan, Roarientation, Baccalaureate Mass or an event. It turns on by itself on the dates you set and goes back to normal after. Fill in only what you have: anything left empty keeps the normal site. Use OPRO's own artwork.",
       title: it => it.name, meta: it => it.onNow ? "On now (turned on by hand)" : it.start && it.end ? `${it.start} to ${it.end}${seasonOn(it) ? " · on now" : ""}` : "No dates yet",
       fromData: (X = D) => clone(X.seasons || [
@@ -355,17 +495,17 @@
         { k: "studio", label: "Colors", type: "studio" },
         ...["btn", "btnText", "label", "heroBg", "band", "bandText", "noticeBg", "noticeFg", "pawColor"].map(k => ({ k, type: "color", hide: true })),
         { k: "h-art", label: "Artwork", type: "heading", hint: "PNG with a see-through background works best for the hat, home artwork and paw mark." },
-        { k: "hat", label: "Logo hat", type: "image", shape: "logo", hint: "Sits tilted on the crest's top corner in the header." },
+        { k: "hat", label: "Logo hat", type: "image", shape: "logo", std: false, hint: "Sits tilted on the crest's top corner in the header." },
         { k: "art", label: "Home artwork", type: "image", shape: "art", hint: "Takes the place of the faded crest at the top of the home page." },
         { k: "cover", label: "Cover pubmat", type: "image", shape: "cover", hint: "Replaces the home cover picture, about 1700 × 630." },
-        { k: "pawMark", label: "Paw mark", type: "image", shape: "logo", hint: "The tiger's prints use this instead of the paw." },
+        { k: "pawMark", label: "Paw mark", type: "image", shape: "logo", std: false, hint: "The tiger's prints use this instead of the paw." },
         { k: "footer", label: "Footer strip", type: "image", shape: "cover", hint: "Optional, like sponsors or partners." },
         { k: "h-words", label: "Words", type: "heading" },
         { k: "lines", label: "Moving band lines", type: "lines", hint: "One per line. Leave empty to keep the usual phrases." },
         { k: "message", label: "Notice at the top", type: "textarea", rows: 2, hint: "Like the schedule. Leave empty for no notice." },
         { k: "link", label: "Notice link", hint: "Optional: the post's link, like #updates/paskuhan-2026 or https://www.facebook.com/…" }] },
     /* ---- Contact & links ---- */
-    { key: "contact", group: "Contact & links", label: "Contact details", kind: "object",
+    { key: "contact", roles: ["comms"], group: "Contact & links", label: "Contact details", kind: "object",
       intro: "The main email, office address and the line above the office directory. They show in the footer, the Council Directory and the site's search.",
       fromData: (X = D) => { const C = X.contact || {}; return { main: C.main || "", location: C.location || "", lead: C.lead || "", hashtags: clone(X.hashtags || []) }; },
       toContent: v => ({ "contact.main": String(v.main || "").trim(), "contact.location": v.location || "", "contact.lead": v.lead || "", hashtags: v.hashtags || [] }),
@@ -374,20 +514,20 @@
         { k: "location", label: "Office address", req: 1, hint: "Shown in the footer and opens Google Maps, like Rm. 201, Tan Yan Kee Student Center, UST, España Boulevard, Sampaloc, Manila." },
         { k: "lead", label: "Line above the office directory", type: "textarea", rows: 2 },
         { k: "hashtags", label: "Hashtags", type: "lines", hint: "One per line, like #USTCSC2627. Shown in the footer." }] },
-    { key: "social", group: "Contact & links", path: "social", label: "Social media", noun: "account", kind: "list",
+    { key: "social", roles: ["comms"], group: "Contact & links", path: "social", label: "Social media", noun: "account", kind: "list",
       intro: "The social media buttons in the footer. Facebook, Instagram, X, Threads, TikTok and YouTube get their own logo.",
       title: it => it.name, meta: it => it.handle,
       fields: [
         { k: "name", label: "Network", type: "select", options: ["Facebook", "Instagram", "X", "Threads", "TikTok", "YouTube", "LinkedIn", "Other"], req: 1 },
         { k: "handle", label: "Account name", req: 1, hint: "Like @ust.csc." },
         { k: "url", label: "Link", type: "url", req: 1, hint: "The full https:// address of the page." }] },
-    { key: "offices", group: "Contact & links", path: "contact.offices", label: "Office emails", noun: "office", kind: "list",
+    { key: "offices", roles: ["comms"], group: "Contact & links", path: "contact.offices", label: "Office emails", noun: "office", kind: "list",
       intro: "Every office's emails in the Council Directory. Update these when an office changes its email.",
       title: it => it.office, meta: it => (it.lines || []).map(l => l.email).join(" · "),
       fields: [
         { k: "office", label: "Office", req: 1, hint: "Like Office of the Secretary." },
         { k: "lines", label: "Emails", type: "emails", req: 1 }] },
-    { key: "lsc", group: "Contact & links", path: "lscDirectory", label: "Local Student Councils", noun: "council", kind: "list",
+    { key: "lsc", group: "Directory", path: "lscDirectory", label: "Local Student Councils", noun: "council", kind: "list",
       intro: "The local student councils on the Local Student Councils page: name, logo, email and Facebook page. The email is also what each council signs in with on Promote Your Event.",
       title: it => it.name, meta: it => it.email,
       fromData: (X = D) => clone((X.lscDirectory || []).map(c => Object.assign({}, c, { logo: c.logo || (X.lscLogos || {})[c.name] || "" }))),
@@ -412,6 +552,9 @@
         { k: "url", label: "Messenger link", type: "url", req: 1, hint: "Like https://m.me/USTCSC (m.me/ plus the Facebook Page's username)." },
         { k: "label", label: "Button text", hint: "Like Chat with us." },
         { k: "hours", label: "When you reply", hint: "Shown next to the button, like Messages are answered on school days, 8 AM to 5 PM." }] },
+    { key: "backup", group: "Backups", label: "Backups", kind: "backup", adminOnly: true,
+      intro: "Copies of everything edited in Admin, so nothing is lost if something is deleted by mistake.",
+      fromData: () => ({}), toContent: () => ({}), fields: [] },
     { key: "photos", group: "Contact & links", label: "Photo storage", kind: "photos",
       intro: "How much of the site's free photo space is used, and a clean-up for photos no post uses any more.",
       fromData: () => ({}), toContent: () => ({}), fields: [] },
@@ -419,12 +562,12 @@
       intro: "Students' messages to the Communications and Internal Affairs Committee. At the end of each academic year, save a copy for Google Drive, then delete the conversations marked done, to keep the free space for photos.",
       fromData: () => ({}), toContent: () => ({}), fields: [] },
     /* ---- Page text ---- */
-    { key: "texts", group: "Text", label: "Page text & Filipino", kind: "texts",
+    { key: "texts", group: "Customize", label: "Page text & Filipino", kind: "texts",
       intro: "Change the site's fixed text, like headings, buttons and notes, in English and Filipino. Click Edit text on the site to change it right on the page, or edit what you've changed below.",
       fromData: (X = D) => clone(X.texts && typeof X.texts === "object" ? X.texts : { en: {}, fil: {} }),
       toContent: v => ({ texts: v && typeof v === "object" ? v : { en: {}, fil: {} } }), fields: [] },
     /* ---- Council ---- */
-    { key: "hide", group: "Text", label: "Show or hide", kind: "object",
+    { key: "hide", group: "Customize", label: "Show or hide", kind: "object", checklist: true, sections: true, badge: "hidden",
       intro: "Hide whole pages or parts of a page from visitors without deleting anything. A hidden page leaves the menu, the footer and search, and visitors who open its link land on the home page. Signed-in staff can still open it, with a note. Untick to bring it back.",
       fromData: (X = D) => { const h = X.hide || {}, o = {}; (h.pages || []).forEach(k => { o["p_" + k] = true; }); (h.sections || []).forEach(k => { o["s_" + k] = true; }); return o; },
       toContent: v => { const H = window.CSC_HIDE_DEF || { PAGES: [], SECTIONS: [] };
@@ -436,15 +579,16 @@
             ...list.map(([k, label]) => ({ k: "s_" + k, label, type: "check" }))])]; })() },
     { key: "site", group: "Council", label: "Term & GPOA", kind: "object",
       intro: "The academic year, the term's GPOA, and the council's mission and vision. These appear on the home page, The council page and the footer. To track how far the GPOA is, use GPOA progress, the next tab.",
-      fromData: (X = D) => ({ term: X.term || "", tagline: X.tagline || "", motto: (X.about.gpoa || {}).motto || "", pillars: clone((X.about.gpoa || {}).pillars || []),
+      fromData: (X = D) => ({ term: X.term || "", tagline: X.tagline || "", motto: (X.about.gpoa || {}).motto || "", gpoaLogo: (X.about.gpoa || {}).logo || "", pillars: clone((X.about.gpoa || {}).pillars || []),
         paragraphs: clone((X.about.gpoa || {}).paragraphs || []), mission: X.about.mission || "", vision: X.about.vision || "", ebAbout: X.about.ebAbout || "", cbAbout: X.about.cbAbout || "",
         councilPhoto: X.councilPhoto || "", councilPhotoAlt: X.councilPhotoAlt || "" }),
       toContent: v => ({ term: v.term, tagline: v.tagline, "about.mission": v.mission, "about.vision": v.vision, "about.ebAbout": v.ebAbout || "", "about.cbAbout": v.cbAbout || "",
-        "about.gpoa": { motto: v.motto, pillars: v.pillars || [], paragraphs: v.paragraphs || [] },
+        "about.gpoa": { logo: v.gpoaLogo || "", motto: v.motto, pillars: v.pillars || [], paragraphs: v.paragraphs || [] },
         councilPhoto: v.councilPhoto || "", councilPhotoAlt: v.councilPhotoAlt || "" }),
       fields: [
         { k: "term", label: "Academic year", req: 1, hint: "Written like A.Y. 2026-2027." },
         { k: "tagline", label: "Tagline", hint: "A short line used around the site. Often the same as the GPOA motto." },
+        { k: "gpoaLogo", label: "GPOA logo", type: "image", shape: "art", hint: "The term's GPOA logo. It shows above the motto on The Council page, and faintly behind headings, in the footer and at the top of the home page on every page. A PNG with a see-through background looks best. Leave empty and the council crest is used instead." },
         { k: "motto", label: "GPOA motto", req: 1 },
         { k: "pillars", label: "GPOA pillars", type: "lines", hint: "One per line, like Competence." },
         { k: "paragraphs", label: "About the GPOA", type: "paras", hint: "Leave a blank line between paragraphs." },
@@ -497,7 +641,7 @@
         { k: "centralBoard", label: "Central Board", type: "people" },
         { k: "gpoaItems", label: "GPOA results", type: "lines", hint: "The term's GPOA progress, kept by Start a new term. One per line: Status | Pillar | Project, like Done | Competence | Ningning or Ongoing 60% | Compassion | Library drive." }] },
     /* ---- Posts ---- */
-    { key: "posts", group: "Posts", path: "posts", label: "Projects, events & campaigns", noun: "post", kind: "list", addTop: true,
+    { key: "posts", roles: ["marketing"], group: "Posts", path: "posts", label: "Projects, events & campaigns", noun: "post", kind: "list", addTop: true,
       intro: "Projects and events on the Updates page. Events also appear on the Events page, and the next one from today shows as Coming up. Each post opens on its own page with its photos. Announcements have their own section. To refer a student organization's event for Events around campus, use Promote Your Event (Events → Want your event featured?).",
       title: it => it.title, meta: it => [it.type, it.date && it.endDate && it.endDate !== it.date ? `${it.date} to ${it.endDate}` : it.date].filter(Boolean).join(" · "),
       fields: [
@@ -545,6 +689,13 @@
           hint: "Each local student council gets its own button on the Events page; student organizations share one. Filled in when a council's request is approved." },
         { k: "org", label: "Organization name", hint: "For a student organization's event, like UST Debate Society. Shown on the poster." },
         { k: "hidden", label: "Hide this promo", type: "check", hint: "Takes it off the strip without deleting it." }] },
+    { key: "orgDir", roles: ["marketing"], group: "Directory", path: "orgDir", label: "Student organizations", noun: "organization", kind: "list", clearAll: true,
+      intro: "This term's recognized student organizations: name, logo and official page. An organization's logo shows on its events in Events around campus and the Events spotlight. Approving an organization's registration or directory update adds or changes it here. The list of recognized organizations is different each term, so clear it at the start of the new term.",
+      title: it => it.name, meta: it => it.page ? it.page.replace(/^https:\/\/(www\.)?/i, "").slice(0, 60) : "",
+      fields: [
+        { k: "name", label: "Organization's full name", req: 1, hint: "Spelled the same way it signs its event requests." },
+        { k: "logo", label: "Logo", type: "image", shape: "logo" },
+        { k: "page", label: "Official page", type: "url", hint: "https://… like its Facebook page." }] },
     { key: "promoAsk", group: "Promos", label: "Feature requests", kind: "object",
       intro: "The \"Want your event featured?\" box under Events around campus. Local student councils and registered student organizations sign in on Promote Your Event to send their events.",
       fromData: (X = D) => ({ orgForm: ((X.promoAsk || {}).orgForm) || "", helpEmail: ((X.promoAsk || {}).helpEmail) || "", spotSize: String((X.promoAsk || {}).spotSize || "5"), spotEvery: (X.promoAsk || {}).spotEvery || "day" }),
@@ -556,12 +707,12 @@
         { k: "spotEvery", label: "Events spotlight: new batch every", type: "select", values: [["day", "Day"], ["3days", "3 days"], ["week", "Week"]],
           hint: "When more events are marked than fit, the next batch shows after this long, so every event gets its turn." }] },
     { key: "promoRequests", group: "Promos", label: "Event requests", kind: "requests",
-      intro: "Events that local student councils sent, and student organizations' events that Marketing staff referred. Promoted events staff can check them here; approving or declining happens in Approvals → Waiting for approval, by the PRO, a PRO coordinator (Admin) or an owner.",
+      intro: "Events that local student councils sent, and student organizations' events that Marketing staff referred. Marketing staff check each one and endorse it for approval. Only the PRO, a PRO coordinator (Admin) or an owner approves or declines it, in Approvals → Waiting for approval.",
       fromData: () => ({}), toContent: () => ({}), fields: [] },
-    { key: "orgs", group: "Promos", label: "Organizations and emails", kind: "orgs",
+    { key: "orgs", roles: ["promo", "marketing"], group: "Directory", label: "Sign-in emails", kind: "orgs",
       intro: "The emails that can sign in on Promote Your Event besides each council's CSC Directory email: student organizations (more than one email each is fine) and council officers' UST emails. Also the asks to register or change an email. Approved organizations change every academic year: remove last year's and add this year's. Organization emails stay private; only Admin and Promoted events access see them.",
       fromData: () => ({}), toContent: () => ({}), fields: [] },
-    { key: "announcements", group: "Posts", path: "announcements", label: "Announcements", noun: "announcement", kind: "list", addTop: true,
+    { key: "announcements", roles: ["comms"], group: "Posts", path: "announcements", label: "Announcements", noun: "announcement", kind: "list", addTop: true,
       intro: "Announcements on the Updates page, under All and Announcements. Each opens on its own page with its photos. For class suspensions and other official notices, use Advisories.",
       toContent: v => ({ announcements: (v || []).map(x => Object.assign({}, x, { type: "Announcement" })) }),
       title: it => it.title, meta: it => it.date || "",
@@ -585,7 +736,7 @@
         { k: "docs", label: "Documentation links", type: "lines", hint: "Optional. Links to the full documentation on social media, like the Facebook album or the Instagram post. One link per line, up to 4. Each shows as a button on the post with the network's logo." },
         { k: "links", label: "More links", type: "links", hint: "Optional. Other postings about this, like the mechanics, registration, photo album or a related post on this site. One per line, written as Label | link, up to 8. They show as buttons under the story." },
       ] },
-    { key: "advisories", group: "Posts", path: "advisories", label: "Advisories", noun: "advisory", kind: "list", addTop: true,
+    { key: "advisories", roles: ["comms"], group: "Posts", path: "advisories", label: "Advisories", noun: "advisory", kind: "list", addTop: true,
       intro: "The advisory repository on the Updates page: class suspensions, schedule changes and other official advisories. Newest first; pinned ones stay on top.",
       title: it => it.title, meta: it => [it.pinned ? "Pinned" : "", it.number, it.category, it.date].filter(Boolean).join(" · "),
       fields: [
@@ -600,7 +751,7 @@
         { k: "imageAlt", label: "Describe the pubmat", hint: "For screen readers, like Advisory card announcing online classes." },
         { k: "pinned", label: "Pin to the top", type: "check", hint: "Keeps this advisory first in the list, for ones still in effect." },
       ] },
-    { key: "writings", group: "Posts", path: "writings", label: "Latest Writing", noun: "piece", kind: "list", addTop: true,
+    { key: "writings", roles: ["comms"], group: "Posts", path: "writings", label: "Latest Writing", noun: "piece", kind: "list", addTop: true,
       intro: "Statements, articles, essays and open letters on the Latest page. The newest also appears on the home page.",
       title: it => it.title, meta: it => [it.kind, it.date].filter(Boolean).join(" · "),
       fields: [
@@ -616,7 +767,7 @@
         { k: "imageAlt", label: "Describe the cover image" },
         { k: "id", label: "Web address", hint: "The end of the link, like ningning-statement. Filled in from the title if left empty." },
       ] },
-    { key: "latest", group: "Posts", path: "latest", label: "Home stories", noun: "story", kind: "list",
+    { key: "latest", roles: ["marketing"], group: "Posts", path: "latest", label: "Home stories", noun: "story", kind: "list",
       intro: "The cards under “In the loop, on campus” on the home page. Each one leads to a page of this site or to another website.",
       title: it => it.title, meta: it => it.tag,
       fields: [
@@ -625,7 +776,7 @@
         { k: "text", label: "Short text", type: "textarea" },
         { k: "url", label: "Where it goes", type: "url", req: 1, hint: "A page of this site like #grievance, #updates or #tiger-trace, or a full https:// link to another website (opens in a new tab)." },
         { k: "linkText", label: "Button text", hint: "Like Go to the Grievance Desk. Leave empty for Learn more." }] },
-    { key: "reforms", group: "Posts", path: "reforms", label: "Reforms", noun: "reform", kind: "list", addTop: true,
+    { key: "reforms", roles: ["admins"], group: "Posts", path: "reforms", label: "Reforms", noun: "reform", kind: "list", addTop: true,
       intro: "The Reforms page: policy changes the council is pushing for, and where each one stands. Each reform has its own stages (a constitution revision goes through different stages from a policy request). Move its current stage as it goes, and add a line to Progress each time something happens.",
       title: it => it.title, meta: it => [it.status || rfStagesOf(it)[0], it.area].filter(Boolean).join(" · "),
       fields: [
@@ -643,7 +794,7 @@
         { k: "updates", label: "Progress", type: "lines", hint: "One line per step, newest anywhere: date | what happened, like 2026-12-02 | Presented to the Office for Student Affairs. Shown as a timeline when the reform is opened." },
         { k: "links", label: "More links", type: "links", hint: "Optional. The position paper, a survey, a related post or the memo. One per line, written as Label | link, up to 8." },
       ] },
-    { key: "tigerTrace", group: "Posts", path: "tigerTrace", label: "Tiger Trace", noun: "issue", kind: "list", addTop: true,
+    { key: "tigerTrace", roles: ["comms"], group: "Posts", path: "tigerTrace", label: "Tiger Trace", noun: "issue", kind: "list", addTop: true,
       intro: "One issue per month. The newest month shows as the latest issue.",
       title: it => it.title, meta: it => [it.issue ? "No. " + it.issue : "", it.month].filter(Boolean).join(" · "),
       fields: [
@@ -730,12 +881,21 @@
         { k: "id", label: "Web address", hint: "The end of the link, like partners. Filled in from the title if left empty." }] },
     { key: "found", group: "Services", path: "studentServices.foundItems", label: "Lost & found", noun: "found item", kind: "list", addTop: true,
       intro: "Items waiting to be claimed, shown on the Lost and Found page. Leave out details only the owner should know.",
-      title: it => it.item, meta: it => it.date,
+      title: it => it.item, meta: it => it.claimed ? "Claimed" + (it.claimedDate ? " " + it.claimedDate : "") : it.date,
       fields: [
         { k: "item", label: "Item", req: 1 },
         { k: "where", label: "Where it was found", req: 1 },
-        { k: "date", label: "Date found", type: "date" }] }
+        { k: "date", label: "Date found", type: "date" },
+        { k: "photo", label: "Photo (optional)", type: "image", shape: "cover", hint: "A clear photo helps the owner recognize it. Cover or leave out names, ID numbers, cards and anything only the owner should know." },
+        { k: "claimed", label: "Claimed by its owner", type: "check", hint: "Tick once the owner has picked it up. It moves to Recently claimed on the Lost and Found page, showing only the item and the date, and drops off after 30 days. Delete it here once you no longer need the record." },
+        { k: "claimedDate", label: "Date claimed", type: "date", hint: "Filled in with today when you tick Claimed. Change it if it was claimed on another day." }] }
   ];
+  document.addEventListener("change", e => {
+    const c = e.target; if (!c.matches || !c.matches('input[type="checkbox"][data-f="claimed"]') || !c.checked) return;
+    const box = c.closest(".admin-object, details, li") || document;
+    const d = box.querySelector('input[type="date"][data-f="claimedDate"]');
+    if (d && !d.value) { const t = new Date(); d.value = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`; d.dispatchEvent(new Event("input", { bubbles: true })); d.dispatchEvent(new Event("change", { bubbles: true })); }
+  });
   LISTS.forEach(L => {
     if (!L.fromData) L.fromData = () => clone(S.get(D, L.path) || []);
     if (!L.toContent) L.toContent = v => ({ [L.path]: v });
@@ -767,6 +927,8 @@
       }));
       case "gallery": return (Array.isArray(v) ? v : []).slice(0, GALLERY_MAX).map(x => str(x, 3000000)).filter(okImg);
       case "image": { const u = str(v, 3000000); return okImg(u) ? u : ""; }
+      case "order": return orderOf(f.items || [], v);
+      case "font": { const u = str(v, 1400000); return /^fsfont:[a-z0-9]{6,40}$/i.test(u) || /^data:font\/(woff2|woff|ttf|otf);base64,[A-Za-z0-9+/=]+$/.test(u) ? u : ""; }
       default: return str(v);
     }
   };
@@ -780,7 +942,7 @@
     return o;
   };
   const HASH = /^[0-9a-f]{64}$/;
-  const ACC_KEYS = ["members", "admins", "marketing", "comms", "promo", "eb", "office", "owners"];
+  const ACC_KEYS = ["members", "admins", "marketing", "comms", "mkdir", "commsdir", "promo", "eb", "office", "owners"];
   const STAFF_KEYS = ["admins", "marketing", "comms"];
   // the spotlight routine at a glance (Promoted events → Feature requests)
   const spotPlanHtml = () => {
@@ -794,7 +956,7 @@
         <span>${b.map(x => esc(x.title) + ` <small class="muted">(${esc(x.who)})</small>`).join(", ")}</span></li>`).join("")}</ol></div>`;
   };
   const cleanValue = (L, v) => {
-    if (L.kind === "photos" || L.kind === "msgstore" || L.kind === "requests" || L.kind === "orgs" || L.kind === "approvals") return null;
+    if (L.kind === "photos" || L.kind === "msgstore" || L.kind === "requests" || L.kind === "orgs" || L.kind === "approvals" || L.kind === "backup" || L.kind === "endorse" || L.kind === "mine" || L.kind === "history") return null;
     if (L.kind === "texts") {
       const o = { en: {}, fil: {} };
       if (!v || typeof v !== "object") return o;
@@ -816,6 +978,7 @@
       if (!v || typeof v !== "object") return null;
       const o = {};
       ACC_KEYS.forEach(k => { o[k] = [...new Set((Array.isArray(v[k]) ? v[k] : []).map(x => String(x).toLowerCase()).filter(x => HASH.test(x)))].slice(0, 5000); });
+      o.reviewedTerm = String(v.reviewedTerm || "").slice(0, 40);
       return o;
     }
     if (L.kind === "object") return v && typeof v === "object" && !Array.isArray(v) ? cleanItem(L, v) : null;
@@ -936,7 +1099,7 @@
       }
       case "page": return wrap(`<select ${common}><option value="">No link</option>${PAGES.map(p => `<option value="${esc(p.v)}"${p.v === v ? " selected" : ""}>${esc(p.t)}</option>`).join("")}</select>`);
       case "color": { const hex = /^#[0-9a-f]{6}$/i.test(v || "") ? v : "";
-        return `<div class="admin-field admin-colorf">${labelFor(id, f)}<span class="admin-color-row"><input type="color" ${common} value="${hex || "#ffffff"}"${hex ? "" : ' data-empty="1"'}><code>${hex ? esc(hex.toUpperCase()) : "Usual color"}</code>${hex ? `<button type="button" class="admin-mini" data-act="colclear" data-f="${esc(f.k)}" data-at="${at}">Use usual</button>` : ""}</span>${tail(id, f)}</div>`; }
+        return `<div class="admin-field admin-colorf">${labelFor(id, f)}<span class="admin-color-row"><input type="color" ${common} value="${hex || f.def || "#ffffff"}"${hex ? "" : ' data-empty="1"'}><code>${hex ? esc(hex.toUpperCase()) : (f.def ? "Default" : "Usual color")}</code>${hex ? `<button type="button" class="admin-mini" data-act="colclear" data-f="${esc(f.k)}" data-at="${at}">Use usual</button>` : ""}</span>${tail(id, f)}</div>`; }
       case "studio": return `<div class="admin-field is-wide sc" data-sc-at="${at}">${studioHtml(it, at)}</div>`;
       case "contrast": return `<div class="admin-field is-wide admin-contrast" data-contrast-at="${at}">${contrastHtml(it)}</div>`;
       case "heading": return `<h4 class="admin-subh">${esc(f.label)}</h4>${f.hint ? `<p class="note admin-subnote">${esc(f.hint)}</p>` : ""}`;
@@ -944,9 +1107,10 @@
       case "image": {
         const u = imgSrc(v || "");
         return `<div class="admin-field is-wide admin-image">
-          <span class="admin-label" id="${id}-l">${esc(f.label)}</span>
+          <span class="admin-label" id="${id}-l">${esc(f.label)}</span>${f.hint ? `<small class="admin-hint" id="${id}-h">${esc(f.hint)}</small>` : ""}
+          ${f.shape === "logo" && f.std !== false ? `<small class="admin-hint admin-std"><strong>Standard size:</strong> ${LOGO_STD}</small>` : ""}
           <div class="admin-image-row">
-            <div class="admin-thumb${f.shape === "portrait" ? " is-portrait" : ""}">${u ? `<img src="${esc(u)}"${/^fsimg:/i.test(v || "") ? ` data-fsimg="${esc(v)}"` : ""} alt="">` : "<span>No photo</span>"}</div>
+            <div class="admin-thumb${f.shape === "portrait" ? " is-portrait" : f.shape === "logo" ? " is-logo" : ""}">${u ? `<img src="${esc(u)}"${/^fsimg:/i.test(v || "") ? ` data-fsimg="${esc(v)}"` : ""} alt="">` : "<span>No photo</span>"}</div>
             <div class="admin-image-actions">
               <button type="button" class="btn btn-ghost btn-sm" data-act="pick" data-pick="${id}-file">${u ? "Replace photo" : "Upload photo"}</button>
               <input type="file" accept="image/*" id="${id}-file" data-upload="image" data-shape="${f.shape || "cover"}" data-f="${esc(f.k)}" data-at="${at}" hidden>
@@ -956,8 +1120,24 @@
                 <input type="url" ${common} inputmode="url" placeholder="https://" value="${esc(/^(data:|fsimg:)/.test(v || "") ? "" : v || "")}" data-imglink="1" aria-labelledby="${id}-l">
               </details>
             </div>
-          </div>${tail(id, f)}</div>`;
+          </div><small class="admin-err" id="${id}-e" hidden></small></div>`;
       }
+      case "order": { const lab = Object.fromEntries(f.items || []), list = orderOf(f.items || [], v);
+        return `<div class="admin-field is-wide admin-order"><span class="admin-label" id="${id}-l">${esc(f.label)}</span>
+          <ol class="admin-order-list" aria-labelledby="${id}-l">${list.map((k, oi) => `<li><span>${esc(lab[k] || k)}</span>
+            <button type="button" class="admin-mini" data-act="ordup" data-f="${esc(f.k)}" data-at="${at}" data-oi="${oi}" aria-label="Move ${esc(lab[k] || k)} up"${oi ? "" : " disabled"}>↑</button>
+            <button type="button" class="admin-mini" data-act="orddown" data-f="${esc(f.k)}" data-at="${at}" data-oi="${oi}" aria-label="Move ${esc(lab[k] || k)} down"${oi < list.length - 1 ? "" : " disabled"}>↓</button></li>`).join("")}</ol>
+          ${(Array.isArray(v) && v.length) ? `<button type="button" class="admin-mini" data-act="ordreset" data-f="${esc(f.k)}" data-at="${at}">Default order</button>` : ""}${tail(id, f)}</div>`; }
+      case "font": return `<div class="admin-field is-wide admin-font">
+          <span class="admin-label" id="${id}-l">${esc(f.label)}</span>${f.hint ? `<small class="admin-hint" id="${id}-h">${esc(f.hint)}</small>` : ""}
+          <div class="admin-font-row">
+            <p class="admin-font-sample${v ? "" : " is-empty"}" data-font-sample="${esc(v || "")}">${v ? "Central Student Council · Aa Bb Cc 123" : "No font uploaded yet"}</p>
+            <div class="admin-image-actions">
+              <button type="button" class="btn btn-ghost btn-sm" data-act="pick" data-pick="${id}-file">${v ? "Replace font" : "Upload font"}</button>
+              <input type="file" accept=".woff2,.woff,.ttf,.otf,font/woff2,font/woff,font/ttf,font/otf" id="${id}-file" data-upload="font" data-f="${esc(f.k)}" data-at="${at}" hidden>
+              ${v ? `<button type="button" class="admin-mini admin-danger" data-act="imgclear" data-f="${esc(f.k)}" data-at="${at}">Remove font</button>` : ""}
+            </div>
+          </div><small class="admin-err" id="${id}-e" hidden></small></div>`;
       case "gallery": {
         const list = v || [];
         return `<div class="admin-field is-wide admin-gallery">
@@ -994,7 +1174,20 @@
       }
     }
   };
-  const fieldsHtml = (L, it, at) => `<div class="admin-fields">${L.fields.filter(f => !f.hide).map(f => fieldHtml(f, it, at)).join("")}</div>`;
+  // the one size every uploaded logo should follow, so it sits whole inside the round frames on the site
+  const LOGO_STD = "a square PNG, 500 × 500 px or larger, with the logo centered and some empty space around it. A transparent background works best. Up to 5 MB.";
+  const isSet = v => !(v === "" || v == null || v === false || (Array.isArray(v) && !v.length));
+  const sectBadge = (n, word) => `<span class="admin-sect-badge${n ? "" : " is-default"}" data-word="${word || "changed"}">${n ? `${n} ${word || "changed"}` : word === "hidden" ? "All shown" : "Default"}</span>`;
+  const fieldsHtml = (L, it, at) => {
+    const fs = L.fields.filter(f => !f.hide);
+    if (!L.sections) return `<div class="admin-fields${L.checklist ? " is-checklist" : ""}">${fs.map(f => fieldHtml(f, it, at)).join("")}</div>`;
+    const groups = [];
+    fs.forEach(f => { if (f.type === "heading") groups.push({ h: f, list: [] }); else { if (!groups.length) groups.push({ h: { k: "_first", label: "General" }, list: [] }); groups[groups.length - 1].list.push(f); } });
+    return `<div class="admin-sects">${groups.map(g => { const key = `${L.key}:sect:${g.h.k}`, n = g.list.filter(f => f.k !== "ownFontName" && isSet(getK(it, f.k))).length;
+      return `<details class="admin-sect" data-open-key="${key}"${openKeys.has(key) ? " open" : ""}>
+        <summary><span class="admin-sect-text"><span class="admin-sect-title">${esc(g.h.label)}</span>${g.h.sum ? `<span class="admin-sect-sum">${esc(g.h.sum)}</span>` : ""}</span>${sectBadge(n, L.badge)}</summary>
+        ${g.h.hint ? `<p class="note admin-sect-note">${esc(g.h.hint)}</p>` : ""}<div class="admin-fields${L.checklist ? " is-checklist" : ""}">${g.list.map(f => fieldHtml(f, it, at)).join("")}</div></details>`; }).join("")}</div>`;
+  };
   const itemHtml = (L, it, at, idx, count, openKey) => {
     const t = L.title(it) || `New ${L.noun}`, m = L.meta(it);
     const thumbF = L.fields.find(f => f.type === "image"), thumb = thumbF && imgSrc(getK(it, thumbF.k) || "");
@@ -1027,13 +1220,13 @@
           <label class="admin-check"><input type="checkbox" id="nt-adviser"> Clear the adviser too</label>
           <label class="admin-check"><input type="checkbox" id="nt-gpoa" checked> Clear GPOA progress for the new GPOA (the results stay with this term in Past councils)</label>
           <p class="note">Reforms carry over: they keep their status, since a reform often outlasts one term.</p>
-          <p class="note">Registered student organizations stay until you remove them: renew the list in Promos → Organizations and emails.</p>
+          <p class="note">Registered student organizations stay until you remove them: at the start of each term, clear Councils &amp; organizations → Student organizations and Sign-in emails.</p>
         </div>
         <p class="admin-err" id="nt-err" hidden></p>
         <button type="button" class="btn btn-gold btn-sm" data-act="newterm">Prepare the new term</button>
       </section>`;
   };
-  let memberOwner = false, memberRole = { admin: false, marketing: false, comms: false, promo: false };
+  let memberOwner = false, memberRole = { admin: false, marketing: false, comms: false, promo: false, mkdir: false, commsdir: false };
   const isOwnerNow = () => { const s = typeof getAdmin === "function" ? getAdmin() : null; return !!(s && (s.role === "owner" || s.preview)) || memberOwner; };
   // Admin access equals owners in Admin (except changing owners). Marketing: Posts.
   // Communications: Posts and Services.
@@ -1042,31 +1235,53 @@
     const al = (s && s.also) || {};
     return { owner: isOwnerNow(), admin: !!(s && s.role === "admin") || !!al.admin || memberRole.admin,
       marketing: !!(s && s.role === "marketing") || !!al.marketing || memberRole.marketing, comms: !!(s && s.role === "comms") || !!al.comms || memberRole.comms,
-      promo: !!(s && (s.role === "promo" || s.promo)) || memberRole.promo };
+      promo: !!(s && (s.role === "promo" || s.role === "marketing" || s.promo)) || !!al.marketing || memberRole.promo || memberRole.marketing,
+      mkdir: !!al.mkdir || memberRole.mkdir, commsdir: !!al.commsdir || memberRole.commsdir };
   };
   const isFullNow = () => { const r = roleNow(); return r.owner || r.admin; };
   window.CSC_ADMIN_FULL = () => isFullNow() && (typeof adminOK !== "function" || adminOK());
-  // Marketing: Posts only. Communications: Posts and Services. Home, Council and Access: Admin and owners.
-  const GROUP_ROLE = { Posts: ["marketing", "comms"], Promos: ["promo"], Services: ["comms"] };
-  // Members access (the member list and its emails): owners and Admin only
-  const canList = l => { const r = roleNow(); if (r.owner || r.admin) return true; if (l.adminOnly) return false; return (GROUP_ROLE[l.group] || []).some(k => r[k]); };
+  // which committee sees which sections: a section's own roles win over its group's. Everything they save waits for Admin approval.
+  const GROUP_ROLE = { Posts: ["marketing", "comms"], Promos: ["promo", "marketing"], Services: ["comms"] };   // a section's own roles: win over its group's
+  // Accounts & roles (the member list and its emails): owners and Admin only
+  const canList = l => { const r = roleNow(), full = r.owner || r.admin;
+    if (l.staffOnly) return !full && !!(r.marketing || r.comms || r.promo);
+    if (l.dirOnly) return !full && !!(r.mkdir || r.commsdir);
+    if (full) return true; if (l.adminOnly) return false;
+    return (l.roles || GROUP_ROLE[l.group] || []).some(k => r[k]); };
+  // the committee a section belongs to, for the Director's endorsement
+  const teamOf = L => { const r = (L && (L.roles || GROUP_ROLE[L.group])) || []; return r.includes("comms") && !r.includes("marketing") ? "comms" : "marketing"; };
   // the access you can give, as switches: a person can hold several at once (like Marketing and Promoted events)
   const ACC_OPTS = [
     { k: "members", t: "CSC member", d: "Members Hub (UST account)" },
     { k: "admins", t: "Admin", d: "Hub and every Admin tab, including this one (UST account)" },
-    { k: "marketing", t: "Marketing", d: "Hub, plus Posts in Admin (UST account)" },
-    { k: "comms", t: "Communications", d: "Hub and Messages, plus Posts and Services in Admin (UST account)" },
-    { k: "promo", t: "Promoted events", d: "Manage promos and approve event requests (UST account)" },
+    { k: "marketing", t: "Marketing", d: "Hub, plus projects and events, Home stories, promoted events, the home cover and band, and Seasons in Admin. Sends changes for approval (UST account)" },
+    { k: "mkdir", t: "Marketing Director", d: "Marketing, plus endorses Marketing's changes before the PRO approves them (UST account)" },
+    { k: "comms", t: "Communications", d: "Hub and Messages, plus announcements, advisories, Latest Writing, Tiger Trace, Services and Contact & links in Admin. Sends changes for approval (UST account)" },
+    { k: "commsdir", t: "Communications Director", d: "Communications, plus endorses Communications' changes before the PRO approves them (UST account)" },
     { k: "eb", t: "Executive Board", d: "Hub and Messages: reads and replies to students' messages (UST account)" },
     { k: "office", t: "Office account", d: "Members Hub, for a Google account that isn't UST" },
     { k: "owners", t: "Owner", d: "Everything, and can add or remove owners" }];
   let accPick = new Set(["members"]);
-  const rolesOf = (v, h) => ["owners", "admins", "marketing", "comms", "promo", "eb", "office", "members"].filter(k => (v[k] || []).includes(h));
-  const ROLE_TXT = { members: "CSC member", admins: "Admin", marketing: "Marketing", comms: "Communications", promo: "Promoted events", eb: "Executive Board", office: "Office account", owners: "Owner" };
+  const rolesOf = (v, h) => ["owners", "admins", "mkdir", "marketing", "commsdir", "comms", "promo", "eb", "office", "members"].filter(k => (v[k] || []).includes(h));
+  const ROLE_TXT = { members: "CSC member", admins: "Admin", marketing: "Marketing", comms: "Communications", mkdir: "Marketing Director", commsdir: "Communications Director", promo: "Promoted events", eb: "Executive Board", office: "Office account", owners: "Owner" };
+  // each new term: a reminder to check who still has Marketing, Communications and Director access
+  const reviewBanner = (v, short) => {
+    const term = typeof ayCur === "function" ? ayCur() : ""; if (!term || !v) return "";
+    if ((v.reviewedTerm || "") === term) return short ? "" : `<p class="note acc-reviewed">Staff access was reviewed for ${esc(term)}.</p>`;
+    const n = new Set(["marketing", "comms", "mkdir", "commsdir"].flatMap(k => v[k] || [])).size;
+    return `<div class="acc-review"><strong>New term (${esc(term)}): review staff access.</strong> ${n} ${n === 1 ? "person has" : "people have"} Marketing, Communications or Director access. Remove last term's members${short ? " in Accounts & roles" : ": filter the list below by access"}, then mark it as reviewed.
+      ${short ? `<div class="admin-item-actions"><button type="button" class="admin-mini" data-act="rv-go">Open Accounts & roles</button></div>` : `<div class="admin-item-actions"><button type="button" class="btn btn-gold btn-sm" data-act="rv-done">Mark as reviewed for ${esc(term)}</button></div>`}</div>`;
+  };
+  document.addEventListener("click", e => {
+    const b = e.target.closest('#admin-editor [data-act^="rv-"]'); if (!b) return;
+    if (b.dataset.act === "rv-go" && window.CSC_ADMIN_GO) { window.CSC_ADMIN_GO("access"); return; }
+    if (b.dataset.act === "rv-done" && work.access) { work.access.reviewedTerm = ayCur(); saveKeys(["access"], { quiet: true }).then(() => { rerender(); setStatus(`Staff access marked as reviewed for ${ayCur()}.`, "ok"); }); }
+  });
   const accessHtml = v => `
+      ${reviewBanner(v)}
       <div class="admin-object admin-access">
         <div class="acc-stats">
-          ${ACC_KEYS.map(k => `<div class="acc-stat"><strong>${(v[k] || []).length}</strong><span>${{ members: "CSC members", admins: "Admin access", marketing: "Marketing access", comms: "Communications access", promo: "Promoted events access", eb: "Executive Board", office: "Office accounts", owners: "Owners" }[k]}</span></div>`).join("")}
+          ${ACC_KEYS.filter(k => k !== "promo").map(k => `<div class="acc-stat"><strong>${(v[k] || []).length}</strong><span>${{ members: "CSC members", admins: "Admin access", marketing: "Marketing access", comms: "Communications access", mkdir: "Marketing Director", commsdir: "Communications Director", promo: "Promoted events access", eb: "Executive Board", office: "Office accounts", owners: "Owners" }[k]}</span></div>`).join("")}
         </div>
         <div class="admin-fields">
           <div class="admin-field is-wide"><label for="acc-email">Email address</label>
@@ -1104,19 +1319,22 @@
         <div id="pp-body">${peopleHtml()}</div>
       </section>`;
   // menu names and icons for each group (the group keys themselves decide who sees them)
-  const GROUP_NAME = { Approvals: "Approvals", Access: "People & access", Home: "Home page", "Contact & links": "Contact & links", Council: "The Council page", Posts: "Posts & updates", Promos: "Promoted events", Text: "Page text & show or hide", "Members Hub": "Members Hub", Services: "Student services" };
+  const GROUP_NAME = { Approvals: "Approvals", Access: "People & access", Home: "Home page", "Contact & links": "Contact & links", Council: "The Council page", Posts: "Posts & updates", Promos: "Promoted events", Text: "Page text & show or hide", Customize: "Customize the site", Backups: "Backups", "Members Hub": "Members Hub", Services: "Student services", Directory: "Councils & organizations" };
   const GI = d => `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="${d}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   const GROUP_ICON = {
     Approvals: GI("M5 12.5 9.5 17 19 7.5M4 4h16v16H4z"),
     Access: GI("M16 19v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 17.5V19M10 10.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6M20 19v-1.5a3.5 3.5 0 0 0-2.5-3.35M15.5 4.6a3 3 0 0 1 0 5.8"),
     Home: GI("M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z"),
+    Backups: GI("M4 7c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 7v5c0 1.7 3.6 3 8 3s8-1.3 8-3V7M4 12v5c0 1.7 3.6 3 8 3s8-1.3 8-3v-5"),
+    Customize: GI("M12 4a8 8 0 1 0 0 16c1.1 0 1.6-.8 1.3-1.7-.3-.9.2-1.8 1.2-1.8H17a3 3 0 0 0 3-3A8 8 0 0 0 12 4zM7.5 12.5h.01M9.5 8.5h.01M14.5 8.5h.01"),
     Text: GI("M5 6V4.5h14V6M12 4.5V19.5M9 19.5h6"),
     Promos: GI("M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1zM15 9a3 3 0 0 1 0 6M18 6.5a7 7 0 0 1 0 11"),
     "Contact & links": GI("M4 6h16v12H4zM4 7l8 6 8-6"),
     Council: GI("M4 20h16M6 20v-8M10 20v-8M14 20v-8M18 20v-8M3 9.5 12 4l9 5.5z"),
     Posts: GI("M6 4h9l4 4v12H6zM14.5 4v4.5H19M9 12.5h7M9 16h7"),
     "Members Hub": GI("M12 3.5 19 6v5.5c0 4.3-3 7.6-7 9-4-1.4-7-4.7-7-9V6z"),
-    Services: GI("M5 5h6v6H5zM13 5h6v6h-6zM5 13h6v6H5zM13 13h6v6h-6z")
+    Services: GI("M5 5h6v6H5zM13 5h6v6h-6zM5 13h6v6H5zM13 13h6v6h-6z"),
+    Directory: GI("M4 20V9l8-5 8 5v11M9 20v-5h6v5M4 20h16M12 10.5h.01")
   };
   const gName = g => GROUP_NAME[g] || g;
   let menuQ = "";
@@ -1203,7 +1421,7 @@
     tabsEl.innerHTML = tabsHtml(); filterMenu();
     if (!wasOpen) document.documentElement.classList.remove("adm-lock");
     if (hadFocus) { const f = $("#admin-menufind"); f.focus(); f.setSelectionRange(f.value.length, f.value.length); }
-    const info = L.kind === "photos" || L.kind === "msgstore" || L.kind === "requests" || L.kind === "orgs" || L.kind === "approvals" ? "" : shared[active] && shared[active].updatedAt
+    const info = L.kind === "photos" || L.kind === "msgstore" || L.kind === "requests" || L.kind === "orgs" || L.kind === "approvals" || L.kind === "backup" || L.kind === "endorse" || L.kind === "mine" || L.kind === "history" ? "" : shared[active] && shared[active].updatedAt
       ? `<p class="note admin-saved" data-saved-by="${esc(shared[active].updatedBy || "")}">Last saved ${esc(when(shared[active].updatedAt))}<span class="admin-by"></span>.</p>`
       : `<p class="note">Showing the content built into the site files. Nothing has been saved here yet.</p>`;
     let body;
@@ -1220,13 +1438,23 @@
       body = requestsHtml();
     } else if (L.kind === "orgs") {
       body = orgsHtml();
+    } else if (L.kind === "backup") {
+      body = backupHtml();
     } else if (L.kind === "approvals") {
       body = approvalsHtml();
+    } else if (L.kind === "endorse") {
+      body = endorseHtml();
+    } else if (L.kind === "mine") {
+      body = mineHtml();
+    } else if (L.kind === "history") {
+      body = historyHtml();
     } else if (L.kind === "object") {
       body = `<div class="admin-object">${fieldsHtml(L, val, "o")}</div>` + (L.key === "site" && isFullNow() ? newTermHtml() : "") + (L.key === "promoAsk" ? spotPlanHtml() : "");
     } else if (L.kind === "list") {
       body = `<button type="button" class="btn btn-primary btn-sm admin-add" data-act="add">+ Add ${L.noun}</button>` +
-        (val.length ? `<div class="admin-list">${val.map((it, i) => itemHtml(L, it, `${i}`, i, val.length, `${active}:${i}`)).join("")}</div>` : `<p class="admin-empty">No ${L.noun}s yet.</p>`);
+        (val.length ? `<div class="admin-list">${val.map((it, i) => itemHtml(L, it, `${i}`, i, val.length, `${active}:${i}`)).join("")}</div>` : `<p class="admin-empty">No ${L.noun}s yet.</p>`) +
+        (L.clearAll && val.length && isFullNow() ? `<div class="admin-object og-reset"><p><strong>New term?</strong> Recognized organizations change every term. Remove all ${val.length} from this list, then add or approve this term's organizations. Their sign-in emails are cleared separately in Councils &amp; organizations → Sign-in emails.</p>
+          <button type="button" class="btn btn-ghost btn-sm apr-decline" data-act="list-clear">Remove all ${val.length} ${L.noun}s</button></div>` : "");
     } else {
       body = val.map((g, gi) => `
         <section class="admin-group">
@@ -1252,7 +1480,9 @@
   const refreshBar = () => {
     const d = anyDirty();
     dirtyEl.hidden = !d;
-    const barEl = $("#admin-bar"); if (barEl) barEl.classList.toggle("is-clean", !d && !saving && !busy);
+    const barEl = $("#admin-bar"); if (barEl) { barEl.classList.toggle("is-clean", !d && !saving && !busy);
+      // tabs with nothing to save (approvals, endorsing, history): no save bar unless another tab has unsaved changes
+      barEl.classList.toggle("is-viewonly", !d && ["approvals", "endorse", "mine", "history", "requests", "backup"].includes((byKey[active] || {}).kind)); }
     discardBtn.disabled = !d || saving;
     saveBtn.disabled = !d || saving || busy > 0 || canWrite === false;
     saveBtn.textContent = saving ? "Saving…" : busy ? "Uploading photo…" : mode === "live" ? (needsApproval() ? "Send for approval" : "Save and publish") : "Save in this browser";
@@ -1419,8 +1649,22 @@
     const obj = objAt(el.dataset.at); if (!obj) return;
     Object.assign(obj, SEASON_PRESETS[el.value]); obj.preset = ""; rerender();
   });
+  // a section's "changed" count follows edits without redrawing the form
+  const recountSect = sec => { if (!sec) return; let n = 0;
+    $$(".admin-fields > .admin-field, .admin-fields > .admin-check", sec).forEach(fd => {
+      if (fd.querySelector('[data-f="ownFontName"]')) return;
+      const sel = fd.querySelector("select[data-f]"), col = fd.querySelector('input[type="color"][data-f]'), txt = fd.querySelector("textarea[data-f], input[type=text][data-f], input:not([type])[data-f]");
+      if (fd.classList.contains("admin-image")) n += fd.querySelector(".admin-thumb img") ? 1 : 0;
+      else if (fd.classList.contains("admin-font")) n += fd.querySelector(".admin-font-sample.is-empty") ? 0 : 1;
+      else if (fd.classList.contains("admin-order")) n += fd.querySelector('[data-act="ordreset"]') ? 1 : 0;
+      else if (fd.classList.contains("admin-check")) n += fd.querySelector("input:checked") ? 1 : 0;
+      else if (col) n += col.hasAttribute("data-empty") ? 0 : 1;
+      else if (sel) n += sel.value ? 1 : 0;
+      else if (txt) n += txt.value.trim() ? 1 : 0; });
+    const b = sec.querySelector(":scope > summary .admin-sect-badge"); if (b) b.outerHTML = sectBadge(n, b.dataset.word === "changed" ? "" : b.dataset.word); };
+  ["input", "change"].forEach(t => editorEl.addEventListener(t, e => { const sec = e.target.closest && e.target.closest(".admin-sect"); if (sec) setTimeout(() => recountSect(sec), 0); }));
   editorEl.addEventListener("toggle", e => {
-    const d = e.target; if (!d.matches || !d.matches(".admin-item")) return;
+    const d = e.target; if (!d.matches || !d.matches(".admin-item, .admin-sect")) return;
     d.open ? openKeys.add(d.dataset.openKey) : openKeys.delete(d.dataset.openKey);
   }, true);
   const blank = L => cleanItem(L, L.fields.reduce((o, f) => { o[f.k] = f.type === "select" ? (f.values ? (typeof f.values === "function" ? f.values({}) : f.values)[0][0] : (typeof f.options === "function" ? f.options({}) : f.options)[0]) : ""; return o; }, {}));
@@ -1439,7 +1683,7 @@
     const b = e.target.closest("[data-act]"); if (!b) return;
     const L = byKey[active], act = b.dataset.act, at = b.dataset.at || "";
     const val = work[active];
-    if (act.startsWith("ps-") || act.startsWith("ms-")) return;   // photo storage: handled below
+    if (act.startsWith("ps-") || act.startsWith("ms-") || act.startsWith("bk-") || act.startsWith("dir-") || act.startsWith("mc-") || act.startsWith("hx-") || act.startsWith("rv-")) return;   // photo storage: handled below
     if (act.startsWith("tx-")) return;   // page text: handled below
     if (act.startsWith("rq-") || act.startsWith("apr-") || act.startsWith("og-")) return;   // event requests, approvals, organizations: handled below
     if (act.startsWith("sc-")) {
@@ -1470,6 +1714,9 @@
       const i = L.addTop ? 0 : val.length;
       val.splice(i, 0, item);
       openKeys = new Set(); focusKey = `${active}:${i}`; openKeys.add(focusKey);
+    } else if (act === "list-clear") {
+      if (!L.clearAll || !isFullNow() || !confirmTwice(b, "Click again to remove all")) return;
+      work[L.key] = []; rerender(); setStatus(`Removed every entry from ${L.label}. Save to publish it, or Discard to undo.`, "ok");
     } else if (act === "add") {
       const gi = +at.slice(1); val[gi].items.push(blank(L));
       focusKey = `${active}:${gi}:${val[gi].items.length - 1}`; openKeys.add(focusKey);
@@ -1479,6 +1726,11 @@
       const obj = objAt(at), list = getK(obj, b.dataset.f) || [];
       if (act === "cadd") list.push({ name: "", members: [] }); else list.splice(+b.dataset.ci, 1);
       setK(obj, b.dataset.f, list);
+    } else if (act === "ordup" || act === "orddown" || act === "ordreset") {
+      const obj = objAt(at), L0 = byKey[active], f0 = L0 && L0.fields.find(x => x.k === b.dataset.f);
+      if (act === "ordreset") setK(obj, b.dataset.f, []);
+      else if (f0) { const list = orderOf(f0.items || [], getK(obj, b.dataset.f)), i = +b.dataset.oi, j = act === "ordup" ? i - 1 : i + 1;
+        if (j >= 0 && j < list.length) { [list[i], list[j]] = [list[j], list[i]]; setK(obj, b.dataset.f, list); } }
     } else if (act === "imgclear" || act === "colclear") {
       setK(objAt(at), b.dataset.f, "");
     } else if (["phleft", "phright", "phdel"].includes(act)) {
@@ -1578,7 +1830,7 @@
   const levelOf = (v, h) => v.owners.includes(h) ? "owners" : v.admins.includes(h) ? "admins" : v.marketing.includes(h) ? "marketing" : v.comms.includes(h) ? "comms" : v.office.includes(h) ? "office" : v.members.includes(h) ? "members" : "";
   const LEVEL_TXT = { "": "No access", ...ROLE_TXT };
   const setLevel = (v, h, level) => {
-    ACC_KEYS.filter(k => k !== "promo" && k !== "eb").forEach(k => { v[k] = (v[k] || []).filter(x => x !== h); });
+    ACC_KEYS.filter(k => !["promo", "eb", "mkdir", "commsdir"].includes(k)).forEach(k => { v[k] = (v[k] || []).filter(x => x !== h); });
     if (level === "members") v.members.push(h);
     if (STAFF_KEYS.includes(level)) { v[level].push(h); v.members.push(h); }
     if (level === "office") v.office.push(h);
@@ -1587,8 +1839,9 @@
   // several kinds of access at once: exactly the ones turned on
   const setRoles = (v, h, roles, ust) => {
     ACC_KEYS.forEach(k => { v[k] = (v[k] || []).filter(x => x !== h); });
+    roles = [...new Set([...roles, ...(roles.includes("mkdir") ? ["marketing"] : []), ...(roles.includes("commsdir") ? ["comms"] : [])])];
     roles.forEach(k => { if (v[k] && !v[k].includes(h)) v[k].push(h); });
-    if (ust !== false && roles.some(k => STAFF_KEYS.includes(k) || k === "promo" || k === "eb") && !v.members.includes(h)) v.members.push(h);
+    if (ust !== false && roles.some(k => STAFF_KEYS.includes(k) || ["promo", "eb", "mkdir", "commsdir"].includes(k)) && !v.members.includes(h)) v.members.push(h);
   };
   const peopleHtml = () => {
     if (!rosterReady) return `<p class="note">Loading the list…</p>`;
@@ -1649,7 +1902,7 @@
       <div class="pp-filters">
         <div class="admin-field"><label for="pp-search">Search</label><input id="pp-search" type="search" value="${esc(ppQuery)}" placeholder="Name, email, office or committee" data-pp-search></div>
         <div class="admin-field"><label for="pp-filter">Show</label><select id="pp-filter" data-pp-filter>
-          ${[["all", "Everyone"], ["members", "CSC members"], ["admins", "Admin access"], ["marketing", "Marketing access"], ["comms", "Communications access"], ["office", "Office accounts"], ["owners", "Owners"], ["none", "No access"]].map(([k, t]) => `<option value="${k}"${k === ppFilter ? " selected" : ""}>${t}</option>`).join("")}</select></div>
+          ${[["all", "Everyone"], ["members", "CSC members"], ["admins", "Admin access"], ["marketing", "Marketing access"], ["comms", "Communications access"], ["mkdir", "Marketing Director"], ["commsdir", "Communications Director"], ["office", "Office accounts"], ["owners", "Owners"], ["none", "No access"]].map(([k, t]) => `<option value="${k}"${k === ppFilter ? " selected" : ""}>${t}</option>`).join("")}</select></div>
       </div>
       ${roster.length ? `<div class="pp-toggles"><button type="button" class="admin-mini" data-act="pp-open-all">Show all offices</button><button type="button" class="admin-mini" data-act="pp-close-all">Collapse all</button></div>` : ""}
       <p class="note pp-summary">${roster.length} in the list${rows.length !== roster.length ? `, ${rows.length} shown` : ""}.${unnamed ? ` ${unnamed} account${unnamed === 1 ? " has" : "s have"} access but no name here yet: import the directory, or check an email above.` : ""}</p>
@@ -1752,7 +2005,7 @@
       if (!n.name) return bad("Type the person's name.");
       if (!EMAIL.test(n.email)) return bad("Type a valid email address.");
       const ust = n.email.endsWith("@" + ((D.members.auth || {}).allowedDomain || "ust.edu.ph"));
-      if (roles.some(k => k !== "office" && k !== "owners") && !ust) return bad("CSC member, Admin, Marketing, Communications and Promoted events access need a UST email. Choose “Office account” for other emails.");
+      if (roles.some(k => k !== "office" && k !== "owners") && !ust) return bad("CSC member, Admin, Marketing, Communications and Executive Board access need a UST email. Choose “Office account” for other emails.");
       const other = roster.find(x => x.email === n.email && x !== p);
       if (other) return bad(`${n.email} is already in the list (${other.name}).`);
       n.h = await sha256(n.email);
@@ -1816,7 +2069,9 @@
       const fresh = picked.filter(k => !v[k].includes(r.h));
       if (!fresh.length) return `${r.email} already has ${roleTxt(picked)} access`;
       fresh.forEach(k => v[k].push(r.h));
-      if ((picked.some(k => STAFF_KEYS.includes(k)) || picked.includes("promo") || picked.includes("eb")) && r.ust && !v.members.includes(r.h)) v.members.push(r.h);
+      if (picked.includes("mkdir") && !v.marketing.includes(r.h)) v.marketing.push(r.h);
+      if (picked.includes("commsdir") && !v.comms.includes(r.h)) v.comms.push(r.h);
+      if ((picked.some(k => STAFF_KEYS.includes(k)) || picked.some(k => ["promo", "eb", "mkdir", "commsdir"].includes(k))) && r.ust && !v.members.includes(r.h)) v.members.push(r.h);
       return "";
     };
     const commit = async (msg, email) => {
@@ -1950,6 +2205,30 @@
       : code === "permission_denied" ? "The site didn't accept the photo. Log out and sign in again. If it keeps happening, check that the newest database rules are published in Firebase."
       : "That photo couldn't be added. Try another file.";
   };
+  // the council's own font: checked in the browser, then kept in the database (or with the content in the preview copy)
+  const FONT_MAX = 700 * 1024;
+  const paintFontSample = () => editorEl.querySelectorAll("[data-font-sample]").forEach(el => {
+    const u = el.dataset.fontSample; if (!u || !window.CSC_OWN_FONT) return;
+    window.CSC_OWN_FONT(u).then(ok => { if (ok) el.classList.add("is-own"); });
+  });
+  new MutationObserver(() => { if (editorEl.querySelector("[data-font-sample]:not(.is-own)")) paintFontSample(); }).observe(editorEl, { childList: true, subtree: true });
+  editorEl.addEventListener("change", async e => {
+    const inp = e.target.closest('input[type=file][data-upload="font"]'); if (!inp || !inp.files.length) return;
+    const key = active, at = inp.dataset.at, k = inp.dataset.f, file = inp.files[0];
+    const ext = (/\.(woff2|woff|ttf|otf)$/i.exec(file.name || "") || [])[1];
+    if (!ext) { setStatus("That file isn't a font. Use a WOFF2, WOFF, TTF or OTF file.", "warn"); return; }
+    if (file.size > FONT_MAX) { setStatus(`That font is ${mb(file.size)} MB. Use one under 700 KB, like the WOFF2 version of the same font.`, "warn"); return; }
+    busy++; refreshBar();
+    try {
+      const raw = await toDataUrl(file), data = "data:font/" + ext.toLowerCase() + ";base64," + String(raw).split(",")[1];
+      const ff = new FontFace("CSC Font Check", `url(${data})`); await ff.load();   // a broken file stops here
+      const F = window.CSC_FIRE;
+      const u = mode === "live" && F && F.fonts ? await F.fonts.upload(data) : data;
+      if (key === active) { const o = objAt(at); setK(o, k, u); if (!getK(o, "ownFontName")) setK(o, "ownFontName", file.name.replace(/\.[a-z0-9]+$/i, "").replace(/[-_]+/g, " ").slice(0, 60)); }
+      setStatus("Font added. Choose Our own font for headings or text above, then save.", "ok");
+    } catch (err) { setStatus(err && err.code === "permission_denied" ? "Only owners and Admin can upload a font, and the database rules must be published first." : "That font file couldn't be read. Try the WOFF2 or TTF version of the font.", "warn"); }
+    finally { busy--; setTimeout(() => { if (key === active) rerender(); else refreshBar(); }, 200); }
+  });
   editorEl.addEventListener("change", async e => {
     const inp = e.target.closest('input[type=file][data-upload="image"], input[type=file][data-upload="gallery"]'); if (!inp || !inp.files.length) return;
     const key = active, at = inp.dataset.at, k = inp.dataset.f;
@@ -2050,7 +2329,7 @@
   const problems = (L, val) => {
     const out = [];
     const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (L.kind === "access" || L.kind === "texts" || L.kind === "requests" || L.kind === "orgs" || L.kind === "approvals") return out;   // checked as each address is added; page text is cleaned instead
+    if (L.kind === "access" || L.kind === "texts" || L.kind === "requests" || L.kind === "orgs" || L.kind === "approvals" || L.kind === "backup" || L.kind === "endorse" || L.kind === "mine" || L.kind === "history") return out;   // checked as each address is added; page text is cleaned instead
     const check = (it, at) => L.fields.forEach(f => {
       const v = getK(it, f.k);
       const empty = v === undefined || v === null || (Array.isArray(v) ? !v.length : String(v).trim() === "");
@@ -2139,10 +2418,10 @@
     finally { reqBusy = false; if (active === "promoRequests" || active === "approvals") rerender(); else refreshBar(); }
   };
   const reqDate = t => t ? new Date(t).toLocaleDateString("en-PH", { month: "short", day: "numeric", year: "numeric" }) : "";
-  const requestsHtml = () => {
+  const requestsHtml = embedded => {
     if (!REQ()) return '<div class="admin-object"><p>Event requests work on the site\'s own address, ustcsc.com.</p></div>';
     if (!reqs) { loadReqs(); return '<div class="admin-object"><p>Loading requests…</p></div>'; }
-    const pending = reqs.filter(r => r.status === "pending").sort((a, b) => (a.at || 0) - (b.at || 0));
+    const pending = reqs.filter(r => r.status === "pending").sort((a, b) => (isFullNow() ? (b.endorsedBy ? 1 : 0) - (a.endorsedBy ? 1 : 0) : 0) || (a.at || 0) - (b.at || 0));
     const done = reqs.filter(r => r.status !== "pending").sort((a, b) => (b.decidedAt || 0) - (a.decidedAt || 0)).slice(0, 30);
     const card = r => `
       <div class="admin-object rq-card">
@@ -2152,6 +2431,7 @@
           <p class="rq-meta">${r.org ? `Student organization: <strong>${esc(r.org)}</strong>${r.orgContact ? ` (${esc(r.orgContact)})` : ""} · referred by ${esc(r.submittedBy || "")}` : `${esc(r.council || "")} · ${esc(r.submittedBy || "")}`} · sent ${esc(reqDate(r.at))}</p>
           ${r.proofUrl && /^https:\/\//i.test(r.proofUrl) ? `<p class="rq-proof"><strong>Official post:</strong> <a href="${esc(r.proofUrl)}" target="_blank" rel="noopener">${esc(r.proofUrl.replace(/^https:\/\/(www\.)?/i, "").slice(0, 60))} ↗</a><br><small>Open it to check that the event is real before approving.</small></p>`
             : `<p class="rq-proof is-none"><strong>Official post:</strong> none given. Ask ${r.org ? "the organization" : "the council"} for it before approving.</p>`}
+          ${r.endorsedBy ? `<p class="rq-endorse"><span class="pr-badge is-ok">Endorsed</span> by ${esc(r.endorsedBy)}${r.endorsedAt ? " · " + esc(reqDate(r.endorsedAt)) : ""}${r.endorseNote ? `<br><span class="muted">“${esc(r.endorseNote)}”</span>` : ""}</p>` : isFullNow() ? `<p class="rq-endorse muted">Not endorsed yet by Marketing.</p>` : ""}
           ${r.when ? `<p><strong>When:</strong> ${esc(r.when)}</p>` : ""}
           ${r.text ? `<p>${esc(r.text)}</p>` : ""}
           ${r.link && r.link !== r.proofUrl ? `<p><strong>Button:</strong> ${esc(r.ctaLabel || "Register")} → <a href="${esc(r.link)}" target="_blank" rel="noopener">${esc(r.link)}</a></p>` : r.link ? `<p><strong>Button:</strong> ${esc(r.ctaLabel || "Learn more")}, opens the official post</p>` : ""}
@@ -2159,14 +2439,20 @@
           <label class="rq-spot"><input type="checkbox" id="rq-spot-${esc(r.id)}"${r.spotlight ? " checked" : ""}> Feature in the Events spotlight${r.spotlight ? ' <span class="pr-badge is-pending">Requested</span>' : ""}</label>
           ${isFullNow() ? "" : "<!--"}<div class="admin-field is-wide"><label for="rq-note-${esc(r.id)}">Note to the sender if you decline</label>
             <input type="text" id="rq-note-${esc(r.id)}" maxlength="300" placeholder="Like Please send a 4:5 pubmat."></div>${isFullNow() ? "" : "-->"}
-          ${!isFullNow() ? `<p class="note">The PRO or a PRO coordinator approves this in Approvals → Waiting for approval.</p>` : `<div class="admin-item-actions">
+          ${!isFullNow() ? (r.endorsedBy ? `<p class="note">Sent to the PRO and the PRO coordinators for the final approval.</p>${r.endorsedBy === whoAmI() ? `<div class="admin-item-actions"><button type="button" class="admin-mini" data-act="rq-unendorse" data-id="${esc(r.id)}">Take back endorsement</button></div>` : ""}`
+            : `<div class="admin-field is-wide"><label for="rq-enote-${esc(r.id)}">Note for the PRO (optional)</label>
+            <input type="text" id="rq-enote-${esc(r.id)}" maxlength="300" placeholder="Like Checked the official post; good for the spotlight."></div>
+            <div class="admin-item-actions"><button type="button" class="btn btn-primary btn-sm" data-act="rq-endorse" data-id="${esc(r.id)}">Endorse for approval</button></div>
+            <p class="note">The PRO or a PRO coordinator gives the final approval.</p>`) : `<div class="admin-item-actions">
             <button type="button" class="btn btn-primary btn-sm" data-act="rq-approve" data-id="${esc(r.id)}">Approve and post</button>
-            <button type="button" class="admin-mini admin-danger" data-act="rq-decline" data-id="${esc(r.id)}">Decline</button>
+            <button type="button" class="btn btn-ghost btn-sm apr-decline" data-act="rq-decline" data-id="${esc(r.id)}">Decline</button>
           </div>`}
         </div>
       </div>`;
+    if (embedded) return (reqMsg ? `<p class="admin-empty">${esc(reqMsg)}</p>` : "") + (pending.length ? pending.map(card).join("") : '<p class="admin-empty">No event requests are waiting.</p>')
+      + (lscCount != null ? `<p class="note apr-foot">${lscCount} council emails from the CSC Directory can sign in to send requests.</p>` : "");
     return `<div class="admin-object rq-top">
-        <p>${pending.length ? `<strong>${pending.length} waiting for approval.</strong>` : "There are no requests waiting at the moment."}
+        <p>${pending.length ? `<strong>${pending.length} waiting for approval${(n => n ? `, ${n} endorsed` : "")(pending.filter(r => r.endorsedBy).length)}.</strong>` : "There are no requests waiting at the moment."}
           ${lscCount != null ? ` ${lscCount} council emails from the CSC Directory can sign in to send requests.` : ""}</p>
         <button type="button" class="admin-mini" data-act="rq-refresh"${reqBusy ? " disabled" : ""}>${reqBusy ? "Loading…" : "Refresh"}</button>
         ${reqMsg ? `<p class="note">${esc(reqMsg)}</p>` : ""}
@@ -2175,12 +2461,21 @@
       ${done.length ? `<h3 class="tx-h">Decided <span>(${done.length})</span></h3>
       <ul class="rq-done">${done.map(r => `<li><strong>${esc(r.title)}</strong> <span class="muted">${esc(r.org || r.council || "")} · ${r.status === "approved" ? "posted" : "declined"} ${esc(reqDate(r.decidedAt))}${r.decidedBy ? " by " + esc(r.decidedBy) : ""}</span>${r.status === "declined" && r.note ? `<br><span class="muted">Note: ${esc(r.note)}</span>` : ""}</li>`).join("")}</ul>` : ""}`;
   };
-  const whoAmI = () => { const s = getAdmin(); return (s && s.email) || ""; };
+  const whoAmI = () => { const s = getAdmin(); return String((s && s.email && s.email !== "preview" && s.email) || (window.CSC_ACCESS && window.CSC_ACCESS.email) || "").toLowerCase(); };
   document.addEventListener("click", async e => {
     const b = e.target.closest('#admin-editor [data-act^="rq-"]'); if (!b) return;
     const R = REQ(); if (!R) return;
     const act = b.dataset.act, r = (reqs || []).find(x => x.id === b.dataset.id);
     if (act === "rq-refresh") { reqs = null; rerender(); return; }
+    if (r && !isFullNow() && (act === "rq-endorse" || act === "rq-unendorse")) {   // Promoted events: endorse only
+      b.disabled = true;
+      const note = act === "rq-endorse" ? ((document.getElementById("rq-enote-" + r.id) || {}).value || "").trim().slice(0, 300) : "";
+      try {
+        await R.decide(r.id, act === "rq-endorse" ? { endorsedBy: whoAmI(), endorsedAt: Date.now(), endorseNote: note } : { endorsedBy: "", endorsedAt: 0, endorseNote: "" });
+        setStatus(act === "rq-endorse" ? `Endorsed “${r.title}”. The PRO or a PRO coordinator gives the final approval.` : `Took back your endorsement of “${r.title}”.`, "ok");
+      } catch (err) { setStatus(err && err.code === "permission_denied" ? "The site didn't accept this. Publish the newest Firebase rules, then try again." : "Couldn't save it. Check your connection and try again.", "warn"); }
+      reqs = null; rerender(); return;
+    }
     if (!r || !isFullNow()) return;   // every approval happens in Approvals → Waiting for approval
     if (act === "rq-approve") {
       b.disabled = true; b.textContent = "Posting…";
@@ -2210,6 +2505,14 @@
   const OGF = () => window.CSC_FIRE && window.CSC_FIRE.orgs && !(window.claude && typeof window.claude.use === "function") ? window.CSC_FIRE : null;
   const ayCur = () => String(((work.site || {}).term) || D.term || ((D.site || {}).term) || "").trim();
   const okMail = e => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
+  // a registered organization also gets its entry in Councils & organizations → Student organizations (for its logo and page)
+  const addToOrgDir = async names => {
+    const list = clone(work.orgDir || []), have = new Set(list.map(o => String((o && o.name) || "").trim().toLowerCase()));
+    const fresh = [...new Set(names.map(n => String(n).trim()).filter(n => n && !have.has(n.toLowerCase())))];
+    if (!fresh.length) return true;
+    const before = work.orgDir; work.orgDir = list.concat(fresh.map(name => ({ name })));
+    const ok = await saveKeys(["orgDir"], { quiet: true }); if (ok !== true) work.orgDir = before; return ok === true;
+  };
   const loadOg = async () => {
     const F = OGF(); if (!F || ogBusy) return;
     ogBusy = true; ogMsg = "";
@@ -2226,10 +2529,11 @@
     const askCard = a => `
       <div class="admin-object rq-card og-ask">
         <div class="rq-body">
-          <h3>${esc(a.name)} <span class="pr-badge is-pending">${a.kind === "lsc" ? "Council" : "Organization"}</span></h3>
-          <p class="rq-meta">${a.replaces ? `Change email: <strong>${esc(a.replaces)}</strong> → <strong>${esc(a.email)}</strong>` : `Register: <strong>${esc(a.email)}</strong>`} · sent ${esc(reqDate(a.at))}</p>
+          <h3>${a.logo ? `<img class="og-ask-logo" src="${esc(imgSrc(a.logo))}" data-fsimg="${esc(a.logo)}" alt="">` : ""}${esc(a.name)} <span class="pr-badge is-pending">${a.kind === "logo" || a.kind === "dir" ? "Directory update" : a.kind === "lsc" ? "Council" : "Organization"}</span></h3>
+          <p class="rq-meta">${a.kind === "logo" || a.kind === "dir" ? `${a.logo ? "New logo" : ""}${a.logo && a.proofUrl ? " and " : ""}${a.proofUrl ? "new page link" : ""} from <strong>${esc(a.email)}</strong>` : a.replaces ? `Change email: <strong>${esc(a.replaces)}</strong> → <strong>${esc(a.email)}</strong>` : `Register: <strong>${esc(a.email)}</strong>`} · sent ${esc(reqDate(a.at))}</p>
+          ${a.logo && a.kind !== "logo" ? '<p class="note">Approving also puts this logo on the organization\'s events.</p>' : ""}
           ${a.kind === "lsc" && a.replaces ? (c => `<p><strong>Current email in the CSC Directory:</strong> ${c ? esc(c.email || "none") : "this council isn't listed"}${c && a.replaces && String(c.email || "").toLowerCase() !== a.replaces ? ' <span class="pr-badge is-no">Doesn\'t match the old email they typed</span>' : ""}</p>`)((work.lsc || []).find(x => x && x.name === a.name)) : ""}
-          <p><strong>Sent by:</strong> ${esc(a.person || "")}, ${esc(a.position || "")} (signed in with ${esc(a.email)})</p>
+          ${a.person ? `<p><strong>Sent by:</strong> ${esc(a.person)}, ${esc(a.position || "")} (signed in with ${esc(a.email)})</p>` : ""}
           ${a.proofUrl && /^https:\/\//i.test(a.proofUrl) ? `<p class="rq-proof"><strong>Official page:</strong> <a href="${esc(a.proofUrl)}" target="_blank" rel="noopener">${esc(a.proofUrl.replace(/^https:\/\/(www\.)?/i, "").slice(0, 60))} ↗</a><br><small>Check that it's a recognized organization for this academic year.</small></p>` : ""}
           ${a.kind === "lsc" && !a.replaces ? '<p class="note">Approving adds this as another sign-in email for the council. The CSC Directory doesn\'t change.</p>' : ""}
           ${a.kind === "lsc" && a.replaces && !full ? '<p class="note">Only Admin (the PRO and the PRO coordinators) can change a council\'s email, since it also changes the CSC Directory.</p>' : ""}
@@ -2237,7 +2541,7 @@
             <input type="text" id="og-note-${esc(a.id)}" maxlength="300" placeholder="${a.kind === "lsc" ? "Like Please send this from your council's UST email." : "Like Your organization isn't on this year's recognized list yet."}"></div>
           <div class="admin-item-actions">
             <button type="button" class="btn btn-primary btn-sm" data-act="og-approve" data-id="${esc(a.id)}"${a.kind === "lsc" && a.replaces && !full ? " disabled" : ""}>Approve</button>
-            <button type="button" class="admin-mini admin-danger" data-act="og-decline" data-id="${esc(a.id)}">Decline</button>
+            <button type="button" class="btn btn-ghost btn-sm apr-decline" data-act="og-decline" data-id="${esc(a.id)}">Decline</button>
           </div>${!full ? "-->" : ""}
         </div>
       </div>`;
@@ -2251,7 +2555,7 @@
           <input type="text" id="og-e-ay" value="${esc(o.ay || "")}" maxlength="20" aria-label="Academic year" placeholder="A.Y. 2026-2027">
           <span class="og-acts"><button type="button" class="btn btn-primary btn-sm" data-act="og-esave" data-id="${esc(o.id)}">Save</button>
           <button type="button" class="admin-mini" data-act="og-ecancel">Cancel</button></span></li>`
-      : `<li class="og-row"><span class="og-name"><strong>${esc(o.kind === "lsc" ? lscName(o.name) : o.name)}</strong><span class="muted">${esc(o.email)}${o.ay ? " · " + esc(o.ay) : ""}</span></span>
+      : `<li class="og-row"><span class="og-name"><strong>${esc(o.kind === "lsc" ? lscName(o.name) : o.name)}</strong><span class="muted">${esc(o.email)} · ${ROLE_LABEL[roleOf(o)]}${o.ay ? " · " + esc(o.ay) : ""}</span></span>
           ${full ? `<span class="og-acts"><button type="button" class="admin-mini" data-act="og-edit" data-id="${esc(o.id)}">Edit</button>
           <button type="button" class="admin-mini admin-danger" data-act="og-del" data-id="${esc(o.id)}">Remove</button></span>` : ""}</li>`;
     return `<div class="admin-object rq-top">
@@ -2266,33 +2570,38 @@
         <h4 class="og-h">Add a sign-in email</h4>
         <p class="muted">An organization can have more than one email: add each officer's. A council signs in with its CSC Directory email; add officers' UST emails here so more than one person can send.</p>
         <div class="admin-fields">
-          <div class="admin-field"><label for="og-kind">This email is for</label><select id="og-kind"><option value="org">A student organization</option><option value="lsc">A council officer (another email for a council)</option></select></div>
+          <div class="admin-field"><label for="og-kind">This email is for</label><select id="og-kind"><option value="org">A student organization</option><option value="lsc">A council's PRO (their own UST email, one per council)</option></select></div>
           <div class="admin-field" id="og-name-f"><label for="og-name">Organization's full name</label><input type="text" id="og-name" maxlength="120" placeholder="Like UST Architecture Society"></div>
           <div class="admin-field" id="og-lsc-f" hidden><label for="og-lsc">Council</label><select id="og-lsc">${(D.lscDirectory || []).filter(c => c && c.name).map(c => `<option>${esc(c.name)}</option>`).join("")}</select></div>
-          <div class="admin-field"><label for="og-email">Email they sign in with</label><input type="email" id="og-email" maxlength="200" placeholder="Any Google account email"></div>
+          <div class="admin-field" id="og-role-f"><label for="og-role">Whose email</label><select id="og-role"><option value="org">The organization's own email</option><option value="pro">The organization's PRO</option></select></div>
+          <div class="admin-field"><label for="og-email">Sign-in email</label><input type="email" id="og-email" maxlength="200" placeholder="A Google account email"></div>
           <div class="admin-field"><label for="og-ay">Academic year</label><input type="text" id="og-ay" maxlength="20" value="${esc(ayCur())}"></div>
         </div>
         <button type="button" class="btn btn-primary btn-sm" data-act="og-add">Add</button>
         <details class="og-many"><summary>Add many at once</summary>
-          <p class="muted">One per line: the organization's name, a bar, then its email. Like UST Debate Society | debsoc@gmail.com</p>
+          <p class="muted">One per line: the organization's name, a bar, then its email. Add "| PRO" for the PRO's email. Like UST Debate Society | debsoc@gmail.com, and UST Debate Society | juan.pro@gmail.com | PRO</p>
           <textarea id="og-many" rows="6"></textarea>
           <button type="button" class="btn btn-primary btn-sm" data-act="og-addmany">Add all</button>
         </details>
         <p class="admin-err" id="og-err" hidden></p>
       </div>${!full ? "-->" : ""}
       ${list.length ? `<ul class="og-list">${list.map(row).join("")}</ul>` : '<p class="admin-empty">No organizations registered yet. Add them above, or approve their asks.</p>'}
-      <h3 class="tx-h">More council emails <span>(${extra.length})</span></h3>
-      ${extra.length ? `<ul class="og-list">${extra.map(row).join("")}</ul>` : '<p class="admin-empty">None yet. Each council signs in with its CSC Directory email; officers\' emails added here work too.</p>'}
-      ${list.length && full ? `<div class="admin-object og-reset"><p><strong>New academic year?</strong> Remove every registered organization, then add this year's recognized list. Removed organizations can ask to register again.</p>
+      <h3 class="tx-h">Council PRO emails <span>(${extra.length})</span></h3>
+      ${extra.length ? `<ul class="og-list">${extra.map(row).join("")}</ul>` : '<p class="admin-empty">None yet. Each council signs in with its email in Local Student Councils. If the council\'s PRO uses their own UST email instead, add it here: one per council.</p>'}
+      ${list.length && full ? `<div class="admin-object og-reset"><p><strong>New term?</strong> Remove every organization's sign-in email, then add this term's recognized list. Removed organizations can ask to register again. Clear the Student organizations list too, in Councils &amp; organizations → Student organizations.</p>
         <button type="button" class="admin-mini admin-danger" data-act="og-clear">Remove all ${list.length} organizations</button></div>` : ""}
       ${done.length ? `<h3 class="tx-h">Decided asks <span>(${done.length})</span></h3>
       <ul class="rq-done">${done.map(a => `<li><strong>${esc(a.name)}</strong> <span class="muted">${esc(a.email)}${a.replaces ? " (replaces " + esc(a.replaces) + ")" : ""} · ${a.status === "approved" ? "approved" : "declined"} ${esc(reqDate(a.decidedAt))}${a.decidedBy ? " by " + esc(a.decidedBy) : ""}</span>${a.status === "declined" && a.note ? `<br><span class="muted">Note: ${esc(a.note)}</span>` : ""}
         <button type="button" class="admin-mini" data-act="og-forget" data-id="${esc(a.id)}">Clear</button></li>`).join("")}</ul>` : ""}`;
   };
   const ogErr = t => { const e = document.getElementById("og-err"); if (e) { e.textContent = t; e.hidden = !t; } if (t) setStatus(t, "warn"); };
-  const ogRec = (name, ay, kind) => ({ name: String(name).trim().replace(/\s+/g, " ").slice(0, 120), ay: String(ay || "").trim().slice(0, 20), kind: kind === "lsc" ? "lsc" : "org", addedAt: Date.now(), addedBy: whoAmI() });
+  // whose email it is: an organization's own email, or its PRO's (a council's own email is the one in Local Student Councils)
+  const ogRec = (name, ay, kind, role) => ({ name: String(name).trim().replace(/\s+/g, " ").slice(0, 120), ay: String(ay || "").trim().slice(0, 20), kind: kind === "lsc" ? "lsc" : "org",
+    role: kind === "lsc" ? "pro" : role === "pro" ? "pro" : "org", addedAt: Date.now(), addedBy: whoAmI() });
+  const roleOf = o => (o.kind || "org") === "lsc" ? "pro" : (o.role === "pro" ? "pro" : "org");
+  const ROLE_LABEL = { org: "Organization's email", pro: "PRO's email" };
   const lscName = n => /council/i.test(n) ? n : n + " Student Council";
-  document.addEventListener("change", e => { if (e.target && e.target.id === "og-kind") { const l = e.target.value === "lsc"; $("#og-name-f").hidden = l; $("#og-lsc-f").hidden = !l; } });
+  document.addEventListener("change", e => { if (e.target && e.target.id === "og-kind") { const l = e.target.value === "lsc"; $("#og-name-f").hidden = l; $("#og-lsc-f").hidden = !l; const r = $("#og-role-f"); if (r) r.hidden = l; } });
   document.addEventListener("click", async e => {
     const b = e.target.closest('#admin-editor [data-act^="og-"]'); if (!b) return;
     const F = OGF(); if (!F || !(isFullNow() || roleNow().promo)) return;
@@ -2305,20 +2614,29 @@
       if (act === "og-ecancel") { ogEdit = ""; return rerender(); }
       if (act === "og-add") {
         const kind = $("#og-kind").value, name = kind === "lsc" ? $("#og-lsc").value : $("#og-name").value.trim(), email = $("#og-email").value.trim().toLowerCase(), ay = $("#og-ay").value;
+        const role = kind === "lsc" ? "pro" : (($("#og-role") || {}).value === "pro" ? "pro" : "org");
         if (!name) return ogErr(kind === "lsc" ? "Pick the council." : "Add the organization's name.");
         if (kind === "lsc" && !/@ust\.edu\.ph$/.test(email)) return ogErr("A council officer's email must be a UST email (@ust.edu.ph).");
         if (!okMail(email)) return ogErr("Check the email.");
         if ((ogList || []).some(o => o.id === email)) return ogErr(`${email} is already registered.`);
-        b.disabled = true; await F.orgs.set(email, ogRec(name, ay, kind));
+        // each council or organization: its own email and its PRO's, one of each
+        { const same = (ogList || []).find(o => (o.kind || "org") === kind && roleOf(o) === role && String(o.name).trim().toLowerCase() === name.toLowerCase());
+          if (same) return ogErr(`${name} already has ${kind === "lsc" ? "a PRO email" : role === "pro" ? "a PRO email" : "its own email"}: ${same.email}. Edit or remove that one to use a new email.`); }
+        b.disabled = true; await F.orgs.set(email, ogRec(name, ay, kind, role));
+        if (kind !== "lsc") await addToOrgDir([name]);
         setStatus(`Added ${email} for ${name}. It can sign in on Promote Your Event now.`, "ok"); return again();
       }
       if (act === "og-addmany") {
         const lines = $("#og-many").value.split(/\n/).map(l => l.trim()).filter(Boolean), bad = [], add = [];
-        lines.forEach(l => { const m = l.split("|"); const n = (m[0] || "").trim(), em = (m[1] || "").trim().toLowerCase(); if (n && okMail(em)) add.push([n, em]); else bad.push(l); });
+        lines.forEach(l => { const m = l.split("|"); const n = (m[0] || "").trim(), em = (m[1] || "").trim().toLowerCase(), r = /pro/i.test(m[2] || "") ? "pro" : "org"; if (n && okMail(em)) add.push([n, em, r]); else bad.push(l); });
         if (bad.length) return ogErr(`Check ${bad.length === 1 ? "this line" : "these lines"}: ${bad.slice(0, 3).join("; ")}`);
+        { const taken = new Set((ogList || []).filter(o => (o.kind || "org") === "org").map(o => String(o.name).trim().toLowerCase() + "|" + roleOf(o))), seen = new Set(), dup = [];
+          add.forEach(([n, , r]) => { const k = n.toLowerCase() + "|" + r; if (taken.has(k) || seen.has(k)) dup.push(n + (r === "pro" ? " (PRO)" : "")); seen.add(k); });
+          if (dup.length) return ogErr(`Each organization has one own email and one PRO email. Already listed: ${[...new Set(dup)].slice(0, 3).join("; ")}.`); }
         if (!add.length) return ogErr("Type at least one line.");
         b.disabled = true; const ay = ayCur();
-        for (const [n, em] of add) await F.orgs.set(em, ogRec(n, ay));
+        for (const [n, em, r] of add) await F.orgs.set(em, ogRec(n, ay, "org", r));
+        await addToOrgDir(add.map(x => x[0]));
         setStatus(`Added ${add.length} ${add.length === 1 ? "organization" : "organizations"}.`, "ok"); return again();
       }
       if (act === "og-esave") {
@@ -2328,7 +2646,7 @@
         if (!okMail(email)) return ogErr("Check the email.");
         if (email !== o.id && (ogList || []).some(x => x.id === email)) return ogErr(`${email} is already registered.`);
         b.disabled = true;
-        await F.orgs.set(email, Object.assign(ogRec(name, ay, o.kind), { addedAt: o.addedAt || Date.now(), addedBy: o.addedBy || whoAmI() }));
+        await F.orgs.set(email, Object.assign(ogRec(name, ay, o.kind, roleOf(o)), { addedAt: o.addedAt || Date.now(), addedBy: o.addedBy || whoAmI() }));
         if (email !== o.id) await F.orgs.remove(o.id);   // a new email: the old one stops working
         ogEdit = ""; setStatus(`Saved ${name}.`, "ok"); return again();
       }
@@ -2351,6 +2669,44 @@
       }
       if (act === "og-approve") {
         b.disabled = true; b.textContent = "Approving…";
+        // an organization's or council's logo: kept with its name, so it shows on its events
+        const putLogo = async () => {
+          if (!a.logo) return true;
+          if (a.lscName || (a.kind === "logo" && (work.lsc || []).some(c => c && c.name === a.name) && !(work.orgDir || []).some(o => o && String(o.name).toLowerCase() === String(a.name).toLowerCase()))) {
+            if (!isFullNow()) return false;
+            const list = clone(work.lsc || []), i = list.findIndex(c => c && c.name === (a.lscName || a.name)); if (i < 0) return false;
+            list[i] = Object.assign({}, list[i], { logo: a.logo }); const before = work.lsc; work.lsc = list;
+            const ok = await saveKeys(["lsc"], { quiet: true }); if (!ok) work.lsc = before; return ok === true;
+          }
+          const list = clone(work.orgDir || []), i = list.findIndex(o => o && String(o.name).trim().toLowerCase() === String(a.name).trim().toLowerCase());
+          const rec = Object.assign({}, i >= 0 ? list[i] : { name: a.name }, a.logo ? { logo: a.logo } : {}, a.proofUrl && !(i >= 0 && list[i].page) ? { page: a.proofUrl } : {});
+          if (i >= 0) list[i] = rec; else list.push(rec);
+          const before = work.orgDir; work.orgDir = list;
+          const ok = await saveKeys(["orgDir"], { quiet: true }); if (!ok) work.orgDir = before; return ok === true;
+        };
+        // a directory update from the council or organization itself: logo and/or official page
+        const putDir = async () => {
+          const isLsc = (work.lsc || []).some(c => c && c.name === a.name) && !(work.orgDir || []).some(o => o && String(o.name).trim().toLowerCase() === String(a.name).trim().toLowerCase());
+          if (isLsc) {
+            if (!isFullNow()) return false;
+            const list = clone(work.lsc || []), i = list.findIndex(c => c && c.name === a.name); if (i < 0) return false;
+            list[i] = Object.assign({}, list[i], a.logo ? { logo: a.logo } : {}, a.proofUrl ? { facebook: a.proofUrl } : {}); const before = work.lsc; work.lsc = list;
+            const ok = await saveKeys(["lsc"], { quiet: true }); if (!ok) work.lsc = before; return ok === true;
+          }
+          const list = clone(work.orgDir || []), i = list.findIndex(o => o && String(o.name).trim().toLowerCase() === String(a.name).trim().toLowerCase());
+          const rec = Object.assign({}, i >= 0 ? list[i] : { name: a.name }, a.logo ? { logo: a.logo } : {}, a.proofUrl ? { page: a.proofUrl } : {});
+          if (i >= 0) list[i] = rec; else list.push(rec);
+          const before = work.orgDir; work.orgDir = list;
+          const ok = await saveKeys(["orgDir"], { quiet: true }); if (!ok) work.orgDir = before; return ok === true;
+        };
+        if (a.kind === "logo" || a.kind === "dir") {
+          const ok = await putDir();
+          if (!ok) { b.disabled = false; b.textContent = "Approve"; return ogErr("Couldn't save the directory details. Check your connection and try again."); }
+          await F.emailAsks.decide(a.id, { status: "approved", decidedAt: Date.now(), decidedBy: whoAmI() });
+          setStatus(`${a.name}'s directory details are updated.`, "ok");
+          return again();
+        }
+        if (a.kind === "org" && a.logo) await putLogo();
         if (a.kind === "lsc" && !a.replaces) {
           await F.orgs.set(a.email, ogRec(a.name, ayCur(), "lsc"));   // another email for the council; the directory stays
         } else if (a.kind === "lsc") {
@@ -2445,7 +2801,7 @@
 
   /* ================= approvals =================
      Only owners and Admin (the PRO and the PRO coordinators) publish directly. Anything that Marketing,
-     Communications or Promoted events staff save is sent to data/site/approvals and goes live only when
+     or Communications staff save is sent to data/site/approvals and goes live only when
      an owner or Admin approves it in Approvals → Waiting for approval. */
   const APR = () => window.CSC_FIRE && window.CSC_FIRE.approvals && !(window.claude && typeof window.claude.use === "function") ? window.CSC_FIRE.approvals : null;
   const needsApproval = () => mode === "live" && !isFullNow() && !!APR();
@@ -2506,14 +2862,14 @@
         if (!summary.length) { base[k] = JSON.stringify(work[k]); continue; }
         const id = await apprId(k, email);
         const rec = { key: k, label: L.label, value, baseValue: before, baseAt: (shared[k] && shared[k].updatedAt) || 0,
-          by: email, byName: ((getAdmin() || {}).name || "").slice(0, 80), at: Date.now(), status: "pending", summary };
+          by: email, byName: ((getAdmin() || {}).name || (window.CSC_ACCESS || {}).name || "").slice(0, 80), at: Date.now(), status: "pending", summary, team: teamOf(L) };
         if (JSON.stringify(rec).length > 900000) throw Object.assign(new Error("big"), { code: "too_big", list: L.label });
         await A.send(id, rec);
         apprMine = Object.assign({}, apprMine || {}, { [k]: Object.assign({ id }, rec) });
         base[k] = JSON.stringify(work[k]);
         sent.push(L.label);
       }
-      if (!opts.quiet) setStatus(sent.length ? `Sent for approval: ${sent.join(", ")}. It goes live once the PRO or a PRO coordinator approves it.` : "Nothing changed, so nothing was sent.", "ok");
+      if (!opts.quiet) setStatus(sent.length ? `Sent for approval: ${sent.join(", ")}. Your Director can endorse it, and it goes live once the PRO or a PRO coordinator approves it.` : "Nothing changed, so nothing was sent.", "ok");
     } catch (err) {
       const code = err && err.code;
       if (code === "too_big") setStatus(`${err.list} is too large to send. Photos stored inside it are the usual cause: remove some or use smaller ones.`, "warn");
@@ -2571,27 +2927,45 @@
       const moved = shared[r.key] && (shared[r.key].updatedAt || 0) > (r.baseAt || 0);
       return `<div class="admin-object apr-card">
         <h3>${esc((L && L.label) || r.label || r.key)}</h3>
-        <p class="rq-meta">From ${esc(r.byName ? r.byName + " (" + r.by + ")" : r.by)} · sent ${esc(apprDate(r.at))}</p>
+        <p class="rq-meta">Sent by ${esc(r.byName ? r.byName + " (" + r.by + ")" : r.by)} · ${esc(apprDate(r.at))}${r.team ? ` · ${r.team === "comms" ? "Communications" : "Marketing"}` : ""}</p>
+        ${endorseLine(r)}
         <ul class="apr-sum">${(r.summary || []).map(x => `<li><span class="apr-t is-${esc(String(x.t).toLowerCase())}">${esc(x.t)}</span> ${esc(x.s)}</li>`).join("")}</ul>
         ${preview(r)}
         ${moved ? '<p class="note apr-warn">This section was changed after this was sent. Approving adds these changes on top of the current version.</p>' : ""}
         ${r.status === "pending" ? `<label class="admin-field"><span class="admin-label">Note to the sender if you decline</span><input type="text" id="apr-note-${esc(r.id)}" maxlength="300"></label>
         <div class="admin-item-actions"><button type="button" class="btn btn-primary btn-sm" data-act="apr-approve" data-id="${esc(r.id)}">Approve and publish</button>
-          <button type="button" class="btn btn-ghost btn-sm" data-act="apr-decline" data-id="${esc(r.id)}">Decline</button></div>` : ""}
+          <button type="button" class="btn btn-ghost btn-sm apr-decline" data-act="apr-decline" data-id="${esc(r.id)}">Decline</button></div>` : ""}
       </div>`;
     };
-    return (apprMsg ? `<p class="admin-empty">${esc(apprMsg)}</p>` : "") +
-      `<div class="admin-item-actions"><button type="button" class="admin-mini" data-act="apr-refresh">Refresh</button></div>` +
-      (pending.length ? pending.map(card).join("") : '<p class="admin-empty">Nothing is waiting for approval.</p>') +
-      `<h3 class="apr-done-h" id="apr-requests">Event requests from councils and organizations</h3>` + requestsHtml() +
-      `<h3 class="apr-done-h" id="apr-asks">Sign-in email asks</h3>` + orgsHtml(true) +
-      (done.length ? `<h3 class="apr-done-h">Recently decided</h3><ul class="apr-done">${done.map(r => `<li><strong>${esc(r.label || r.key)}</strong> from ${esc(r.byName || r.by)} · <span class="apr-t is-${r.status === "approved" ? "added" : "removed"}">${r.status === "approved" ? "Approved" : "Declined"}</span> ${esc(apprDate(r.decidedAt))}${r.decidedBy ? " by " + esc(r.decidedBy) : ""}${r.note ? ` · “${esc(r.note)}”` : ""}</li>`).join("")}</ul>` : "");
+    // what's waiting, kept apart by kind: website changes (by committee), event requests, sign-in emails
+    const evWait = (reqs || []).filter(r => r.status === "pending").length, askWait = (ogAsks || []).filter(a => a.status === "pending").length;
+    const teams = [["marketing", "Marketing"], ["comms", "Communications"], ["", "Others"]];
+    const changesBody = pending.length ? teams.map(([t, name]) => { const list = pending.filter(r => (r.team || "") === t || (!t && !["marketing", "comms"].includes(r.team || ""))); return list.length ? `<h4 class="apr-team">${name} <span>${list.length}</span></h4>` + list.map(card).join("") : ""; }).join("") : '<p class="admin-empty">No website changes are waiting.</p>';
+    if (!aprInit) { aprInit = true; ["apr:changes", "apr:events", "apr:asks"].forEach(k => openKeys.add(k)); }
+    const total = pending.length + evWait + askWait;
+    const sect = (key, view, title, sum, n, body) => (aprView === "all" || aprView === view) ? `<details class="admin-sect apr-sect" data-open-key="${key}"${openKeys.has(key) || aprView === view ? " open" : ""}>
+        <summary><span class="admin-sect-text"><span class="admin-sect-title">${title}</span><span class="admin-sect-sum">${sum}</span></span><span class="admin-sect-badge${n ? "" : " is-default"}">${n ? `${n} waiting` : "None waiting"}</span></summary>
+        <div class="apr-sect-body">${body}</div></details>` : "";
+    const chip = (view, label, n) => `<button type="button" class="apr-chip${aprView === view ? " is-on" : ""}" data-act="apr-view" data-view="${view}" aria-pressed="${aprView === view}">${label}${n != null ? ` <span>${n}</span>` : ""}</button>`;
+    return reviewBanner(work.access || (byKey.access && cleanValue(byKey.access, byKey.access.fromData())), true) + (apprMsg ? `<p class="admin-empty">${esc(apprMsg)}</p>` : "") +
+      `<div class="admin-object apr-top"><p><strong>${total ? `${total} waiting for approval` : "Nothing is waiting for approval"}</strong></p>
+        <button type="button" class="admin-mini" data-act="apr-refresh">Refresh</button>
+        <div class="apr-chips" role="group" aria-label="Show">${chip("all", "All", total)}${chip("changes", "Website changes", pending.length)}${chip("events", "Event requests", evWait)}${chip("asks", "Sign-in emails", askWait)}</div></div>` +
+      `<div class="admin-sects apr-sects">` +
+      sect("apr:changes", "changes", "Website changes", "What Marketing and Communications staff saved, by committee", pending.length, changesBody) +
+      sect("apr:events", "events", "Event requests", "Events that councils and organizations sent from Promote Your Event", evWait, requestsHtml(true)) +
+      sect("apr:asks", "asks", "Sign-in emails", "Organizations and councils asking to sign in with a new email", askWait, orgsHtml(true)) +
+      (aprView === "all" || aprView === "changes" ? sect("apr:done", "changes", "Recently decided", "The last website changes approved or declined", 0, done.length ? (true ? `<ul class="apr-done">${done.map(r => `<li><strong>${esc(r.label || r.key)}</strong> from ${esc(r.byName || r.by)} · <span class="apr-t is-${r.status === "approved" ? "added" : "removed"}">${r.status === "approved" ? "Approved" : "Declined"}</span> ${esc(apprDate(r.decidedAt))}${r.decidedBy ? " by " + esc(r.decidedBy) : ""}${r.note ? ` · “${esc(r.note)}”` : ""}</li>`).join("")}</ul>` : "") : '<p class="admin-empty">Nothing decided yet.</p>').replace(/None waiting/, done.length ? `${done.length} decided` : "None yet") : "") +
+      `</div>`;
   };
+  let aprView = "all", aprInit = false;
+  document.addEventListener("click", e => { const b = e.target.closest('#admin-editor [data-act="apr-view"]'); if (!b) return; aprView = b.dataset.view; rerender(); });
   const plainTxt = t => String(t || "").replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/[*#>_]/g, "").replace(/\s+/g, " ").trim();
   document.addEventListener("click", async e => {
     const b = e.target.closest('#admin-editor [data-act^="apr-"]'); if (!b) return;
     const A = APR(); const act = b.dataset.act;
-    if (act === "apr-refresh") { apprAll = null; rerender(); return; }
+    if (act === "apr-view") return;
+    if (act === "apr-refresh") { apprAll = null; reqs = null; ogList = null; ogAsks = null; rerender(); return; }
     // staff: their own sent change
     if (act === "apr-open" || act === "apr-withdraw" || act === "apr-dismiss") {
       const r = apprMine && apprMine[active]; if (!r) return;
@@ -2604,27 +2978,143 @@
     // approvers
     if (!isFullNow() || !A || !apprAll) return;
     const r = apprAll.find(x => x.id === b.dataset.id); if (!r) return;
-    const L = byKey[r.key];
+    const L = byKey[r.key], by0 = whoAmI(), nm0 = myName();   // who decides, read before saving changes the page
     if (act === "apr-approve") {
       if (!L) { setStatus("This section isn't in this version of Admin. Upload the newest site files.", "warn"); return; }
       if (isDirty(r.key)) { setStatus(`You have unsaved changes in ${L.label}. Save or discard them first, then approve.`, "warn"); return; }
       b.disabled = true; b.textContent = "Publishing…";
       const before = clone(work[r.key]);
       work[r.key] = mergeChange(r.baseValue, r.value, liveValue(r.key));
-      const ok = await saveKeys([r.key], { quiet: true });
+      const ok = await saveKeys([r.key], { quiet: true, noLog: true });
       if (ok !== true) { work[r.key] = before; b.disabled = false; b.textContent = "Approve and publish"; setStatus("Couldn't publish it. Check your connection and try again.", "warn"); rerender(); return; }
       try { await A.decide(r.id, { status: "approved", decidedAt: Date.now(), decidedBy: whoAmI() }); } catch (err) {}
+      logChange(r, "approved", "", by0, nm0);
       apprAll = null; rerender(); setStatus(`Approved and published: ${L.label} from ${r.byName || r.by}.`, "ok");
     }
     if (act === "apr-decline") {
       if (!confirmTwice(b, "Click again to decline")) return;
       const note = ((document.getElementById("apr-note-" + r.id) || {}).value || "").trim().slice(0, 300);
       b.disabled = true;
-      try { await A.decide(r.id, { status: "declined", note, decidedAt: Date.now(), decidedBy: whoAmI() }); setStatus(`Declined. ${r.byName || r.by} sees it as not approved${note ? ", with your note" : ""}.`, "ok"); }
+      try { await A.decide(r.id, { status: "declined", note, decidedAt: Date.now(), decidedBy: whoAmI() }); logChange(r, "declined", note, by0, nm0); setStatus(`Declined. ${r.byName || r.by} sees it as not approved${note ? ", with your note" : ""}.`, "ok"); }
       catch (err) { setStatus("Couldn't decline it. Check your connection and try again.", "warn"); }
       apprAll = null; rerender();
     }
   });
+
+  /* ================= endorsements, my changes, change history =================
+     Directors endorse their committee's changes; the PRO or a PRO coordinator still approves every one.
+     Each decision and each direct publish is kept in data/site/changes: who sent it, who endorsed it, who approved it. */
+  const CHG = () => window.CSC_FIRE && window.CSC_FIRE.changes && !(window.claude && typeof window.claude.use === "function") ? window.CSC_FIRE.changes : null;
+  const myName = () => String(((getAdmin() || {}).name) || ((window.CSC_ACCESS || {}).name) || "").slice(0, 80);
+  const personTxt = (name, email) => name ? `${name} (${email})` : (email || "someone");
+  const endorseLine = r => r.endorsedBy
+    ? `<p class="apr-endorse"><span class="pr-badge is-ok">Endorsed</span> by ${esc(personTxt(r.endorsedByName, r.endorsedBy))} · ${esc(apprDate(r.endorsedAt))}${r.endorseNote ? `<br><span class="muted">“${esc(r.endorseNote)}”</span>` : ""}</p>`
+    : r.status === "pending" && r.team ? `<p class="apr-endorse muted">Not endorsed yet by the ${r.team === "comms" ? "Communications" : "Marketing"} Director.</p>` : "";
+  const logChange = (r, status, note, by0, nm0) => {
+    const C = CHG(); if (!C) return;
+    const rec = { key: String(r.key || ""), label: String((byKey[r.key] && byKey[r.key].label) || r.label || r.key || "").slice(0, 120), status,
+      summary: (r.summary || []).slice(0, 40), by: String(r.by || "").toLowerCase(), byName: String(r.byName || (status === "published" ? myName() : "")).slice(0, 80),
+      sentAt: r.at || Date.now(), endorsedBy: r.endorsedBy || "", endorsedByName: String(r.endorsedByName || "").slice(0, 80), endorsedAt: r.endorsedAt || 0,
+      approvedBy: by0 || whoAmI(), approvedByName: nm0 || myName(), at: Date.now(), note: String(note || "").slice(0, 300), team: r.team || "" };
+    C.add(rec).then(() => { if (hist) hist.unshift(rec); }).catch(() => {});
+  };
+  const sumList = r => (r.summary || []).length ? `<ul class="apr-sum">${r.summary.slice(0, 8).map(x => `<li><span class="apr-t is-${esc(String(x.t).toLowerCase())}">${esc(x.t)}</span> ${esc(x.s)}</li>`).join("")}${r.summary.length > 8 ? `<li class="muted">and ${r.summary.length - 8} more</li>` : ""}</ul>` : "";
+  const whoLine = r => {
+    const bits = [];
+    if (r.status === "published") bits.push(`Published directly by <strong>${esc(personTxt(r.approvedByName || r.byName, r.approvedBy || r.by))}</strong>`);
+    else {
+      bits.push(`Sent by <strong>${esc(personTxt(r.byName, r.by))}</strong> · ${esc(apprDate(r.sentAt || r.at))}`);
+      if (r.endorsedBy) bits.push(`Endorsed by <strong>${esc(personTxt(r.endorsedByName, r.endorsedBy))}</strong>${r.endorsedAt ? " · " + esc(apprDate(r.endorsedAt)) : ""}`);
+      if (r.approvedBy) bits.push(`${r.status === "declined" ? "Declined" : "Approved"} by <strong>${esc(personTxt(r.approvedByName, r.approvedBy))}</strong> · ${esc(apprDate(r.at))}`);
+    }
+    return `<p class="hx-who">${bits.join("<br>")}</p>`;
+  };
+  const statusBadge = st => `<span class="pr-badge ${st === "declined" ? "is-no" : st === "pending" ? "is-pending" : "is-ok"}">${st === "declined" ? "Not approved" : st === "pending" ? "Waiting" : st === "published" ? "Published" : "Approved"}</span>`;
+  // Directors: their committee's waiting changes
+  let dirList = null, dirBusy = false, dirMsg = "";
+  const myTeams = () => { const r = roleNow(); return [r.mkdir && "marketing", r.commsdir && "comms"].filter(Boolean); };
+  const loadDir = async () => {
+    const A = APR(); if (!A || dirBusy) return; dirBusy = true; dirMsg = "";
+    try { const lists = await Promise.all(myTeams().map(t => A.team(t))); dirList = lists.flat(); }
+    catch (err) { dirList = dirList || []; dirMsg = err && err.code === "permission_denied" ? "The site didn't accept your sign-in for this list. Ask the PRO to publish the newest Firebase rules, then sign out and in again." : "This list couldn't load. Check your connection and try again."; }
+    finally { dirBusy = false; if (active === "endorse") rerender(); }
+  };
+  const endorseHtml = () => {
+    if (!APR()) return '<div class="admin-object"><p>Endorsing works on the site\'s own address, ustcsc.com.</p></div>';
+    if (!dirList) { loadDir(); return '<div class="admin-object"><p>Loading…</p></div>'; }
+    const me = whoAmI(), pending = dirList.filter(r => r.status === "pending").sort((a, b) => (a.at || 0) - (b.at || 0));
+    const card = r => `<div class="admin-object apr-card">
+        <h3>${esc((byKey[r.key] && byKey[r.key].label) || r.label || r.key)}</h3>
+        <p class="rq-meta">Sent by ${esc(personTxt(r.byName, r.by))} · ${esc(apprDate(r.at))}</p>
+        ${sumList(r)}${endorseLine(r)}
+        ${r.by === me ? '<p class="note">This is your own change, so it goes to the PRO without an endorsement.</p>'
+          : r.endorsedBy ? (r.endorsedBy === me ? `<div class="admin-item-actions"><button type="button" class="admin-mini" data-act="dir-unendorse" data-id="${esc(r.id)}">Take back endorsement</button></div>` : "")
+          : `<div class="admin-field is-wide"><label for="dir-note-${esc(r.id)}">Note for the PRO (optional)</label><input type="text" id="dir-note-${esc(r.id)}" maxlength="300" placeholder="Like Checked the facts and the pubmat."></div>
+            <div class="admin-item-actions"><button type="button" class="btn btn-primary btn-sm" data-act="dir-endorse" data-id="${esc(r.id)}">Endorse for approval</button></div>`}
+      </div>`;
+    return `<div class="admin-object rq-top"><p>${pending.length ? `<strong>${pending.length} waiting</strong>, ${pending.filter(r => r.endorsedBy).length} endorsed.` : "Nothing from your committee is waiting."} The PRO or a PRO coordinator approves each one.</p>
+        <button type="button" class="admin-mini" data-act="dir-refresh"${dirBusy ? " disabled" : ""}>${dirBusy ? "Loading…" : "Refresh"}</button>${dirMsg ? `<p class="note">${esc(dirMsg)}</p>` : ""}</div>` + pending.map(card).join("");
+  };
+  document.addEventListener("click", async e => {
+    const b = e.target.closest('#admin-editor [data-act^="dir-"]'); if (!b) return;
+    const A = APR(); if (!A) return;
+    if (b.dataset.act === "dir-refresh") { dirList = null; rerender(); return; }
+    const r = (dirList || []).find(x => x.id === b.dataset.id); if (!r) return;
+    const on = b.dataset.act === "dir-endorse", note = on ? ((document.getElementById("dir-note-" + r.id) || {}).value || "").trim().slice(0, 300) : "";
+    b.disabled = true;
+    try {
+      await A.decide(r.id, on ? { endorsedBy: whoAmI(), endorsedByName: myName(), endorsedAt: Date.now(), endorseNote: note } : { endorsedBy: "", endorsedByName: "", endorsedAt: 0, endorseNote: "" });
+      setStatus(on ? `Endorsed ${r.label || r.key} from ${r.byName || r.by}. The PRO or a PRO coordinator gives the final approval.` : "Took back your endorsement.", "ok");
+    } catch (err) { setStatus(err && err.code === "permission_denied" ? "The site didn't accept this. Ask the PRO to publish the newest Firebase rules." : "Couldn't save it. Check your connection and try again.", "warn"); }
+    dirList = null; rerender();
+  });
+  // staff: everything they sent
+  let mineHist = null, mineBusy = false;
+  const loadMineAll = async () => {
+    const A = APR(), C = CHG(), email = myEmail(); if (!A || !email || mineBusy) return; mineBusy = true;
+    try { const [p, h] = await Promise.all([A.mine(email), C ? C.mine(email).catch(() => []) : []]); apprMine = {}; p.forEach(r => { if (r.key) apprMine[r.key] = r; }); mineHist = h; }
+    catch (err) { mineHist = mineHist || []; apprMine = apprMine || {}; }
+    finally { mineBusy = false; if (active === "mine") rerender(); }
+  };
+  const mineHtml = () => {
+    if (!APR()) return '<div class="admin-object"><p>This works on the site\'s own address, ustcsc.com.</p></div>';
+    if (!mineHist) { loadMineAll(); return '<div class="admin-object"><p>Loading…</p></div>'; }
+    const waiting = Object.values(apprMine || {}).filter(r => r.status === "pending").sort((a, b) => (b.at || 0) - (a.at || 0));
+    const done = mineHist.slice().sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, 60);
+    const row = (r, st) => `<div class="admin-object hx-card"><h3>${esc((byKey[r.key] && byKey[r.key].label) || r.label || r.key)} ${statusBadge(st)}</h3>
+        ${sumList(r)}${st === "pending" ? `<p class="hx-who">Sent ${esc(apprDate(r.at))}</p>${endorseLine(r)}` : whoLine(r)}
+        ${r.note ? `<p class="hx-note">Note: “${esc(r.note)}”</p>` : ""}
+        ${byKey[r.key] && canList(byKey[r.key]) ? `<div class="admin-item-actions"><button type="button" class="admin-mini" data-act="mc-open" data-key="${esc(r.key)}">Open ${esc(byKey[r.key].label)}</button></div>` : ""}</div>`;
+    return `<div class="admin-object rq-top"><p>${waiting.length ? `<strong>${waiting.length} waiting for approval.</strong>` : "Nothing of yours is waiting."}</p>
+        <button type="button" class="admin-mini" data-act="mc-refresh"${mineBusy ? " disabled" : ""}>Refresh</button></div>`
+      + waiting.map(r => row(r, "pending")).join("")
+      + (done.length ? `<h3 class="apr-done-h">Decided</h3>` + done.map(r => row(r, r.status)).join("") : "");
+  };
+  document.addEventListener("click", e => {
+    const b = e.target.closest('#admin-editor [data-act^="mc-"]'); if (!b) return;
+    if (b.dataset.act === "mc-refresh") { mineHist = null; rerender(); return; }
+    if (b.dataset.act === "mc-open" && window.CSC_ADMIN_GO) window.CSC_ADMIN_GO(b.dataset.key);
+  });
+  // Admin: the full history
+  let hist = null, histBusy = false, histMsg = "", histQ = "";
+  const loadHist = async () => {
+    const C = CHG(); if (!C || histBusy) return; histBusy = true; histMsg = "";
+    try { hist = await C.recent(200); }
+    catch (err) { hist = hist || []; histMsg = err && err.code === "permission_denied" ? "The site didn't accept your sign-in for the history. Publish the newest Firebase rules, then sign out and in again." : "The history couldn't load. Check your connection and try again."; }
+    finally { histBusy = false; if (active === "history") rerender(); }
+  };
+  const historyHtml = () => {
+    if (!CHG()) return '<div class="admin-object"><p>The change history works on the site\'s own address, ustcsc.com.</p></div>';
+    if (!hist) { loadHist(); return '<div class="admin-object"><p>Loading…</p></div>'; }
+    const q = histQ.trim().toLowerCase();
+    const list = hist.filter(r => !q || [r.label, r.by, r.byName, r.approvedBy, r.approvedByName, r.endorsedBy, r.endorsedByName].join(" ").toLowerCase().includes(q)).slice(0, 200);
+    return `<div class="admin-object rq-top"><div class="admin-field is-wide"><label for="hx-q">Search by section or person</label><input type="search" id="hx-q" value="${esc(histQ)}" placeholder="Like Announcements or juan.delacruz"></div>
+        <button type="button" class="admin-mini" data-act="hx-refresh"${histBusy ? " disabled" : ""}>Refresh</button>${histMsg ? `<p class="note">${esc(histMsg)}</p>` : ""}</div>`
+      + (list.length ? list.map(r => `<div class="admin-object hx-card"><h3>${esc(r.label || r.key)} ${statusBadge(r.status)}</h3>${sumList(r)}${whoLine(r)}${r.note ? `<p class="hx-note">Note: “${esc(r.note)}”</p>` : ""}</div>`).join("")
+        : '<p class="admin-empty">Nothing here yet. Changes show up here from now on.</p>');
+  };
+  document.addEventListener("click", e => { const b = e.target.closest('#admin-editor [data-act="hx-refresh"]'); if (b) { hist = null; rerender(); } });
+  document.addEventListener("input", e => { if (e.target && e.target.id === "hx-q") { histQ = e.target.value; const pos = e.target.selectionStart; rerender(); const f = document.getElementById("hx-q"); if (f) { f.focus(); try { f.setSelectionRange(pos, pos); } catch (err) {} } } });
 
   /* ================= saving ================= */
   const clearInlineEdits = L => {
@@ -2644,13 +3134,14 @@
     const done = [], prev = clone(shared);
     try {
       for (const k of keys) {
-        const L = byKey[k], value = cleanValue(L, work[k]);
+        const L = byKey[k], value = cleanValue(L, work[k]), was = shared[k] ? shared[k].value : null;
         const rec = { value, updatedAt: Date.now() };
         if (me) rec.updatedBy = me;
         if (mode === "live") {
           if (JSON.stringify(rec).length > (window.CSC_FIRE && !window.claude ? 900000 : 250000)) throw Object.assign(new Error("big"), { code: "too_big", list: L.label });
           await colRef.doc(k).set(rec);   // one write per list, one at a time
         }
+        if (mode === "live" && !opts.noLog && !["access"].includes(k)) { try { const sm = diffSummary(L, was == null ? cleanValue(L, L.fromData()) : was, value); if (sm.length) logChange({ key: k, label: L.label, summary: sm, by: myEmail(), at: Date.now(), team: "" }, "published", ""); } catch (err) {} }
         shared[k] = rec;
         work[k] = clone(value); base[k] = JSON.stringify(work[k]);
         if (k === "lsc" && mode === "live") setTimeout(() => { syncLsc(); }, 0);
@@ -2760,21 +3251,21 @@
   };
   const setAdmin = s => { try { s ? sessionStorage.setItem(AKEY, JSON.stringify(s)) : sessionStorage.removeItem(AKEY); } catch (err) {} };
   let memberOpro = false;   // signed in to the Members Hub with Admin, Marketing or Communications access
-  { const a0 = window.CSC_ACCESS; if (a0) { memberOpro = !!a0.staff; memberOwner = !!a0.owner; memberRole = { admin: !!a0.admin, marketing: !!a0.marketing, comms: !!a0.comms, promo: !!a0.promo }; } }
+  { const a0 = window.CSC_ACCESS; if (a0) { memberOpro = !!a0.staff; memberOwner = !!a0.owner; memberRole = { admin: !!a0.admin, marketing: !!a0.marketing, comms: !!a0.comms, promo: !!a0.promo, mkdir: !!a0.mkdir, commsdir: !!a0.commsdir }; } }
   const adminOK = () => !!getAdmin() || (ADM.allowOpro !== false && memberOpro);
   window.CSC_ADMIN_OK = adminOK;
   const msgEl = $("#admin-msg");
   const say = text => { msgEl.textContent = text; msgEl.hidden = !text; };
   const helpA = $("#admin-help");
   if (helpA) { helpA.textContent = "ustcsc.publicrelationsoffice@gmail.com"; helpA.href = "mailto:" + helpA.textContent; }
-  // an owner or OPRO member removed in Members access loses Admin too
+  // an owner or OPRO member removed in Accounts & roles loses Admin too
   const recheckAdmin = async () => {
     const s = getAdmin(); if (!s || s.preview) return;
     try {
       const h = await sha256(s.email);
       const ok = s.role === "owner" ? lc(ADM.ownerSha256).includes(h) : lc(ADM[{ admin: "adminSha256", marketing: "marketingSha256", comms: "commsSha256", promo: "promoSha256" }[s.role]]).includes(h);
-      if (ok && s.also) {   // keep the extra access in step with Members access
-        const now = { admin: lc(ADM.adminSha256).includes(h), marketing: lc(ADM.marketingSha256).includes(h), comms: lc(ADM.commsSha256).includes(h) };
+      if (ok && s.also) {   // keep the extra access in step with Accounts & roles
+        const now = { admin: lc(ADM.adminSha256).includes(h), marketing: lc(ADM.marketingSha256).includes(h), comms: lc(ADM.commsSha256).includes(h), mkdir: lc(ADM.mkdirSha256).includes(h), commsdir: lc(ADM.commsdirSha256).includes(h) };
         if (JSON.stringify(now) !== JSON.stringify(s.also)) { setAdmin(Object.assign({}, s, { also: now, promo: lc(ADM.promoSha256).includes(h) })); renderEditor(); }
       }
       if (!ok) { setAdmin(null); loadWork(); openKeys = new Set(); editorEl.innerHTML = ""; refreshGate(); announce(); say("Your Admin access has been removed."); }
@@ -2794,9 +3285,9 @@
       const promo = email.endsWith("@" + domain) && lc(ADM.promoSha256).includes(h);
       // every access they hold, so someone with Marketing and Communications gets both
       const ust = email.endsWith("@" + domain), has = k => ust && lc(ADM[k]).includes(h);
-      const also = { admin: has("adminSha256"), marketing: has("marketingSha256"), comms: has("commsSha256") };
+      const also = { admin: has("adminSha256"), marketing: has("marketingSha256"), comms: has("commsSha256"), mkdir: has("mkdirSha256"), commsdir: has("commsdirSha256") };
       if (!role) {
-        say(`${email} doesn't have Admin, Marketing, Communications or Promoted events access. Ask an owner or an Admin to give you access.`);
+        say(`${email} doesn't have Admin, Marketing or Communications access. Ask an owner or an Admin to give you access.`);
         try { google.accounts.id.disableAutoSelect(); } catch (err) {}
         return;
       }
@@ -2831,7 +3322,7 @@
   });
   window.CSC_ADMIN_DIRTY = () => anyDirty();
   // logging out of the Members Hub also signs out of Admin
-  document.addEventListener("csc-logout", () => { setAdmin(null); memberOpro = false; memberOwner = false; memberRole = { admin: false, marketing: false, comms: false, promo: false }; loadWork(); openKeys = new Set(); editorEl.innerHTML = ""; refreshGate(); });
+  document.addEventListener("csc-logout", () => { setAdmin(null); memberOpro = false; memberOwner = false; memberRole = { admin: false, marketing: false, comms: false, promo: false, mkdir: false, commsdir: false }; loadWork(); openKeys = new Set(); editorEl.innerHTML = ""; refreshGate(); });
   const signoutBtn = $("#admin-signout");
   signoutBtn.addEventListener("click", () => {
     if (anyDirty() && !confirmTwice(signoutBtn, "Unsaved changes. Click again to sign out")) return;
@@ -2853,8 +3344,8 @@
     if (ok) {
       const s = getAdmin();
       $("#admin-who-text").textContent = s
-        ? (s.preview ? "Signed in without Google (set-up mode)" : `Signed in as ${s.email} · ${{ owner: "Owner", admin: "Admin access", marketing: "Marketing access", comms: "Communications access", promo: "Promoted events access" }[s.role] || "Admin"}${s.promo && s.role !== "promo" ? " + Promoted events" : ""}`)
-        : `Signed in through the Members Hub · ${(() => { const r = roleNow(); return [r.owner && "Owner", r.admin && "Admin access", r.marketing && "Marketing access", r.comms && "Communications access", r.promo && "Promoted events access"].filter(Boolean).join(", "); })()}`;
+        ? (s.preview ? "Signed in without Google (set-up mode)" : `Signed in as ${s.email} · ${{ owner: "Owner", admin: "Admin access", marketing: "Marketing access", comms: "Communications access", promo: "Marketing access" }[s.role] || "Admin"}`)
+        : `Signed in through the Members Hub · ${(() => { const r = roleNow(); return [r.owner && "Owner", r.admin && "Admin access", r.marketing && "Marketing access", r.comms && "Communications access", r.promo && !r.marketing && "Marketing access"].filter(Boolean).join(", "); })()}`;
       signoutBtn.hidden = !s;
       if (!editorEl.innerHTML) renderEditor();
     } else if (onAdminPage) startAdminGoogle();
@@ -2864,7 +3355,7 @@
     const d = ev.detail || {};
     memberOpro = !!(d.staff || d.owner || d.admin || d.marketing || d.comms);
     const before = JSON.stringify([memberOwner, memberRole]);
-    memberOwner = !!d.owner; memberRole = { admin: !!d.admin, marketing: !!d.marketing, comms: !!d.comms, promo: !!d.promo };
+    memberOwner = !!d.owner; memberRole = { admin: !!d.admin, marketing: !!d.marketing, comms: !!d.comms, promo: !!d.promo, mkdir: !!d.mkdir, commsdir: !!d.commsdir };
     if (before !== JSON.stringify([memberOwner, memberRole]) && !app.hidden && editorEl.innerHTML) renderEditor();
     if (getAdmin()) setTimeout(announce, 0);   // keep the Admin sign-in's own rights
     refreshGate();

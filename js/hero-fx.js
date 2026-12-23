@@ -11,7 +11,9 @@
   const hero = document.querySelector(".hero-x");
   if (!hero) return;
   // read each time: Admin's saved settings can arrive after the page opens
-  const homeSet = () => (window.CSC_DATA || {}).home || {};
+  // Admin → Customize the site → Look of the site (older saves kept these on the home page settings)
+  const homeSet = () => { const D = window.CSC_DATA || {}, L = D.look || {}, H = D.home || {};
+    return { tigerWalk: L.tigerWalk === false ? false : (L.tigerWalk === undefined ? H.tigerWalk : true), tigerSpeed: L.tigerSpeed || H.tigerSpeed || "" }; };
   const off = () => homeSet().tigerWalk === false;
   let SPEED = 1;
   const img = hero.querySelector(".hero-crest");

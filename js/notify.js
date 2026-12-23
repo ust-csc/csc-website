@@ -1,6 +1,6 @@
 /* UST CSC Website - notifications on the site itself.
  *
- * Approvers (the PRO, PRO coordinators, owners; Promoted events access for event requests):
+ * Approvers (the PRO, PRO coordinators, owners; Marketing sees event requests to endorse):
  *   a red count on the Members button and a gold bar under the header with what's waiting.
  * Staff who sent changes for approval: a bar when one is approved or not approved.
  * Councils and organizations signed in on Promote Your Event: a bar when a request is decided.

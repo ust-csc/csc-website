@@ -27,6 +27,7 @@ window.CSC_DATA = {
     vision: "The Central Student Council envisions itself as the premier student government of the University of Santo Tomas which influences, unites, and motivates the local student councils towards the realization of their visions and goals and work towards the common good of our students in the spirit of service and love.",
     ustMotto: { latin: "Veritas in Caritate", source: "Eph. 4:15", meaning: "Truth in Charity" },
     gpoa: {
+      logo: "assets/gpoa-logo.png",
       motto: "Higit na Palaban, Higit na Makabayan",
       pillars: ["Competence", "Compassion", "Commitment"],
       paragraphs: [
@@ -608,6 +609,8 @@ window.CSC_DATA = {
 
   // Home page: the moving gold band, the cover picture under it, and the words on that picture.
   // Change these in Admin → Home.
+  // Admin → Customize the site → Look of the site
+  look: { style: "", fontHead: "", fontBody: "", textSize: "", motion: "", tigerWalk: true, tigerSpeed: "" },
   home: {
     marquee: ["Higit na Palaban", "Higit na Makabayan", "Veritas in Caritate"],
     coverImage: "assets/cover.jpg",
@@ -654,6 +657,8 @@ window.CSC_DATA = {
   announcements: [],
   // Promoted events: the moving poster strip on the Events page (Admin → Promoted events)
   promos: [],
+  // registered student organizations' public names and logos (shown on their events); Admin → Councils & organizations → Student organizations
+  orgDir: [],
   // each local student council's logo, for its button in Events around campus (Admin can replace one)
   lscLogos: {
       "AMV - College of Accountancy": "assets/lsc/accountancy.png",
@@ -1038,7 +1043,7 @@ window.CSC_DATA = {
       ],
       // Office accounts (the CSC office Gmails and csc@ust.edu.ph) may sign in to the Members Hub
       // even though most aren't @ust.edu.ph. SHA-256 hashes, like the lists above.
-      // Owners manage this list in Admin → Access → Members access.
+      // Owners manage this list in Admin → People & access → Accounts & roles.
       officeSha256: [
         "1ec86fefba43fc726c958ad5d105f567a70d7d2fbc50cff5dfe42d98d63555a2",
         "cc33b44633c0c3df2cc9ecfbd1de03e355a44a06d338e75adca64d18ac39e5ee",
@@ -1063,10 +1068,12 @@ window.CSC_DATA = {
     // Any Google account may be used here, not only @ust.edu.ph.
     // ownerSha256: accounts that can always open Admin (make a hash with tools/hash-emails.py).
     // allowOpro: true also lets Admin, Marketing and Communications members in with their UST account.
+    // the term staff access was last reviewed for (Admin → Accounts & roles)
+    accessReviewed: "",
     admin: {
       ownerSha256: ["fb81bb657415de81bdc091d5cb9523ce9ba21f882c95724dc917ad8976c74ee5", "2ebdd213b385057bd3971cd23fc20fbe0c6404bb142660e6b1cf7becb9f53702"],   // OPRO office Gmail, csc@ust.edu.ph
       ownerLabel: "OPRO office account",
-      // Admin access: every Admin tab, including Members access (same as owners, except
+      // Admin access: every Admin tab, including Accounts & roles (same as owners, except
       // only an owner can add or remove owners). PRO and OPRO coordinators.
       adminSha256: [
         "b9440fad199ba1e47229f4b7c915c23ddf36027b2d183ad0831bc8d13169c887",
@@ -1103,10 +1110,13 @@ window.CSC_DATA = {
         "592eb2f6d9b3130727095a253a73359f608b5df6f9baf3ea5fc8fbdafe723670",
         "32e323a72b1ab0acb1cdfd5e64ccd7165b6eb0c55e66a0e57713a58ab7706462"
       ],
-      // Promoted events access, added on top of other access (like the Marketing Director): manage promos, approve requests
+      // Old Promoted events list: no longer used; Marketing has this access (manage promos, endorse requests)
       promoSha256: [],
       // Executive Board: reads and replies to students' messages (Members Hub → Messages)
       ebSha256: [],
+      // Marketing and Communications Directors: endorse their committee's changes (Admin → Accounts & roles)
+      mkdirSha256: [],
+      commsdirSha256: [],
       allowOpro: true,
       // largest photo file Admin accepts, in MB (photos are shrunk before saving)
       photoMaxMb: 10,

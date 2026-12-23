@@ -109,6 +109,7 @@ window.CSC_FIL = {
   "Report a found item →": "Iulat ang napulot na gamit →",
   "Both open the Lost and Found desk's Google Form in a new tab.": "Parehong bubuksan ang Google Form ng Lost and Found desk sa bagong tab.",
   "Items Waiting to Be Claimed": "Mga gamit na naghihintay makuha",
+  "Recently claimed": "Kamakailang nakuha",
   "No unclaimed items right now. Report a lost item and we'll let you know if it turns up.": "Wala pang gamit na naghihintay makuha sa ngayon. Iulat ang nawalang gamit at sasabihan ka namin kapag may nakita.",
   // office directory
   "Email the office that handles your concern. Not sure which one? Write to the general inquiries address.": "Mag-email sa opisinang humahawak ng iyong hinaing. Hindi sigurado kung alin? Mag-email sa general inquiries.",
